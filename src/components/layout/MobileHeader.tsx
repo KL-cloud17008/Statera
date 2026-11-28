@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { BrandMark } from "@/components/layout/BrandMark";
+import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/command-events";
 import { NAV_ITEMS } from "@/components/layout/nav-items";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -36,12 +37,21 @@ export function MobileHeader() {
             <span className="mt-0.5 block truncate text-caption text-tertiary">{activeLabel}</span>
           </span>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <button type="button" aria-label="Open navigation" className="flex size-touch items-center justify-center rounded-control border border-control-border bg-raised text-primary hover:bg-sunken">
-              <Menu className="size-5" />
-            </button>
-          </SheetTrigger>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Quick jump search"
+            onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))}
+            className="flex size-touch items-center justify-center rounded-control border border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
+          >
+            <Search className="size-4" />
+          </button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <button type="button" aria-label="Open navigation" className="flex size-touch items-center justify-center rounded-control border border-control-border bg-raised text-primary hover:bg-sunken">
+                <Menu className="size-5" />
+              </button>
+            </SheetTrigger>
           <SheetContent side="right" className="w-[min(22rem,88vw)] gap-0 p-0">
             <SheetHeader className="border-b border-rule p-6 pr-14 text-left">
               <SheetTitle className="font-display text-2xl font-semibold">Athanor</SheetTitle>
@@ -71,6 +81,7 @@ export function MobileHeader() {
             </form>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
     </header>
   );

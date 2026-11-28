@@ -6,10 +6,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import { ArrowLeft, Check, ChevronDown, Loader2, Plus, Trash2 } from "lucide-react";
 import { deleteCompletedWorkoutSet } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { PageTitle } from "@/components/ui/ledger";
 import { SetInput } from "@/components/workout/SetInput";
 import { WorkoutHistoryDateEditor } from "@/components/workout/WorkoutHistoryDateEditor";
+import { useConfirmAction } from "@/lib/confirm-action";
 import { mergeSavedSessionExercises, type SessionExercise } from "@/lib/workout-session-exercises";
 import { draftTargets, sessionDraftSnapshot, subscribeWorkoutStorage, workoutDraftKey, writeWorkoutStorage, type SavedEntry } from "@/lib/workout-entry-state";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isTimedTrainingExercise } from "@/lib/training-session";
@@ -47,6 +49,7 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [savingDate, setSavingDate] = useState(false);
+  const confirmCtrl = useConfirmAction();
   const operationInFlight = useRef(false);
   const editorRef = useRef<HTMLElement>(null);
   const draftRaw = useSyncExternalStore(subscribeWorkoutStorage, () => sessionDraftSnapshot(sessionId), () => "[]");
@@ -94,10 +97,8 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
     }
   }
 
-  async function removeSet() {
+  async function executeRemoveSet() {
     if (!target || !currentSet || operationInFlight.current) return;
-    const entry = currentIsFlow ? "flow" : `set ${target.setNumber}`;
-    if (!window.confirm(`Remove saved ${entry} for ${target.exerciseName}? The workout will stay completed.`)) return;
     operationInFlight.current = true;
     setRemoving(true);
     setError(null);
@@ -120,6 +121,18 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
       operationInFlight.current = false;
       setRemoving(false);
     }
+  }
+
+  function removeSet() {
+    if (!target || !currentSet || operationInFlight.current) return;
+    const entry = currentIsFlow ? "flow" : `set ${target.setNumber}`;
+    confirmCtrl.requestConfirm({
+      title: `Remove saved ${entry}?`,
+      description: `Remove saved ${entry} for ${target.exerciseName}? The workout will stay completed.`,
+      confirmLabel: "Remove set",
+      variant: "critical",
+      onConfirm: executeRemoveSet,
+    });
   }
 
   function addExercise(event: FormEvent) {
@@ -145,7 +158,19 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
   return <>
     <PageTitle title="Edit session" action={
       <Button asChild variant="secondary" className="min-h-11"><Link href="/workout/history" aria-label="Back to history" onClick={(event) => {
-        if (operationInFlight.current || (draftKeys.length && !window.confirm("You have unsaved drafts on this device. Leave the editor?"))) event.preventDefault();
+        if (operationInFlight.current) {
+          event.preventDefault();
+          return;
+        }
+        if (draftKeys.length) {
+          event.preventDefault();
+          confirmCtrl.requestConfirm({
+            title: "Leave with unsaved drafts?",
+            description: "You have unsaved drafts on this device. Leave the editor?",
+            confirmLabel: "Leave editor",
+            onConfirm: () => router.push("/workout/history"),
+          });
+        }
       }}><ArrowLeft className="size-4" aria-hidden />History</Link></Button>
     } />
     <div className="mb-5 border-b border-rule-strong pb-4">
@@ -220,5 +245,17 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
         </form>
       </aside>
     </div>
+    {confirmCtrl.request ? (
+      <ConfirmDialog
+        open
+        title={confirmCtrl.request.title}
+        description={confirmCtrl.request.description}
+        confirmLabel={confirmCtrl.request.confirmLabel}
+        variant={confirmCtrl.request.variant}
+        pending={confirmCtrl.pending}
+        onConfirm={confirmCtrl.acceptConfirm}
+        onCancel={confirmCtrl.cancelConfirm}
+      />
+    ) : null}
   </>;
 }

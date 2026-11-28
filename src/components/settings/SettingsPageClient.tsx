@@ -154,6 +154,46 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
     }
   }
 
+  async function handleSingleCsvExport(kind: "workouts" | "steps" | "weight") {
+    setIsExporting(true);
+    try {
+      if (kind === "weight") {
+        const weightCsv = await exportWeightCSV();
+        if (weightCsv.error) {
+          toast.error(weightCsv.error);
+          return;
+        }
+        downloadTextFile(`athanor-weight-${new Date().toISOString().slice(0, 10)}.csv`, weightCsv.csv, "text/csv;charset=utf-8;");
+        toast.success("Weigh-ins CSV exported");
+        return;
+      }
+
+      const allData = await exportUserData();
+      if ("error" in allData && allData.error) {
+        toast.error(allData.error);
+        return;
+      }
+      const csv = allData.csv;
+      if (!csv) {
+        toast.error("Export failed");
+        return;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      if (kind === "workouts") {
+        downloadTextFile(`athanor-workouts-${todayStr}.csv`, csv.workouts, "text/csv;charset=utf-8;");
+        toast.success("Workouts CSV exported");
+      } else {
+        downloadTextFile(`athanor-steps-${todayStr}.csv`, csv.steps, "text/csv;charset=utf-8;");
+        toast.success("Steps CSV exported");
+      }
+    } catch {
+      toast.error("CSV file could not be exported. Check your connection and retry.");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   async function handleExportCsv() {
     setIsExporting(true);
     try {
@@ -525,19 +565,34 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
 
       <Card id="data" className="mb-6 settings-panel">
         <CardHeader>
-          <CardTitle>Data</CardTitle>
+          <CardTitle>Portable backups &amp; data export</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" onClick={handleExportJson} disabled={isExporting}>
-              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Button type="button" variant="secondary" onClick={() => void handleSingleCsvExport("workouts")} disabled={isExporting} className="justify-start">
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-accent" />}
+              Workouts CSV
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => void handleSingleCsvExport("steps")} disabled={isExporting} className="justify-start">
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-accent" />}
+              Steps CSV
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => void handleSingleCsvExport("weight")} disabled={isExporting} className="justify-start">
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-accent" />}
+              Weigh-ins CSV
+            </Button>
+            <Button type="button" variant="secondary" onClick={handleExportJson} disabled={isExporting} className="justify-start">
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-accent" />}
               Export JSON backup
             </Button>
-            <Button type="button" variant="secondary" onClick={handleExportCsv} disabled={isExporting}>
+          </div>
+
+          <div className="flex flex-wrap gap-3 border-t border-rule pt-3">
+            <Button type="button" variant="secondary" size="sm" onClick={handleExportCsv} disabled={isExporting}>
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Export CSV files
+              Export all CSV files
             </Button>
-            <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} disabled={isImporting}>
               {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               Import JSON backup
             </Button>
@@ -556,7 +611,7 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
           </div>
 
           <div className="rounded-control border-l-2 border-ember-line bg-ember-surface px-3 py-2.5 text-row text-ember">
-            JSON includes tracker data and local preferences. CSV exports split weight, steps, and training sessions.
+            Workouts CSV includes dated sessions, exercises, working sets, timed sets &amp; continuous flows, loads (kg), reps, RPE, estimated 1RM, volume, and notes. JSON backup preserves full round-trip restore data plus browser settings.
           </div>
         </CardContent>
       </Card>

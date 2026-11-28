@@ -92,6 +92,11 @@ export default async function WorkoutPage() {
           duration: set.duration,
         })),
       previousSets,
+      initialFlexibility: {
+        swaps: meta?.swaps ?? [],
+        skipped: meta?.skippedExercises ?? [],
+        extraSets: meta?.extraSetsByExercise ?? {},
+      },
     };
   }
 

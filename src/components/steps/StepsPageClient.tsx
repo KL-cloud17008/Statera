@@ -114,33 +114,37 @@ export function StepsPageClient({
       </Section>
       </div>
 
-      <Section title="Consistency">
-        <Rows columns="minmax(0,1fr) auto">
-          <Row columns="minmax(0,1fr) auto">
-            <span className="text-secondary">Goal days this month</span>
-            <Num>
-              {goalDaysThisMonth} / {daysIntoMonth}
-            </Num>
-          </Row>
-          <Row columns="minmax(0,1fr) auto">
-            <span className="text-secondary">Goal days all time</span>
-            <Num>{stats.goalDaysTotal.toLocaleString()}</Num>
-          </Row>
-          <Row columns="minmax(0,1fr) auto">
-            <span className="text-secondary">Completion rate since first entry</span>
-            <Num tone="accent">{stats.completionRate}%</Num>
-          </Row>
-        </Rows>
-      </Section>
+      <div className="mt-8 grid items-start gap-8 xl:grid-cols-12">
+        <div className="space-y-8 xl:col-span-7">
+          <Section title="Daily steps">
+            <StepsChart entries={entries} goal={settings.stepGoal} timezone={timezone} />
+          </Section>
 
-      <Section title="Daily steps">
-        <StepsChart entries={entries} goal={settings.stepGoal} timezone={timezone} />
-      </Section>
+          <Section title="Consistency">
+            <Rows columns="minmax(0,1fr) auto">
+              <Row columns="minmax(0,1fr) auto">
+                <span className="text-secondary">Goal days this month</span>
+                <Num>
+                  {goalDaysThisMonth} / {daysIntoMonth}
+                </Num>
+              </Row>
+              <Row columns="minmax(0,1fr) auto">
+                <span className="text-secondary">Goal days all time</span>
+                <Num>{stats.goalDaysTotal.toLocaleString()}</Num>
+              </Row>
+              <Row columns="minmax(0,1fr) auto">
+                <span className="text-secondary">Completion rate since first entry</span>
+                <Num tone="accent">{stats.completionRate}%</Num>
+              </Row>
+            </Rows>
+          </Section>
+        </div>
 
-      <Section title="Month">
-        <p className="mb-3 text-caption text-secondary">Select a day to enter or correct its steps above.</p>
-        <StepsHeatmap entries={entries} goal={settings.stepGoal} timezone={timezone} selectedDate={selection.date} onSelectDate={date => selectDate(date, true)} disabled={isSaving} />
-      </Section>
+        <Section title="Month" className="xl:col-span-5">
+          <p className="mb-3 text-caption text-secondary">Select a day to enter or correct its steps above.</p>
+          <StepsHeatmap entries={entries} goal={settings.stepGoal} timezone={timezone} selectedDate={selection.date} onSelectDate={date => selectDate(date, true)} disabled={isSaving} />
+        </Section>
+      </div>
 
       <Section title="Recent entries">
         <StepsHistoryList entries={entries} timezone={timezone} />

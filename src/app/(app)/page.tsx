@@ -4,6 +4,7 @@ import { getLatestPainCheckIn } from "@/actions/pain";
 import { getWorkoutPlanDayStatuses } from "@/actions/workout";
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
+import { getDashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTrainingDayOfWeek } from "@/lib/dates";
 
 export const metadata: Metadata = {
@@ -18,10 +19,11 @@ export default async function DashboardPage() {
   }
 
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
-  const [todayMobilityLogs, workoutDayStatuses, painCheckIn] = await Promise.all([
+  const [todayMobilityLogs, workoutDayStatuses, painCheckIn, ledgerBrief] = await Promise.all([
     getTodayMobilityLogs(user.id, user.timezone),
     getWorkoutPlanDayStatuses(user.id, user.timezone),
     getLatestPainCheckIn(user.id),
+    getDashboardLedgerBrief(user.id, user.timezone),
   ]);
 
   return (
@@ -31,6 +33,7 @@ export default async function DashboardPage() {
       timezone={user.timezone}
       trainingDayOfWeek={trainingDayOfWeek}
       painCheckIn={painCheckIn}
+      ledgerBrief={ledgerBrief}
     />
   );
 }

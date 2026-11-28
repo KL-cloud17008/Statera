@@ -118,11 +118,15 @@ export default async function WeightPage() {
       </Section>
       </div>
 
-      <Section title="Trend">
-        <WeightChart entries={serializedEntries} goalWeight={user.goalWeight} timezone={user.timezone} />
-      </Section>
+      <div className="mt-8 grid items-start gap-8 xl:grid-cols-12">
+        <Section title="Trend" className="xl:col-span-7">
+          <WeightChart entries={serializedEntries} goalWeight={user.goalWeight} timezone={user.timezone} />
+        </Section>
 
-      <WeightStatsCards stats={stats} />
+        <div className="xl:col-span-5">
+          <WeightStatsCards stats={stats} />
+        </div>
+      </div>
 
       <Section title="History">
         <WeightHistoryList entries={serializedEntries} timezone={user.timezone} />

@@ -75,7 +75,7 @@
 .training-overview [data-slot="button"][data-variant="primary"] { background: var(--tone-clay); }
 
 .dashboard-grid { display: grid; gap: 24px; align-items: start; }
-.dashboard-grid > .ledger-section { margin-top: 0; }
+.dashboard-grid > .ledger-section, .grid > .ledger-section { margin-top: 0; }
 .dashboard-training { grid-area: training; }
 .dashboard-mobility { grid-area: mobility; min-width: 0; }
 .dashboard-grid { grid-template-columns: minmax(0,1fr); grid-template-areas: "training" "mobility"; }

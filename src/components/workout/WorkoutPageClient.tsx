@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ClipboardList, History } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardList, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { LOWER_B_BACK_PAIN_READINESS_NOTE } from "@/lib/default-workout-plan";
@@ -70,6 +70,7 @@ export function WorkoutPageClient({
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">Training</h1>
             <nav aria-label="Training views" className="flex items-center gap-4 text-caption font-medium text-secondary">
+              <Link href="/workout/analytics" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Analytics</Link>
               <Link href="/workout/history" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">History</Link>
               <Link href="/workout/plan" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Full plan</Link>
             </nav>
@@ -106,6 +107,7 @@ export function WorkoutPageClient({
       )}
 
       <nav aria-label="Training tools" className="mt-4 flex flex-wrap gap-2">
+        <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/analytics"><BarChart3 className="size-4" />Training analytics</Link></Button>
         <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/suggestions">Workout suggestions</Link></Button>
         <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/journal">Recovery &amp; supplements</Link></Button>
       </nav>
@@ -132,6 +134,7 @@ export function WorkoutPageClient({
           exercises={activeSession.exercises}
           existingSets={activeSession.sets}
           previousSets={activeSession.previousSets}
+          initialFlexibility={activeSession.initialFlexibility ?? null}
           startTime={activeSession.startTime}
           trainingDate={activeSession.trainingDate}
           isStale={activeSession.isStale}

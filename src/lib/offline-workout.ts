@@ -1,4 +1,5 @@
 import type { PlanExercise } from "@/components/workout/ExerciseCard";
+import type { LocalSessionFlexibilityState } from "@/lib/workout-flexibility";
 import { isWorkoutStorageDurable, readWorkoutStorage, sessionDraftSnapshot, writeWorkoutStorage, type SavedEntry } from "@/lib/workout-entry-state";
 
 export type ActiveWorkout = {
@@ -10,6 +11,7 @@ export type ActiveWorkout = {
   exercises: PlanExercise[];
   sets: (SavedEntry & { exerciseName: string; setNumber: number })[];
   previousSets: { exerciseName: string; setNumber: number; weightUsed: number | null; repsCompleted: number | null; actualRPE?: number | null; duration?: number | null }[];
+  initialFlexibility?: LocalSessionFlexibilityState | null;
 };
 
 type OfflineWorkout = { accountId: string; session: ActiveWorkout; backPainGateActive: boolean; footPainGateActive?: boolean };

@@ -264,6 +264,18 @@ details[open] > summary.flex::after { content: "−"; }
     }
   }
 
+  @media (min-width: 1280px) {
+    .ledger {
+      padding-inline: var(--space-10);
+    }
+  }
+
+  @media (min-width: 1536px) {
+    .ledger {
+      padding-inline: var(--space-12);
+    }
+  }
+
   .page-masthead {
     display: grid;
     gap: var(--space-5);

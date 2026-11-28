@@ -129,9 +129,10 @@ export function MobilityPageClient({
       ) : null}
 
       <Section className="mt-6">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Figure label="Session" value={sessionCompleted ? "Logged" : "Open"} tone={sessionCompleted ? "accent" : "primary"} />
           <Figure label="Duration" value={program.totalDuration} />
+          <Figure label="Later recovery" value={showLaterRecovery ? (laterRecoveryCompleted ? "Logged" : "Scheduled") : "Rest day"} tone={laterRecoveryCompleted ? "accent" : "primary"} />
           <Figure label="Desk resets" value={undoCount} />
         </dl>
       </Section>

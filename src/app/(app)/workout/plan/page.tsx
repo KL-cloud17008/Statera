@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import { ClipboardList } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, ClipboardList } from "lucide-react";
 import { getLatestPainCheckIn } from "@/actions/pain";
 import { getWorkoutPlanDayStatuses, getWorkoutPlans } from "@/actions/workout";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Figure, Notice, PageTitle, Row, Rows, Section, Sub } from "@/components/ui/ledger";
 import { SessionPrepStrip } from "@/components/workout/SessionPrepStrip";
 import { ExerciseFormGuide } from "@/components/workout/ExerciseFormGuide";
+import { PlanExerciseDrawerTrigger } from "@/components/workout/PlanExerciseDrawerTrigger";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import { WorkoutPlanResetButton } from "@/components/workout/WorkoutPlanResetButton";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getTodayDateString, getTrainingDayOfWeek } from "@/lib/dates";
 import {
   BACK_PAIN_RULES,
+  DEFAULT_WORKOUT_PLAN_VERSION,
   FOOT_LOAD_RULES,
   LOWER_BODY_WARMUP,
   LOWER_B_BACK_PAIN_READINESS_NOTE,
@@ -55,13 +59,45 @@ export default async function WorkoutPlanPage() {
   const statusByPlanId = new Map(dayStatuses.map((status) => [status.planId, status]));
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
 
+  const weeklyWorkingSets = plans
+    .flatMap((p) => p.exercises)
+    .filter(isLoggableTrainingExercise)
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+    .reduce((sum, ex) => sum + ex.sets, 0);
+  const weeklyFlows = plans
+    .flatMap((p) => p.exercises)
+    .filter(isLoggableTrainingExercise)
+    .filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+
   return (
     <>
       <PageTitle
         eyebrow="Training"
         title="Full plan"
         lead="Train Sunday through Friday. Build reps before adding weight."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="font-mono text-[11px]">
+              {DEFAULT_WORKOUT_PLAN_VERSION}
+            </Badge>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/workout/analytics">
+                <BarChart3 className="size-4" />
+                Analytics
+              </Link>
+            </Button>
+          </div>
+        }
       />
+
+      {plans.length > 0 ? (
+        <div className="mb-4 grid grid-cols-2 gap-4 rounded-control border border-rule bg-raised p-4 sm:grid-cols-4">
+          <Figure label="Weekly working sets" value={weeklyWorkingSets} tone="accent" size="md" detail="Carry rounds included" />
+          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Friday Warrior Flow" />
+          <Figure label="Training days" value="6 / wk" size="md" detail="Sunday – Friday" />
+          <Figure label="Full rest" value="Saturday" size="md" detail="Optional easy mobility" />
+        </div>
+      ) : null}
 
       {plans.length === 0 ? (
         <Section className="mt-6">
@@ -76,73 +112,112 @@ export default async function WorkoutPlanPage() {
       <nav aria-label="Plan days" className="plan-day-index my-4 grid grid-cols-7 gap-1">
         {PLAN_DAYS.map((dayOfWeek) => {
           const day = DAY_NAMES[dayOfWeek];
-          return <a key={day} aria-label={day} aria-current={dayOfWeek === trainingDayOfWeek ? "location" : undefined} href={`#${day.toLowerCase()}`} className="inline-flex min-h-12 items-center justify-center border-b border-rule bg-sunken px-1 text-caption font-medium aria-[current=location]:border-accent aria-[current=location]:bg-accent-subtle aria-[current=location]:text-accent hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"><span className="sm:hidden">{day.slice(0,3)}</span><span className="hidden sm:inline">{day}</span></a>;
+          const dayPlan = plansByDay.get(dayOfWeek);
+          const dayLoggable = dayPlan?.exercises.filter(isLoggableTrainingExercise) ?? [];
+          const daySets = dayLoggable
+            .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+            .reduce((s, ex) => s + ex.sets, 0);
+          const dayFlowCount = dayLoggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+          return (
+            <a
+              key={day}
+              aria-label={day}
+              aria-current={dayOfWeek === trainingDayOfWeek ? "location" : undefined}
+              href={`#${day.toLowerCase()}`}
+              className="inline-flex min-h-12 flex-col items-center justify-center border-b border-rule bg-sunken px-1 py-1.5 text-caption font-medium aria-[current=location]:border-accent aria-[current=location]:bg-accent-subtle aria-[current=location]:text-accent hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <span className="sm:hidden">{day.slice(0, 3)}</span>
+              <span className="hidden sm:inline">{day}</span>
+              <span className="num hidden text-[11px] font-normal text-tertiary md:inline">
+                {dayPlan ? `${daySets}s${dayFlowCount ? ` + ${dayFlowCount}F` : ""}` : "Rest"}
+              </span>
+            </a>
+          );
         })}
       </nav>
+
       <details className="border-y border-rule">
-        <summary className="flex min-h-14 cursor-pointer items-center text-body font-medium focus-visible:outline-2 focus-visible:outline-accent">Load rules, progression & preparation</summary>
-      <Section title="Load rules">
-        <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
-          <RuleList title="Foot-load rules" rules={FOOT_LOAD_RULES} />
-          <RuleList title="Back-pain rules" rules={BACK_PAIN_RULES} />
-        </div>
-      </Section>
+        <summary className="flex min-h-14 cursor-pointer items-center text-body font-medium focus-visible:outline-2 focus-visible:outline-accent">
+          Load rules, progression &amp; preparation
+        </summary>
+        <Section title="Load rules">
+          <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+            <RuleList title="Foot-load rules" rules={FOOT_LOAD_RULES} />
+            <RuleList title="Back-pain rules" rules={BACK_PAIN_RULES} />
+          </div>
+        </Section>
 
-      <Section title="Progressive overload">
-        <div className="grid gap-2 md:grid-cols-2">
-          {PROGRESSIVE_OVERLOAD_RULES.map((rule) => (
-            <p key={rule} className="text-row text-secondary">{rule}</p>
-          ))}
-        </div>
-      </Section>
+        <Section title="Progressive overload">
+          <div className="grid gap-2 md:grid-cols-2">
+            {PROGRESSIVE_OVERLOAD_RULES.map((rule) => (
+              <p key={rule} className="text-row text-secondary">
+                {rule}
+              </p>
+            ))}
+          </div>
+        </Section>
 
-      <Section title="Session prep">
-        <SessionPrepStrip note="Use controlled ramp-up sets before working sets." />
-      </Section>
+        <Section title="Session prep">
+          <SessionPrepStrip note="Use controlled ramp-up sets before working sets." />
+        </Section>
 
-      <Section title="Plan management"><WorkoutPlanResetButton /></Section>
-
+        <Section title="Plan management">
+          <WorkoutPlanResetButton />
+        </Section>
       </details>
 
       <div className="mt-6">
         {PLAN_DAYS.map((dayOfWeek) => {
-            const day = DAY_NAMES[dayOfWeek];
-            const plan = plansByDay.get(dayOfWeek);
-            const loggableExercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
-            const workingCount = loggableExercises.length;
-            const flows = loggableExercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
-            const totalSets = loggableExercises
-              .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName))
-              .reduce((sum, exercise) => sum + exercise.sets, 0);
-            const showBackReadiness = loggableExercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName));
+          const day = DAY_NAMES[dayOfWeek];
+          const plan = plansByDay.get(dayOfWeek);
+          const loggableExercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
+          const workingCount = loggableExercises.length;
+          const flows = loggableExercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
+          const totalSets = loggableExercises
+            .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName))
+            .reduce((sum, exercise) => sum + exercise.sets, 0);
+          const showBackReadiness = loggableExercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName));
 
-            return (
-              <Section key={day} id={day.toLowerCase()} title={day} action={<Badge variant={plan ? "accent" : "outline"}>{plan ? "Strength Protocol" : "Full Rest"}</Badge>}>
+          return (
+            <Section
+              key={day}
+              id={day.toLowerCase()}
+              title={day}
+              action={<Badge variant={plan ? "accent" : "outline"}>{plan ? "Strength Protocol" : "Full Rest"}</Badge>}
+            >
+              <p className="mt-2 text-body font-medium text-primary">
+                {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? "Complete Rest"}
+              </p>
 
-                <p className="mt-2 text-body font-medium text-primary">
-                  {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? "Complete Rest"}
-                </p>
+              {plan ? (
+                <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+                  <dl className="flex flex-wrap gap-x-6 gap-y-3">
+                    <Figure label="Exercises" value={workingCount} />
+                    <Figure label="Working sets" value={totalSets} />
+                    {flows.length > 0 ? <Figure label="Flows" value={flows.length} /> : null}
+                  </dl>
+                  <WorkoutSessionActionButton
+                    planId={plan.id}
+                    status={statusByPlanId.get(plan.id)?.status ?? "start"}
+                    prominent={plan.dayOfWeek === trainingDayOfWeek}
+                    fullWidth
+                    className="sm:w-auto sm:min-w-40"
+                  />
+                </div>
+              ) : null}
 
-                {plan ? (
-                  <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-                    <dl className="flex flex-wrap gap-x-6 gap-y-3">
-                      <Figure label="Exercises" value={workingCount} />
-                      <Figure label="Working sets" value={totalSets} />
-                      {flows.length > 0 ? <Figure label="Flows" value={flows.length} /> : null}
-                    </dl>
-                    <WorkoutSessionActionButton
-                      planId={plan.id}
-                      status={statusByPlanId.get(plan.id)?.status ?? "start"}
-                      prominent={plan.dayOfWeek === trainingDayOfWeek}
-                      fullWidth
-                      className="sm:w-auto sm:min-w-40"
-                    />
-                  </div>
+              <details className="mt-4" open={dayOfWeek === trainingDayOfWeek}>
+                <summary className="flex min-h-12 cursor-pointer items-center text-row font-medium focus-visible:outline-2 focus-visible:outline-accent">
+                  {plan ? "Exercises & guidance" : "Rest-day guidance"}
+                </summary>
+                {dayOfWeek === 1 || dayOfWeek === 3 ? (
+                  <p className="mt-3 max-w-2xl text-row text-secondary">{LOWER_BODY_WARMUP}</p>
                 ) : null}
-
-                <details className="mt-4" open={dayOfWeek === trainingDayOfWeek}><summary className="flex min-h-12 cursor-pointer items-center text-row font-medium focus-visible:outline-2 focus-visible:outline-accent">{plan ? "Exercises & guidance" : "Rest-day guidance"}</summary>
-                {dayOfWeek === 1 || dayOfWeek === 3 ? <p className="mt-3 max-w-2xl text-row text-secondary">{LOWER_BODY_WARMUP}</p> : null}
-                {plan ? <p className="mt-2 max-w-2xl text-row text-secondary">Later recovery · {getRequiredLaterRecoveryTitle("standard", dayOfWeek)}</p> : null}
+                {plan ? (
+                  <p className="mt-2 max-w-2xl text-row text-secondary">
+                    Later recovery · {getRequiredLaterRecoveryTitle("standard", dayOfWeek)}
+                  </p>
+                ) : null}
                 {showBackReadiness ? (
                   <Notice tone="accent" className="mt-3">
                     {LOWER_B_BACK_PAIN_READINESS_NOTE}
@@ -150,27 +225,16 @@ export default async function WorkoutPlanPage() {
                 ) : null}
 
                 {plan ? (
-                  <Rows
-                    className="mt-5"
-                    columns={PLAN_COLUMNS}
-                    mdColumns={PLAN_COLUMNS_MD}
-                  >
+                  <Rows className="mt-5" columns={PLAN_COLUMNS} mdColumns={PLAN_COLUMNS_MD}>
                     {loggableExercises.map((exercise) => {
                       const programming = `${formatExerciseDose(exercise, " x ")}${
                         exercise.tempo ? `, tempo ${exercise.tempo}` : ""
                       }${exercise.targetRPE ? `, RPE ${exercise.targetRPE}` : ""}${
-                        exercise.restSeconds != null && exercise.restSeconds > 0
-                          ? `, rest ${exercise.restSeconds}s`
-                          : ""
+                        exercise.restSeconds != null && exercise.restSeconds > 0 ? `, rest ${exercise.restSeconds}s` : ""
                       }`;
 
                       return (
-                        <Row
-                          key={exercise.id}
-                          columns={PLAN_COLUMNS}
-                          mdColumns={PLAN_COLUMNS_MD}
-                          className="items-start"
-                        >
+                        <Row key={exercise.id} columns={PLAN_COLUMNS} mdColumns={PLAN_COLUMNS_MD} className="items-start">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-row font-medium text-primary">{exercise.exerciseName}</span>
@@ -181,12 +245,13 @@ export default async function WorkoutPlanPage() {
                                 <Badge variant="ember">Removed — lower-back ≥3/10</Badge>
                               ) : null}
                             </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-3">
+                              <PlanExerciseDrawerTrigger exerciseName={exercise.exerciseName} cues={exercise.cues} />
+                            </div>
                             <ExerciseFormGuide name={exercise.exerciseName} cues={exercise.cues} />
                             <Sub className="mt-1 block md:hidden">{programming}</Sub>
                           </div>
-                          <span className="hidden text-row text-secondary md:block md:text-right">
-                            {programming}
-                          </span>
+                          <span className="hidden text-row text-secondary tabular-nums md:block md:text-right">{programming}</span>
                         </Row>
                       );
                     })}
@@ -196,15 +261,18 @@ export default async function WorkoutPlanPage() {
                     Keep the day deliberately empty. Use only gentle recovery mobility if needed.
                   </p>
                 )}
-              </details></Section>
-            );
-          })}
+              </details>
+            </Section>
+          );
+        })}
       </div>
 
       <Section title="Weekly set summary">
         <div className="grid gap-2 md:grid-cols-2">
           {WEEKLY_SET_SUMMARY.map((item) => (
-            <p key={item} className="text-row text-secondary">{item}</p>
+            <p key={item} className="text-row text-secondary">
+              {item}
+            </p>
           ))}
         </div>
       </Section>
@@ -215,7 +283,7 @@ export default async function WorkoutPlanPage() {
 /* Movement plus programming; the programming folds onto a second line on
    mobile rather than being crushed into a narrow third column. */
 const PLAN_COLUMNS = "minmax(0,1fr)";
-const PLAN_COLUMNS_MD = "minmax(0,1fr) minmax(14rem,auto)";
+const PLAN_COLUMNS_MD = "minmax(0,1fr) minmax(15rem,auto)";
 
 function RuleList({ title, rules }: { title: string; rules: readonly string[] }) {
   return (

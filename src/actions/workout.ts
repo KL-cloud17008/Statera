@@ -23,6 +23,10 @@ import { WORKOUT_LOAD_UNIT, poundsToKg, workoutLoadToKg } from "@/lib/units";
 import type { WorkoutTemplateExercise } from "@/lib/exercise-library";
 import { withWorkoutTransaction } from "@/lib/workout-transaction";
 import { parseWorkoutSetBaseline, parseWorkoutSetInput, parseWorkoutSetTarget, sameSavedWorkoutSet, type SavedWorkoutSet } from "@/lib/workout-set-input";
+import { estimateOneRepMax } from "@/lib/workout-intelligence";
+import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
+import { previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { calculateSetVolume } from "@/lib/workout-stats";
 
 type WorkoutSessionActionResult = {
   error?: string;
@@ -93,7 +97,7 @@ function revalidateWorkoutResetPaths() {
 }
 
 function revalidateWorkoutSessionPaths() {
-  for (const path of ["/", "/workout", "/workout/plan", "/workout/history", "/workout/suggestions", "/mobility", "/flexibility-balance"]) {
+  for (const path of ["/", "/workout", "/workout/plan", "/workout/history", "/workout/analytics", "/workout/suggestions", "/mobility", "/flexibility-balance"]) {
     revalidatePath(path);
   }
 }
@@ -366,7 +370,8 @@ async function saveWorkoutSet(formData: FormData, editingHistory: boolean): Prom
     const planExercise = session.workoutPlan?.exercises.find((exercise) => exercise.exerciseName === exerciseName);
     const existingSet = session.sets.find((set) => set.exerciseName === exerciseName && set.setNumber === setNumber);
     // Derive the foreign key from the owned session. Never trust a submitted planExerciseId.
-    if (!editingHistory && !planExercise && !meta?.retainedExerciseNames?.includes(exerciseName) && !meta?.exercises?.some((exercise) => exercise.name === exerciseName) && !session.sets.some((set) => set.exerciseName === exerciseName)) {
+    const isAuthorizedSwap = Boolean(meta?.swaps?.some((swap) => swap.swappedExerciseName === exerciseName));
+    if (!editingHistory && !planExercise && !isAuthorizedSwap && !meta?.retainedExerciseNames?.includes(exerciseName) && !meta?.exercises?.some((exercise) => exercise.name === exerciseName) && !session.sets.some((set) => set.exerciseName === exerciseName)) {
       return { error: "Exercise not found in this session. Refresh Training and try again." };
     }
     const loadUnit = getWorkoutSessionLoadUnit(session.notes);
@@ -615,4 +620,195 @@ export async function getExerciseHistory(userId: string, exerciseName: string) {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+}
+
+export type ExerciseInsightSession = {
+  date: string;
+  sessionLabel: string;
+  sets: Array<{
+    setNumber: number;
+    weightUsed: number | null;
+    repsCompleted: number | null;
+    duration: number | null;
+    actualRPE: number | null;
+    notes: string | null;
+  }>;
+  bestSetLabel: string;
+  bestE1rmKg: number | null;
+  volumeKg: number;
+};
+
+export type ExerciseInsightSummary = {
+  exerciseName: string;
+  totalSessions: number;
+  totalSets: number;
+  bestLoadKg: number | null;
+  bestE1rmKg: number | null;
+  bestVolumeSetKg: number;
+  sessions: ExerciseInsightSession[];
+};
+
+export async function getExerciseInsightSummary(exerciseName: string): Promise<ExerciseInsightSummary | null> {
+  const user = await getOrCreateCurrentUser();
+  if (!user || !exerciseName?.trim()) return null;
+
+  const targetIdentity = previousPerformanceIdentity(exerciseName.trim());
+  const completedSessions = await prisma.workoutSession.findMany({
+    where: { userId: user.id, completed: true },
+    include: {
+      sets: { orderBy: { setNumber: "asc" } },
+      workoutPlan: { select: { sessionName: true } },
+    },
+    orderBy: { trainingDate: "desc" },
+    take: 90,
+  });
+
+  const matchedSessions: ExerciseInsightSession[] = [];
+  let totalSets = 0;
+  let bestLoadKg: number | null = null;
+  let bestE1rmKg: number | null = null;
+  let bestVolumeSetKg = 0;
+
+  for (const session of completedSessions) {
+    const matchingSets = session.sets.filter(
+      (set) =>
+        set.exerciseName === exerciseName.trim() ||
+        previousPerformanceIdentity(set.exerciseName) === targetIdentity
+    );
+    if (!matchingSets.length) continue;
+
+    const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+    const meta = parseWorkoutSessionMeta(session.notes);
+    const sessionLabel = meta?.label || session.workoutPlan?.sessionName || "Training session";
+
+    let sessionVolume = 0;
+    let sessionBestE1rm: number | null = null;
+    let sessionBestWeight = -1;
+    let sessionBestLabel = "--";
+
+    const normalizedSets = matchingSets.map((set) => {
+      const weightKg = workoutLoadToKg(set.weightUsed, loadUnit);
+      const roundedWeight = weightKg != null ? Math.round(weightKg * 100) / 100 : null;
+      const vol = calculateSetVolume(roundedWeight, set.repsCompleted, "kg");
+      const e1rm = estimateOneRepMax(roundedWeight, set.repsCompleted);
+
+      totalSets += 1;
+      sessionVolume += vol;
+      if (roundedWeight != null && (bestLoadKg == null || roundedWeight > bestLoadKg)) {
+        bestLoadKg = roundedWeight;
+      }
+      if (e1rm != null && (bestE1rmKg == null || e1rm > bestE1rmKg)) {
+        bestE1rmKg = e1rm;
+      }
+      if (vol > bestVolumeSetKg) {
+        bestVolumeSetKg = Math.round(vol);
+      }
+      if (e1rm != null && (sessionBestE1rm == null || e1rm > sessionBestE1rm)) {
+        sessionBestE1rm = e1rm;
+      }
+      const score = roundedWeight ?? 0;
+      if (score >= sessionBestWeight) {
+        sessionBestWeight = score;
+        sessionBestLabel =
+          set.repsCompleted != null
+            ? `${roundedWeight ?? 0} kg × ${set.repsCompleted}`
+            : set.duration != null
+              ? `${roundedWeight ?? 0} kg × ${set.duration}s`
+              : `${roundedWeight ?? 0} kg`;
+      }
+
+      return {
+        setNumber: set.setNumber,
+        weightUsed: roundedWeight,
+        repsCompleted: set.repsCompleted,
+        duration: set.duration ?? null,
+        actualRPE: set.actualRPE,
+        notes: set.notes,
+      };
+    });
+
+    matchedSessions.push({
+      date: session.trainingDate.toISOString().slice(0, 10),
+      sessionLabel,
+      sets: normalizedSets,
+      bestSetLabel: sessionBestLabel,
+      bestE1rmKg: sessionBestE1rm,
+      volumeKg: Math.round(sessionVolume),
+    });
+  }
+
+  return {
+    exerciseName: exerciseName.trim(),
+    totalSessions: matchedSessions.length,
+    totalSets,
+    bestLoadKg,
+    bestE1rmKg,
+    bestVolumeSetKg,
+    sessions: matchedSessions.slice(0, 10),
+  };
+}
+
+export async function updateOpenSessionFlexibility(formData: FormData): Promise<{ error?: string }> {
+  const user = await getOrCreateCurrentUser();
+  if (!user) return { error: "Not authenticated" };
+
+  const sessionId = formText(formData, "sessionId");
+  const action = formText(formData, "action");
+  const exerciseName = formText(formData, "exerciseName");
+  if (!sessionId || !exerciseName || exerciseName.length > 240 || isAtHomePrimerExerciseName(exerciseName)) {
+    return { error: "Invalid exercise adjustment." };
+  }
+
+  const result = await withWorkoutTransaction(prisma, user.id, async (tx) => {
+    const session = await tx.workoutSession.findFirst({
+      where: { id: sessionId, userId: user.id },
+      include: { workoutPlan: true },
+    });
+    if (!session) return { error: "Session not found" };
+    if (session.completed) return { error: "Completed sessions cannot be modified here." };
+
+    const meta: WorkoutSessionMeta = parseWorkoutSessionMeta(session.notes) ?? {
+      label: session.workoutPlan?.sessionName || "Training Session",
+      source: session.workoutPlanId ? "plan" : "free",
+      loadUnit: WORKOUT_LOAD_UNIT,
+    };
+
+    const nowIso = new Date().toISOString();
+
+    if (action === "swap") {
+      const targetName = formText(formData, "swappedExerciseName");
+      if (!targetName || targetName.length > 240 || isAtHomePrimerExerciseName(targetName)) {
+        return { error: "Choose a valid substitute exercise." };
+      }
+      const existingSwaps = (meta.swaps ?? []).filter((s) => s.originalExerciseName !== exerciseName);
+      meta.swaps =
+        targetName === exerciseName
+          ? existingSwaps
+          : [...existingSwaps, { originalExerciseName: exerciseName, swappedExerciseName: targetName, swappedAt: nowIso }];
+    } else if (action === "skip") {
+      const reason = formText(formData, "reason") as SkipReasonCode;
+      if (!(reason in SKIP_REASON_LABELS)) return { error: "Choose a valid skip reason." };
+      const others = (meta.skippedExercises ?? []).filter((s) => s.exerciseName !== exerciseName);
+      meta.skippedExercises = [...others, { exerciseName, reason, skippedAt: nowIso }];
+    } else if (action === "unskip") {
+      meta.skippedExercises = (meta.skippedExercises ?? []).filter((s) => s.exerciseName !== exerciseName);
+    } else if (action === "extra_sets") {
+      const delta = Number(formText(formData, "extraSets"));
+      if (!Number.isInteger(delta) || delta < 0 || delta > 10) return { error: "Invalid extra set count." };
+      meta.extraSetsByExercise = { ...(meta.extraSetsByExercise ?? {}), [exerciseName]: delta };
+    } else {
+      return { error: "Unsupported flexibility action." };
+    }
+
+    await tx.workoutSession.update({
+      where: { id: session.id },
+      data: { notes: serializeWorkoutSessionMeta(meta) },
+    });
+    return {};
+  });
+
+  if (!result.error) {
+    revalidateWorkoutSessionPaths();
+  }
+  return result;
 }

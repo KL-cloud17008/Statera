@@ -80,6 +80,7 @@ export default function FlexibilityBalancePage() {
         </div>
       </Section>
 
+      <div className="mt-8 grid items-start gap-x-10 gap-y-8 xl:grid-cols-2">
       <ReferenceBlock
         id="home-core"
         icon={Activity}
@@ -191,6 +192,7 @@ export default function FlexibilityBalancePage() {
         href="/mobility#back-care"
         hrefLabel="Open back care"
       />
+      </div>
     </>
   );
 }

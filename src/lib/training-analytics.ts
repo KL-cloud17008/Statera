@@ -1,0 +1,463 @@
+import { DEFAULT_WORKOUT_PLAN, isBackPainGatedExercise, isFootPainGatedExercise } from "@/lib/default-workout-plan";
+import { DAY_NAMES } from "@/lib/plan-preview";
+import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
+import { workoutLoadToKg } from "@/lib/units";
+import { estimateOneRepMax } from "@/lib/workout-intelligence";
+import { previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { getWorkoutSessionLoadUnit, parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
+import { calculateSetVolume } from "@/lib/workout-stats";
+
+export type AnalyticsSessionInput = {
+  id: string;
+  trainingDate: string; // YYYY-MM-DD
+  completed: boolean;
+  notes: string | null;
+  workoutPlan?: {
+    dayOfWeek: number;
+    sessionName: string;
+    exercises: Array<{
+      exerciseName: string;
+      sets: number;
+      reps: string;
+      exerciseType: string;
+    }>;
+  } | null;
+  sets: Array<{
+    exerciseName: string;
+    setNumber: number;
+    weightUsed: number | null;
+    repsCompleted: number | null;
+    duration?: number | null;
+    actualRPE?: number | null;
+  }>;
+};
+
+export type AnalyticsPainInput = {
+  date: string; // YYYY-MM-DD
+  footPain: number;
+  lowerBackPain: number | null;
+};
+
+export type WeeklyCompliancePoint = {
+  weekStart: string;
+  weekLabel: string;
+  plannedWorkingSets: number;
+  completedWorkingSets: number;
+  plannedFlows: number;
+  completedFlows: number;
+  completedSessions: number;
+  plannedSessions: number;
+  tonnageKg: number;
+};
+
+export type MuscleGroupVolume = {
+  muscleGroup: string;
+  completedWorkingSets: number;
+  weeklyAverageSets: number;
+  tonnageKg: number;
+};
+
+export type DayComplianceSummary = {
+  dayOfWeek: number;
+  dayName: string;
+  sessionName: string;
+  plannedWorkingSets: number;
+  plannedFlows: number;
+  averageLoggedSets: number;
+  sessionsLogged: number;
+};
+
+export type SkippedExerciseInsight = {
+  exerciseName: string;
+  scheduledCount: number;
+  skippedCount: number;
+  truncatedCount: number;
+  painCorrelatedCount: number;
+  painType: "back" | "foot" | null;
+  reasons: string[];
+};
+
+export type KeyLiftProgression = {
+  exerciseName: string;
+  sessionsCount: number;
+  topWeightKg: number;
+  bestSetLabel: string;
+  latestE1rmKg: number | null;
+  e1rmDeltaKg: number | null;
+  lastLoggedDate: string;
+  isRecentPR: boolean;
+};
+
+export type TrainingAnalyticsReport = {
+  plannedWeeklyWorkingSets: number;
+  plannedWeeklyFlows: number;
+  weeks: WeeklyCompliancePoint[];
+  muscleGroups: MuscleGroupVolume[];
+  byDay: DayComplianceSummary[];
+  skippedExercises: SkippedExerciseInsight[];
+  keyLifts: KeyLiftProgression[];
+  totals: {
+    sessionsCompleted: number;
+    workingSetsCompleted: number;
+    flowsCompleted: number;
+    tonnageKg: number;
+    adherencePercent: number;
+  };
+};
+
+export function classifyMuscleGroup(exerciseName: string): string {
+  const normalized = exerciseName.replace(/^[A-Z]\d+\s+/, "").toLowerCase();
+  if (isContinuousTrainingExercise(exerciseName)) return "Continuous Flows";
+  if (/pendulum|lunge|split squat|leg extension|leg press/.test(normalized)) return "Quads";
+  if (/leg curl/.test(normalized)) return "Hamstrings";
+  if (/glute|hip abduction|hip adduction|hip thrust/.test(normalized)) return "Glutes & Hips";
+  if (/calf/.test(normalized)) return "Calves";
+  if (/chest|pec deck|fly/.test(normalized) && !/reverse/.test(normalized)) return "Chest";
+  if (/pulldown|row/.test(normalized)) return "Back & Lats";
+  if (/lateral raise|reverse pec deck|reverse fly|reverse cable|shoulder press|halo/.test(normalized)) return "Shoulders & Rear Delts";
+  if (/curl|triceps|pressdown|farmer walk/.test(normalized)) return "Arms & Forearms";
+  if (/back extension/.test(normalized)) return "Lower Back";
+  if (/crunch|rotary torso|plank|core|uppercut/.test(normalized)) return "Core";
+  return "Accessories";
+}
+
+function sundayWeekStart(dateStr: string): string {
+  const date = new Date(`${dateStr}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  return date.toISOString().slice(0, 10);
+}
+
+function addDaysUtc(dateStr: string, days: number): string {
+  const date = new Date(`${dateStr}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function buildTrainingAnalytics({
+  sessions,
+  painCheckIns = [],
+  todayDate,
+  weekCount = 6,
+}: {
+  sessions: AnalyticsSessionInput[];
+  painCheckIns?: AnalyticsPainInput[];
+  todayDate: string;
+  weekCount?: number;
+}): TrainingAnalyticsReport {
+  const plannedWeeklyWorkingSets = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
+    .filter(isLoggableTrainingExercise)
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+    .reduce((sum, ex) => sum + ex.sets, 0);
+
+  const plannedWeeklyFlows = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
+    .filter(isLoggableTrainingExercise)
+    .filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+
+  const currentWeekSunday = sundayWeekStart(todayDate);
+  const weekStarts = Array.from({ length: weekCount }, (_, idx) =>
+    addDaysUtc(currentWeekSunday, -(weekCount - 1 - idx) * 7)
+  );
+  const earliestDate = weekStarts[0];
+
+  const painByDate = new Map<string, AnalyticsPainInput>();
+  for (const checkIn of painCheckIns) {
+    painByDate.set(checkIn.date, checkIn);
+  }
+
+  const completedInWindow = sessions.filter(
+    (s) => s.completed && s.trainingDate >= earliestDate && s.trainingDate <= todayDate
+  );
+
+  // 1. Weekly working sets vs. continuous flows
+  const weeks: WeeklyCompliancePoint[] = weekStarts.map((weekStart) => {
+    const weekEnd = addDaysUtc(weekStart, 6);
+    const weekSessions = completedInWindow.filter(
+      (s) => s.trainingDate >= weekStart && s.trainingDate <= weekEnd
+    );
+    let completedWorkingSets = 0;
+    let completedFlows = 0;
+    let tonnageKg = 0;
+
+    for (const session of weekSessions) {
+      const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+      for (const set of session.sets) {
+        if (isAtHomePrimerExerciseName(set.exerciseName)) continue;
+        if (isContinuousTrainingExercise(set.exerciseName)) {
+          completedFlows += 1;
+        } else {
+          completedWorkingSets += 1;
+          tonnageKg += calculateSetVolume(set.weightUsed, set.repsCompleted, loadUnit);
+        }
+      }
+    }
+
+    const labelDate = new Date(`${weekStart}T12:00:00Z`);
+    const weekLabel = labelDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+    return {
+      weekStart,
+      weekLabel,
+      plannedWorkingSets: plannedWeeklyWorkingSets,
+      completedWorkingSets,
+      plannedFlows: plannedWeeklyFlows,
+      completedFlows,
+      completedSessions: weekSessions.length,
+      plannedSessions: DEFAULT_WORKOUT_PLAN.length,
+      tonnageKg: Math.round(tonnageKg),
+    };
+  });
+
+  // 2. Per-muscle-group volume (excluding continuous flows from working-set totals)
+  const muscleMap = new Map<string, { sets: number; tonnageKg: number }>();
+  for (const session of completedInWindow) {
+    const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+    for (const set of session.sets) {
+      if (isAtHomePrimerExerciseName(set.exerciseName)) continue;
+      if (isContinuousTrainingExercise(set.exerciseName)) continue;
+      const group = classifyMuscleGroup(set.exerciseName);
+      const existing = muscleMap.get(group) ?? { sets: 0, tonnageKg: 0 };
+      existing.sets += 1;
+      existing.tonnageKg += calculateSetVolume(set.weightUsed, set.repsCompleted, loadUnit);
+      muscleMap.set(group, existing);
+    }
+  }
+  const activeWeekDivisor = Math.max(1, weeks.filter((w) => w.completedSessions > 0).length);
+  const muscleGroups: MuscleGroupVolume[] = [...muscleMap.entries()]
+    .map(([muscleGroup, data]) => ({
+      muscleGroup,
+      completedWorkingSets: data.sets,
+      weeklyAverageSets: Math.round((data.sets / activeWeekDivisor) * 10) / 10,
+      tonnageKg: Math.round(data.tonnageKg),
+    }))
+    .sort((a, b) => b.completedWorkingSets - a.completedWorkingSets);
+
+  // 3. Per-day volume & compliance (Sun..Fri)
+  const orderedPlanDays = [0, 1, 2, 3, 4, 5];
+  const byDay: DayComplianceSummary[] = orderedPlanDays.map((dayOfWeek) => {
+    const template = DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === dayOfWeek)!;
+    const loggable = template.exercises.filter(isLoggableTrainingExercise);
+    const plannedWorkingSets = loggable
+      .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+      .reduce((sum, ex) => sum + ex.sets, 0);
+    const plannedFlows = loggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+
+    const matchingSessions = completedInWindow.filter((s) => {
+      const meta = parseWorkoutSessionMeta(s.notes);
+      const sessionDay = meta?.dayOfWeek ?? s.workoutPlan?.dayOfWeek;
+      return sessionDay === dayOfWeek;
+    });
+
+    const totalLoggedWorkingSets = matchingSessions.reduce(
+      (sum, s) =>
+        sum +
+        s.sets.filter(
+          (set) => !isAtHomePrimerExerciseName(set.exerciseName) && !isContinuousTrainingExercise(set.exerciseName)
+        ).length,
+      0
+    );
+
+    return {
+      dayOfWeek,
+      dayName: DAY_NAMES[dayOfWeek],
+      sessionName: template.sessionName,
+      plannedWorkingSets,
+      plannedFlows,
+      averageLoggedSets: matchingSessions.length
+        ? Math.round((totalLoggedWorkingSets / matchingSessions.length) * 10) / 10
+        : 0,
+      sessionsLogged: matchingSessions.length,
+    };
+  });
+
+  // 4. Skipped-exercise detector + pain check-in correlation
+  const skipTracker = new Map<
+    string,
+    {
+      scheduledCount: number;
+      skippedCount: number;
+      truncatedCount: number;
+      painCorrelatedCount: number;
+      painType: "back" | "foot" | null;
+      reasons: Set<string>;
+    }
+  >();
+
+  for (const session of completedInWindow) {
+    const meta = parseWorkoutSessionMeta(session.notes);
+    const sessionDay = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
+    const plannedExercises =
+      session.workoutPlan?.exercises?.filter(isLoggableTrainingExercise) ??
+      (sessionDay != null
+        ? DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === sessionDay)?.exercises.filter(isLoggableTrainingExercise)
+        : undefined);
+    if (!plannedExercises?.length) continue;
+
+    const pain = painByDate.get(session.trainingDate);
+    const swappedOrigins = new Map((meta?.swaps ?? []).map((s) => [s.originalExerciseName, s.swappedExerciseName]));
+    const explicitSkips = new Map((meta?.skippedExercises ?? []).map((s) => [s.exerciseName, s.reason]));
+
+    for (const planned of plannedExercises) {
+      const swappedTo = swappedOrigins.get(planned.exerciseName);
+      const loggedCount = session.sets.filter(
+        (s) => s.exerciseName === planned.exerciseName || (swappedTo && s.exerciseName === swappedTo)
+      ).length;
+      const expectedCount = isContinuousTrainingExercise(planned.exerciseName) ? 1 : planned.sets;
+      const backGated = isBackPainGatedExercise(planned.exerciseName);
+      const footGated = isFootPainGatedExercise(planned.exerciseName);
+
+      const record = skipTracker.get(planned.exerciseName) ?? {
+        scheduledCount: 0,
+        skippedCount: 0,
+        truncatedCount: 0,
+        painCorrelatedCount: 0,
+        painType: backGated ? "back" : footGated ? "foot" : null,
+        reasons: new Set<string>(),
+      };
+      record.scheduledCount += 1;
+
+      if (loggedCount === 0) {
+        record.skippedCount += 1;
+        const explicitReason = explicitSkips.get(planned.exerciseName) ?? (swappedTo ? explicitSkips.get(swappedTo) : undefined);
+        if (explicitReason) record.reasons.add(explicitReason);
+        if ((backGated && (pain?.lowerBackPain ?? 0) >= 3) || (footGated && (pain?.footPain ?? 0) >= 3)) {
+          record.painCorrelatedCount += 1;
+          record.reasons.add(backGated ? "Lower-back pain ≥3/10" : "Foot pain ≥3/10");
+        }
+      } else if (loggedCount < expectedCount) {
+        record.truncatedCount += 1;
+      }
+
+      skipTracker.set(planned.exerciseName, record);
+    }
+  }
+
+  const skippedExercises: SkippedExerciseInsight[] = [...skipTracker.entries()]
+    .filter(([, data]) => data.skippedCount > 0 || data.truncatedCount > 0)
+    .map(([exerciseName, data]) => ({
+      exerciseName,
+      scheduledCount: data.scheduledCount,
+      skippedCount: data.skippedCount,
+      truncatedCount: data.truncatedCount,
+      painCorrelatedCount: data.painCorrelatedCount,
+      painType: data.painType,
+      reasons: [...data.reasons],
+    }))
+    .sort((a, b) => b.skippedCount - a.skippedCount || b.truncatedCount - a.truncatedCount);
+
+  // 5. Key lift progression cards (across all completed sessions chronologically)
+  const completedAllAsc = [...sessions]
+    .filter((s) => s.completed)
+    .sort((a, b) => a.trainingDate.localeCompare(b.trainingDate));
+
+  const byLift = new Map<
+    string,
+    {
+      displayName: string;
+      sessions: Array<{
+        date: string;
+        topWeightKg: number;
+        bestSetLabel: string;
+        bestE1rmKg: number | null;
+      }>;
+    }
+  >();
+
+  for (const session of completedAllAsc) {
+    const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+    const perSessionLift = new Map<
+      string,
+      { displayName: string; topWeightKg: number; bestSetLabel: string; bestVolume: number; bestE1rmKg: number | null }
+    >();
+
+    for (const set of session.sets) {
+      if (isAtHomePrimerExerciseName(set.exerciseName) || isContinuousTrainingExercise(set.exerciseName)) continue;
+      const weightKg = workoutLoadToKg(set.weightUsed, loadUnit) ?? 0;
+      if (weightKg <= 0 && set.repsCompleted == null) continue;
+      const identity = previousPerformanceIdentity(set.exerciseName);
+      const e1rm = estimateOneRepMax(weightKg, set.repsCompleted);
+      const vol = calculateSetVolume(weightKg, set.repsCompleted, "kg");
+      const label =
+        set.repsCompleted != null
+          ? `${weightKg} kg × ${set.repsCompleted}`
+          : set.duration != null
+            ? `${weightKg} kg × ${set.duration}s`
+            : `${weightKg} kg`;
+
+      const prev = perSessionLift.get(identity);
+      if (!prev || weightKg > prev.topWeightKg || (weightKg === prev.topWeightKg && vol > prev.bestVolume)) {
+        perSessionLift.set(identity, {
+          displayName: set.exerciseName,
+          topWeightKg: Math.max(prev?.topWeightKg ?? 0, weightKg),
+          bestSetLabel: label,
+          bestVolume: Math.max(prev?.bestVolume ?? 0, vol),
+          bestE1rmKg:
+            e1rm != null && (prev?.bestE1rmKg == null || e1rm > prev.bestE1rmKg) ? e1rm : (prev?.bestE1rmKg ?? null),
+        });
+      }
+    }
+
+    for (const [identity, summary] of perSessionLift) {
+      const bucket = byLift.get(identity) ?? { displayName: summary.displayName, sessions: [] };
+      bucket.displayName = summary.displayName;
+      bucket.sessions.push({
+        date: session.trainingDate,
+        topWeightKg: summary.topWeightKg,
+        bestSetLabel: summary.bestSetLabel,
+        bestE1rmKg: summary.bestE1rmKg,
+      });
+      byLift.set(identity, bucket);
+    }
+  }
+
+  const keyLifts: KeyLiftProgression[] = [...byLift.values()]
+    .map(({ displayName, sessions: liftSessions }) => {
+      const latest = liftSessions.at(-1)!;
+      const first = liftSessions[0]!;
+      const allTimeTop = Math.max(...liftSessions.map((s) => s.topWeightKg));
+      const priorTop = liftSessions.length > 1 ? Math.max(...liftSessions.slice(0, -1).map((s) => s.topWeightKg)) : 0;
+      const bestOverall = liftSessions.reduce((best, curr) => (curr.topWeightKg >= best.topWeightKg ? curr : best), first);
+      const e1rmDelta =
+        latest.bestE1rmKg != null && first.bestE1rmKg != null && liftSessions.length > 1
+          ? Math.round((latest.bestE1rmKg - first.bestE1rmKg) * 10) / 10
+          : null;
+
+      return {
+        exerciseName: displayName,
+        sessionsCount: liftSessions.length,
+        topWeightKg: allTimeTop,
+        bestSetLabel: bestOverall.bestSetLabel,
+        latestE1rmKg: latest.bestE1rmKg,
+        e1rmDeltaKg: e1rmDelta,
+        lastLoggedDate: latest.date,
+        isRecentPR: liftSessions.length > 1 && latest.topWeightKg > priorTop,
+      };
+    })
+    .sort((a, b) => b.sessionsCount - a.sessionsCount || b.topWeightKg - a.topWeightKg)
+    .slice(0, 12);
+
+  const totalCompletedSets = weeks.reduce((sum, w) => sum + w.completedWorkingSets, 0);
+  const totalCompletedFlows = weeks.reduce((sum, w) => sum + w.completedFlows, 0);
+  const totalTonnage = weeks.reduce((sum, w) => sum + w.tonnageKg, 0);
+  const totalSessions = weeks.reduce((sum, w) => sum + w.completedSessions, 0);
+  const adherencePercent = Math.min(
+    100,
+    Math.round((totalCompletedSets / Math.max(1, plannedWeeklyWorkingSets * weekCount)) * 100)
+  );
+
+  return {
+    plannedWeeklyWorkingSets,
+    plannedWeeklyFlows,
+    weeks,
+    muscleGroups,
+    byDay,
+    skippedExercises,
+    keyLifts,
+    totals: {
+      sessionsCompleted: totalSessions,
+      workingSetsCompleted: totalCompletedSets,
+      flowsCompleted: totalCompletedFlows,
+      tonnageKg: totalTonnage,
+      adherencePercent,
+    },
+  };
+}

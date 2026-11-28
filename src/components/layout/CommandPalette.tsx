@@ -1,0 +1,344 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  ClipboardList,
+  Download,
+  Dumbbell,
+  Footprints,
+  PersonStanding,
+  Play,
+  Scale,
+  Search,
+  Settings,
+} from "lucide-react";
+import {
+  OPEN_COMMAND_PALETTE_EVENT,
+  OPEN_EXERCISE_INSIGHT_EVENT,
+  type OpenExerciseInsightDetail,
+} from "@/components/layout/command-events";
+import type { OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
+import { ExerciseInsightSheet } from "@/components/workout/ExerciseInsightSheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { DEFAULT_WORKOUT_PLAN } from "@/lib/default-workout-plan";
+import { DEFAULT_EXERCISE_LIBRARY } from "@/lib/exercise-library";
+import { cn } from "@/lib/utils";
+
+type CommandItem = {
+  id: string;
+  group: "Actions" | "Navigation" | "Exercises";
+  label: string;
+  subtitle: string;
+  keywords: string;
+  icon: typeof Search;
+  onSelect: () => void;
+};
+
+export function CommandPalette({ openSession = null }: { openSession?: OpenSessionIndicator }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [insightTarget, setInsightTarget] = useState<OpenExerciseInsightDetail | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((current) => !current);
+        setQuery("");
+        setActiveIndex(0);
+      }
+    };
+    const handleCustomOpen = () => {
+      setOpen(true);
+      setQuery("");
+      setActiveIndex(0);
+    };
+    const handleOpenExercise = (event: Event) => {
+      const custom = event as CustomEvent<OpenExerciseInsightDetail>;
+      if (custom.detail?.exerciseName) {
+        setInsightTarget(custom.detail);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleCustomOpen);
+    window.addEventListener(OPEN_EXERCISE_INSIGHT_EVENT, handleOpenExercise);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleCustomOpen);
+      window.removeEventListener(OPEN_EXERCISE_INSIGHT_EVENT, handleOpenExercise);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      const id = window.setTimeout(() => inputRef.current?.focus(), 20);
+      return () => window.clearTimeout(id);
+    }
+  }, [open]);
+
+  const exerciseCatalogue = useMemo(() => {
+    const byName = new Map<string, { name: string; cues: string | null; subtitle: string }>();
+    for (const day of DEFAULT_WORKOUT_PLAN) {
+      for (const ex of day.exercises) {
+        if (!byName.has(ex.exerciseName)) {
+          byName.set(ex.exerciseName, {
+            name: ex.exerciseName,
+            cues: ex.cues,
+            subtitle: `${ex.sets} × ${ex.reps}${ex.targetRPE ? ` · RPE ${ex.targetRPE}` : ""}`,
+          });
+        }
+      }
+    }
+    for (const item of DEFAULT_EXERCISE_LIBRARY) {
+      if (!byName.has(item.name)) {
+        byName.set(item.name, {
+          name: item.name,
+          cues: null,
+          subtitle: `${item.muscleGroup} · ${item.defaultReps}`,
+        });
+      }
+    }
+    return [...byName.values()];
+  }, []);
+
+  const commands = useMemo<CommandItem[]>(() => {
+    const go = (href: string) => {
+      setOpen(false);
+      router.push(href);
+    };
+
+    const actionItems: CommandItem[] = [
+      {
+        id: "action-workout",
+        group: "Actions",
+        label: openSession ? `Resume workout: ${openSession.sessionName.split(" — ")[0]}` : "Start or open today's workout",
+        subtitle: openSession ? `${openSession.savedSets} sets saved` : "Today's training protocol",
+        keywords: "start resume workout session gym lift today",
+        icon: Play,
+        onSelect: () => go("/workout"),
+      },
+      {
+        id: "action-analytics",
+        group: "Actions",
+        label: "Open Training Analytics & Insights",
+        subtitle: "Weekly working sets, compliance, skipped-exercise detector & PRs",
+        keywords: "analytics insights volume compliance skipped pr e1rm chart",
+        icon: BarChart3,
+        onSelect: () => go("/workout/analytics"),
+      },
+      {
+        id: "action-steps",
+        group: "Actions",
+        label: "Log daily steps",
+        subtitle: "Jump to step count entry",
+        keywords: "log steps walking count samsung health",
+        icon: Footprints,
+        onSelect: () => go("/steps#quick-add"),
+      },
+      {
+        id: "action-weight",
+        group: "Actions",
+        label: "Log a weigh-in",
+        subtitle: "Record bodyweight in lb with kg/stone conversion",
+        keywords: "log weight weigh-in scale pounds kg",
+        icon: Scale,
+        onSelect: () => go("/weight#quick-add"),
+      },
+      {
+        id: "action-journal",
+        group: "Actions",
+        label: "Log recovery & supplements",
+        subtitle: "Energy, soreness, sleep & supplement entries",
+        keywords: "supplements recovery sleep soreness journal creatine",
+        icon: BookOpen,
+        onSelect: () => go("/workout/journal"),
+      },
+      {
+        id: "action-pain",
+        group: "Actions",
+        label: "Update foot / lower-back pain check-in",
+        subtitle: "Mobility readiness & pain-gating check-in",
+        keywords: "pain check-in foot sole ankle lower back readiness",
+        icon: PersonStanding,
+        onSelect: () => go("/mobility#pain-check-in"),
+      },
+      {
+        id: "action-export",
+        group: "Actions",
+        label: "Export portable CSV or JSON backup",
+        subtitle: "Download workouts, steps, and weigh-ins",
+        keywords: "export csv json backup download data settings",
+        icon: Download,
+        onSelect: () => go("/settings#data"),
+      },
+    ];
+
+    const navItems: CommandItem[] = [
+      { id: "nav-dashboard", group: "Navigation", label: "Dashboard", subtitle: "Today's training & mobility", keywords: "home dashboard overview", icon: Dumbbell, onSelect: () => go("/") },
+      { id: "nav-plan", group: "Navigation", label: "Full Training Plan", subtitle: "Sunday–Friday v26 programme (115 sets + 1 flow)", keywords: "full plan programme schedule sunday monday tuesday wednesday thursday friday", icon: ClipboardList, onSelect: () => go("/workout/plan") },
+      { id: "nav-history", group: "Navigation", label: "Training History", subtitle: "Past sessions, date corrections & set edits", keywords: "history calendar past sessions edit date", icon: Calendar, onSelect: () => go("/workout/history") },
+      { id: "nav-mobility", group: "Navigation", label: "Mobility & Home Core", subtitle: "Primers, later recovery, back care & home core", keywords: "mobility primer stretch recovery home core", icon: PersonStanding, onSelect: () => go("/mobility") },
+      { id: "nav-flex", group: "Navigation", label: "Flexibility & Balance", subtitle: "Reference standards & progression", keywords: "flexibility balance ankle reference", icon: PersonStanding, onSelect: () => go("/flexibility-balance") },
+      { id: "nav-steps", group: "Navigation", label: "Steps", subtitle: "Daily step ledger, streak & monthly heatmap", keywords: "steps walking streak heatmap", icon: Footprints, onSelect: () => go("/steps") },
+      { id: "nav-weight", group: "Navigation", label: "Weight", subtitle: "Weigh-in trend, pace & history", keywords: "weight bodyfat trend chart", icon: Scale, onSelect: () => go("/weight") },
+      { id: "nav-settings", group: "Navigation", label: "Settings", subtitle: "Profile, targets, units & backups", keywords: "settings profile timezone units", icon: Settings, onSelect: () => go("/settings") },
+    ];
+
+    const exerciseItems: CommandItem[] = exerciseCatalogue.map((ex) => ({
+      id: `ex-${ex.name}`,
+      group: "Exercises",
+      label: ex.name,
+      subtitle: `Form guide & history · ${ex.subtitle}`,
+      keywords: `exercise form guide history ${ex.name.toLowerCase()}`,
+      icon: Dumbbell,
+      onSelect: () => {
+        setOpen(false);
+        setInsightTarget({ exerciseName: ex.name, cues: ex.cues });
+      },
+    }));
+
+    return [...actionItems, ...navItems, ...exerciseItems];
+  }, [exerciseCatalogue, openSession, router]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      // Show top actions + navigation + 6 featured programme exercises by default
+      return commands.filter((item) => item.group !== "Exercises").concat(
+        commands.filter((item) => item.group === "Exercises").slice(0, 6)
+      );
+    }
+    const terms = q.split(/\s+/);
+    return commands
+      .filter((item) => {
+        const hay = `${item.label} ${item.subtitle} ${item.keywords}`.toLowerCase();
+        return terms.every((term) => hay.includes(term));
+      })
+      .slice(0, 24);
+  }, [commands, query]);
+
+  const clampedIndex = filtered.length ? Math.min(activeIndex, filtered.length - 1) : 0;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent showCloseButton={false} className="max-w-xl gap-0 overflow-hidden p-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Quick jump command palette</DialogTitle>
+            <DialogDescription>Jump to any page, workout action, or exercise form guide and history.</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center gap-2.5 border-b border-rule px-4 py-3">
+            <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
+            <Input
+              ref={inputRef}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  setActiveIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0));
+                } else if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setActiveIndex((prev) => (filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0));
+                } else if (event.key === "Enter" && filtered[clampedIndex]) {
+                  event.preventDefault();
+                  filtered[clampedIndex].onSelect();
+                }
+              }}
+              placeholder="Jump to page, action, or exercise form guide…"
+              aria-label="Search commands, pages, and exercises"
+              className="h-10 border-0 bg-transparent px-0 text-body shadow-none focus-visible:outline-none"
+            />
+            <kbd className="hidden rounded-control border border-rule bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-tertiary sm:inline-block">
+              Esc
+            </kbd>
+          </div>
+
+          <div role="listbox" aria-label="Quick jump results" className="max-h-[min(26rem,65dvh)] overflow-y-auto p-2">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-6 text-center text-caption text-secondary">
+                No matching pages, actions, or exercises for &ldquo;{query}&rdquo;.
+              </p>
+            ) : (
+              (["Actions", "Navigation", "Exercises"] as const).map((group) => {
+                const items = filtered.filter((item) => item.group === group);
+                if (!items.length) return null;
+                return (
+                  <div key={group} className="mb-2 last:mb-0">
+                    <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-tertiary">
+                      {group}
+                    </p>
+                    {items.map((item) => {
+                      const idx = filtered.indexOf(item);
+                      const active = idx === clampedIndex;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          onClick={item.onSelect}
+                          className={cn(
+                            "flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-2.5 py-2 text-left transition-colors",
+                            active ? "bg-accent-subtle text-primary" : "text-secondary hover:bg-sunken"
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-tertiary")} aria-hidden />
+                            <span className="min-w-0">
+                              <span className="block truncate text-row font-medium text-primary">{item.label}</span>
+                              <span className="block truncate text-caption text-tertiary">{item.subtitle}</span>
+                            </span>
+                          </span>
+                          <ArrowRight className={cn("size-3.5 shrink-0", active ? "text-accent" : "opacity-0")} aria-hidden />
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-rule bg-sunken/60 px-4 py-2 text-[11px] text-tertiary">
+            <span>↑↓ navigate · Enter open</span>
+            <span>Ctrl+K / ⌘K anywhere</span>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ExerciseInsightSheet
+        open={insightTarget !== null}
+        exerciseName={insightTarget?.exerciseName ?? null}
+        cues={insightTarget?.cues}
+        suggestion={insightTarget?.suggestion ?? null}
+        onApplySuggestion={insightTarget?.onApplySuggestion}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setInsightTarget(null);
+        }}
+      />
+    </>
+  );
+}

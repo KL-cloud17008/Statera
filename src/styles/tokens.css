@@ -104,8 +104,8 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
-  --layout-content-max: 80rem;
-  --layout-rail-width: 13rem;
+  --layout-content-max: 88rem;
+  --layout-rail-width: 15rem;
   --layout-gutter: var(--space-8);
   --layout-gutter-mobile: var(--space-4);
   --layout-section-gap: var(--space-8);

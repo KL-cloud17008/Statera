@@ -3,9 +3,11 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { deleteSupplement, saveRecoveryCheckIn, saveSupplement, saveWorkoutCheckIn } from "@/actions/training-journal";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Section } from "@/components/ui/ledger";
+import { useConfirmAction } from "@/lib/confirm-action";
 import { JOURNAL_NOTES_LIMIT, SUPPLEMENT_AMOUNT_LIMIT, SUPPLEMENT_NAME_LIMIT, type JournalEntry, type JournalResult, type RecoveryEntry, type SupplementEntry, type WorkoutCheckInValues } from "@/lib/training-journal";
 
 const selectClass = "h-12 w-full rounded-control border border-control-border bg-raised px-3 text-body text-primary";
@@ -34,23 +36,22 @@ function JournalForm({ revision, fields, save, remove, label, children, onSaved,
   const busy = useRef(false);
   const newId = useRef<string | null>(null);
   const [savedRevision, setSavedRevision] = useState(revision);
+  const confirmCtrl = useConfirmAction();
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy.current) return;
-    const form = event.currentTarget;
-    const removing = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "remove";
-    if (removing && !window.confirm("Remove this supplement entry?")) return;
+  async function runSubmit(form: HTMLFormElement, removing: boolean) {
     const data = new FormData(form);
     for (const [key, value] of Object.entries(fields)) data.set(key, value);
     if (savedRevision) data.set("revision", savedRevision);
-    if (createEntry) data.set("id", newId.current ??= crypto.randomUUID());
+    if (createEntry) data.set("id", (newId.current ??= crypto.randomUUID()));
     busy.current = true;
     setPending(true);
     setMessage(undefined);
     try {
-      const result = await (removing && remove ? remove : save)(data) as JournalResult & { entry?: SupplementEntry };
-      if (result.error) { setMessage({ text: result.error, error: true }); return; }
+      const result = (await (removing && remove ? remove : save)(data)) as JournalResult & { entry?: SupplementEntry };
+      if (result.error) {
+        setMessage({ text: result.error, error: true });
+        return;
+      }
       if (newId.current) {
         newId.current = null;
         form.reset();
@@ -67,6 +68,24 @@ function JournalForm({ revision, fields, save, remove, label, children, onSaved,
     }
   }
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current) return;
+    const form = event.currentTarget;
+    const removing = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "remove";
+    if (removing) {
+      confirmCtrl.requestConfirm({
+        title: "Remove supplement entry?",
+        description: "Remove this supplement entry?",
+        confirmLabel: "Remove entry",
+        variant: "critical",
+        onConfirm: () => runSubmit(form, true),
+      });
+      return;
+    }
+    void runSubmit(form, false);
+  }
+
   return <form onSubmit={submit} aria-label={label} aria-busy={pending}>
     <fieldset disabled={pending} className="grid gap-4">
       {children}
@@ -76,6 +95,18 @@ function JournalForm({ revision, fields, save, remove, label, children, onSaved,
         {message ? <p role={message.error ? "alert" : "status"} className={message.error ? "text-caption text-ember" : "text-caption text-accent"}>{message.text}</p> : null}
       </div>
     </fieldset>
+    {confirmCtrl.request ? (
+      <ConfirmDialog
+        open
+        title={confirmCtrl.request.title}
+        description={confirmCtrl.request.description}
+        confirmLabel={confirmCtrl.request.confirmLabel}
+        variant={confirmCtrl.request.variant}
+        pending={confirmCtrl.pending || pending}
+        onConfirm={confirmCtrl.acceptConfirm}
+        onCancel={confirmCtrl.cancelConfirm}
+      />
+    ) : null}
   </form>;
 }
 

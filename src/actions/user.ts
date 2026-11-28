@@ -5,8 +5,8 @@ import { revokeStepSyncBeforeReplacement } from "@/lib/step-sync/schema";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { parseDate } from "@/lib/dates";
 import { revalidatePath } from "next/cache";
-import { WORKOUT_LOAD_UNIT, cmToInches, workoutLoadToKg } from "@/lib/units";
-import { getWorkoutSessionLoadUnit } from "@/lib/workout-session-meta";
+import { cmToInches } from "@/lib/units";
+import { formatStepsPortableCsv, formatWeightPortableCsv, formatWorkoutsPortableCsv } from "@/lib/portable-export";
 import { MAX_BACKUP_FILE_BYTES, analyzeBackupPayload } from "@/lib/backup";
 import { formText, measurementDate, parseMeasurementNumber } from "@/lib/measurement-input";
 import type { RecoveryValues, SupplementValues, WorkoutCheckInValues } from "@/lib/training-journal";
@@ -163,31 +163,6 @@ type BackupPayload = {
   painCheckIns?: BackupPainCheckIn[];
   recoveryCheckIns?: (RecoveryValues & { date: string })[];
   supplementEntries?: (SupplementValues & { date: string })[];
-};
-
-type ExportedDailyLog = {
-  date: Date;
-  sleepHours: number | null;
-  moodRating: number | null;
-  steps: number | null;
-  notes: string | null;
-};
-
-type ExportedSessionSet = {
-  exerciseName: string;
-  setNumber: number;
-  weightUsed: number | null;
-  repsCompleted: number | null;
-  actualRPE: number | null;
-  notes: string | null;
-};
-
-type ExportedWorkoutSession = {
-  trainingDate: Date;
-  workoutPlanId: string | null;
-  notes: string | null;
-  completed: boolean;
-  sets: ExportedSessionSet[];
 };
 
 type ExportedNutritionEntry = {
@@ -403,26 +378,9 @@ export async function exportUserData() {
     supplementEntries: supplementEntries.map(({ date, name, amount, time, notes }) => ({ date: toDateOnly(date), name, amount, time, notes })),
   };
 
-  const stepsCsv = [
-    "Date,Steps,Sleep Hours,Mood Rating,Notes",
-    ...dailyLogs.map(
-      (log: ExportedDailyLog) =>
-        `${log.date.toISOString().split("T")[0]},${log.steps ?? ""},${log.sleepHours ?? ""},${log.moodRating ?? ""},${JSON.stringify(log.notes ?? "")}`
-    ),
-  ].join("\n");
-
-  const workoutsCsv = [
-    `Training Date,Session,Completed,Exercise,Set,Weight (${WORKOUT_LOAD_UNIT}),Reps,RPE,Notes`,
-    ...workoutSessions.flatMap((session: ExportedWorkoutSession) => {
-      const loadUnit = getWorkoutSessionLoadUnit(session.notes);
-      return session.sets.map((set: ExportedSessionSet) => {
-        const label = session.notes || session.workoutPlanId || "Free Session";
-        const weightKg = workoutLoadToKg(set.weightUsed, loadUnit);
-        const exportedWeight = weightKg != null ? Number(weightKg.toFixed(2)) : "";
-        return `${session.trainingDate.toISOString().split("T")[0]},${JSON.stringify(label)},${session.completed},${JSON.stringify(set.exerciseName)},${set.setNumber},${exportedWeight},${set.repsCompleted ?? ""},${set.actualRPE ?? ""},${JSON.stringify(set.notes ?? "")}`;
-      });
-    }),
-  ].join("\n");
+  const stepsCsv = formatStepsPortableCsv(dailyLogs);
+  const workoutsCsv = formatWorkoutsPortableCsv(workoutSessions);
+  const weightCsvFormatted = formatWeightPortableCsv(weightEntries);
 
   const nutritionCsv = [
     "Date,Meal,Food,Calories,Protein,Carbs,Fat,Serving Size",
@@ -455,6 +413,7 @@ export async function exportUserData() {
     csv: {
       steps: stepsCsv,
       workouts: workoutsCsv,
+      weight: weightCsvFormatted,
       nutrition: nutritionCsv,
       pain: painCsv,
     },

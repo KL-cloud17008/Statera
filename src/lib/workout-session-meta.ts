@@ -1,4 +1,5 @@
 import type { WorkoutTemplateExercise } from "@/lib/exercise-library";
+import type { SessionExerciseSwap, SessionSkippedExercise } from "@/lib/workout-flexibility";
 import { WORKOUT_LOAD_UNIT, type WorkoutLoadUnit } from "@/lib/units";
 
 export type WorkoutSessionMeta = {
@@ -12,6 +13,9 @@ export type WorkoutSessionMeta = {
   dayOfWeek?: number;
   workoutPlanId?: string;
   retainedExerciseNames?: string[];
+  swaps?: SessionExerciseSwap[];
+  skippedExercises?: SessionSkippedExercise[];
+  extraSetsByExercise?: Record<string, number>;
 };
 
 export function serializeWorkoutSessionMeta(meta: WorkoutSessionMeta) {
