@@ -74,7 +74,7 @@ export function OfflineWorkoutPageClient() {
     return () => window.removeEventListener("online", reconnect);
   }, []);
 
-  return <main className="mx-auto min-h-dvh max-w-5xl px-4 pb-20 pt-6 sm:px-8">
+  return <main className="mx-auto min-h-dvh max-w-6xl px-4 pb-20 pt-6 sm:px-8">
     <PageTitle title={snapshot?.session.sessionName ?? "Training offline"} action={<Button asChild variant="secondary"><a href="/workout">Open Training</a></Button>} />
     {snapshot ? <SessionLogger
       key={snapshot.session.id}

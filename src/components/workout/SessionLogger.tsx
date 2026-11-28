@@ -739,7 +739,7 @@ export function SessionLogger({
         <section
           ref={editorRef}
           id="current-set"
-          className="scroll-mt-32 border border-rule-strong bg-raised p-4 sm:scroll-mt-24 sm:p-6 xl:sticky xl:top-6"
+          className="min-w-0 scroll-mt-32 border border-rule-strong bg-raised p-4 sm:scroll-mt-24 sm:p-6 xl:sticky xl:top-6"
         >
           {target && currentExercise ? (
             <FocusedSetPanel>
@@ -1048,7 +1048,7 @@ export function SessionLogger({
 }
 
 function FocusedSetPanel({ children }: { children: React.ReactNode }) {
-  return <div>{children}</div>;
+  return <div className="min-w-0">{children}</div>;
 }
 
 function getPairedExercises(exercises: PlanExercise[], exercise: PlanExercise) {

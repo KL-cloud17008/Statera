@@ -227,7 +227,7 @@ export function ExerciseInsightSheet({
                             year: "numeric",
                           })}
                         </span>
-                        <span className="num text-caption text-tertiary">
+                        <span className="font-mono tabular-nums text-caption text-tertiary">
                           {session.bestE1rmKg != null ? `e1RM ${session.bestE1rmKg} kg · ` : ""}
                           {session.volumeKg > 0 ? `${session.volumeKg.toLocaleString()} kg vol` : session.bestSetLabel}
                         </span>

@@ -303,7 +303,7 @@ export function SetInput({
 
   return (
     <form
-      className={cn("grid gap-4", className)}
+      className={cn("grid min-w-0 gap-4", className)}
       onSubmit={(event) => {
         event.preventDefault();
         void handleSave();
@@ -492,7 +492,7 @@ export function SetInput({
                     <span className="font-semibold text-primary">
                       Working load: <span className="num">{workingWeightNum} kg</span>
                     </span>
-                    <span className="num text-secondary">
+                    <span className="font-mono tabular-nums text-secondary">
                       {warmupData.workingPlates20kgBar.length
                         ? `20 kg bar: [${warmupData.workingPlates20kgBar.join(" + ")}] / side`
                         : null}
@@ -509,7 +509,7 @@ export function SetInput({
                           Ramp {step.step} ({step.percent}%):{" "}
                           <strong className="num font-semibold text-primary">{step.weightKg} kg</strong> × {step.reps} · RPE {step.rpe}
                         </span>
-                        <span className="num text-tertiary">
+                        <span className="font-mono tabular-nums text-tertiary">
                           {step.platesPerSideSled.length ? `Pegs: ${step.platesPerSideSled.join("+")} / side` : "Unloaded"}
                         </span>
                       </div>
