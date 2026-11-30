@@ -89,6 +89,7 @@ export async function saveRecoveryCheckIn(form: FormData): Promise<JournalResult
     return { revision: saved.updatedAt.toISOString() };
   });
   if (!result.error) {
+    revalidatePath("/");
     revalidatePath("/workout/journal");
     revalidatePath("/workout/suggestions");
   }
@@ -119,7 +120,10 @@ export async function saveSupplement(form: FormData): Promise<JournalResult & { 
     const revision = saved.updatedAt.toISOString();
     return { revision, entry: { ...parsed.values, id, date, revision } };
   });
-  if (!result.error) revalidatePath("/workout/journal");
+  if (!result.error) {
+    revalidatePath("/");
+    revalidatePath("/workout/journal");
+  }
   return result;
 }
 
@@ -137,6 +141,9 @@ export async function deleteSupplement(form: FormData): Promise<JournalResult> {
     await tx.supplementEntry.delete({ where });
     return {};
   });
-  if (!result.error) revalidatePath("/workout/journal");
+  if (!result.error) {
+    revalidatePath("/");
+    revalidatePath("/workout/journal");
+  }
   return result;
 }

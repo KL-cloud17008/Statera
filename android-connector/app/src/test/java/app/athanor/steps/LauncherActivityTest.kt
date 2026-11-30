@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,5 +31,13 @@ class LauncherActivityTest {
             PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS)
         assertEquals("https://stateraone.vercel.app/",
             info.metaData.getString("android.support.customtabs.trusted.MANAGE_SPACE_URL"))
+    }
+
+    @Test fun `boot and package-replaced receiver is registered in manifest`() {
+        val context = RuntimeEnvironment.getApplication()
+        val receiver = ComponentName(context, StepSyncBootReceiver::class.java)
+        val info = context.packageManager.getReceiverInfo(receiver, 0)
+        assertTrue(info.enabled)
+        assertTrue(info.exported)
     }
 }

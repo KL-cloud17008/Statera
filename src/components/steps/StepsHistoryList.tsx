@@ -1,19 +1,20 @@
 ﻿"use client";
 
-import { useState } from "react";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarRange, Check, Loader2, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteStepsEntry } from "@/actions/steps";
+import { revertStepDateToAutoSync } from "@/actions/step-sync";
 import { StepsEntryForm } from "@/components/steps/StepsEntryForm";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Num, Row, Rows } from "@/components/ui/ledger";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CalendarRange } from "lucide-react";
+import type { StepDayProvenance } from "@/lib/step-sync/status";
 
-/* Date, steps, controls. The controls track is fixed so the column head and
-   the rows resolve to the same grid. */
-const HISTORY_COLUMNS = "minmax(0,1fr) minmax(0,6rem) 6rem";
+const HISTORY_COLUMNS = "minmax(0,1fr) minmax(0,6rem) auto";
 
 type StepsEntry = {
   id: string;
@@ -21,12 +22,29 @@ type StepsEntry = {
   steps: number | null;
 };
 
-export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[]; timezone?: string }) {
+export function StepsHistoryList({
+  entries,
+  timezone,
+  goal,
+  paired = false,
+  startedOn = null,
+  provenanceByDate,
+}: {
+  entries: StepsEntry[];
+  timezone?: string;
+  goal?: number;
+  paired?: boolean;
+  startedOn?: string | null;
+  provenanceByDate?: Record<string, StepDayProvenance>;
+}) {
+  const router = useRouter();
   const [visibleCount, setVisibleCount] = useState(14);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const deletingEntry = entries.find(entry => entry.id === deleteId);
+  const [revertingDate, setRevertingDate] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  const deletingEntry = entries.find((entry) => entry.id === deleteId);
 
   async function handleDelete() {
     if (!deleteId || isDeleting) {
@@ -38,7 +56,10 @@ export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[];
     formData.set("id", deleteId);
     try {
       const result = await deleteStepsEntry(formData);
-      if (result.error) { toast.error(result.error); return; }
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
       setDeleteId(null);
       toast.success("Step entry deleted");
     } catch {
@@ -46,6 +67,32 @@ export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[];
     } finally {
       setIsDeleting(false);
     }
+  }
+
+  function handleRevertDate(date: string) {
+    if (revertingDate) return;
+    setRevertingDate(date);
+    startTransition(async () => {
+      const form = new FormData();
+      form.set("date", date);
+      try {
+        const res = await revertStepDateToAutoSync(form);
+        if (res.error) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success(
+          res.restoredSteps != null
+            ? `Restored ${res.restoredSteps.toLocaleString()} synced steps for ${date}`
+            : `Re-enabled automatic step sync for ${date}`
+        );
+        router.refresh();
+      } catch {
+        toast.error("Could not revert to automatic sync. Check your connection and retry.");
+      } finally {
+        setRevertingDate(null);
+      }
+    });
   }
 
   if (entries.length === 0) {
@@ -76,6 +123,12 @@ export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[];
             month: "short",
             day: "numeric",
           });
+          const source = provenanceByDate?.[entry.date];
+          const canRevert =
+            paired &&
+            source === "manual" &&
+            (!startedOn || entry.date >= startedOn);
+          const goalMet = Boolean(goal && goal > 0 && (entry.steps ?? 0) >= goal);
 
           return editingId === entry.id ? (
             <StepsEntryForm
@@ -86,10 +139,42 @@ export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[];
             />
           ) : (
             <Row key={entry.id} columns={HISTORY_COLUMNS} interactive className="group">
-              <span className="truncate text-secondary">{label}</span>
-              <Num>{(entry.steps ?? 0).toLocaleString()}</Num>
-              {/* Controls stay reachable on touch, where there is no hover. */}
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate text-secondary">{label}</span>
+                {goalMet ? (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[11px] font-medium text-accent"
+                    title="Daily goal met"
+                  >
+                    <Check className="size-3" aria-hidden /> Goal
+                  </span>
+                ) : null}
+                {source ? (
+                  <Badge variant={source === "auto" ? "secondary" : "outline"} className="text-[10px]">
+                    {source === "auto" ? "Auto" : "Manual"}
+                  </Badge>
+                ) : null}
+              </span>
+              <Num tone={goalMet ? "accent" : "primary"}>{(entry.steps ?? 0).toLocaleString()}</Num>
               <span className="flex justify-end gap-1">
+                {canRevert ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-11 text-secondary hover:text-accent"
+                    disabled={revertingDate === entry.date}
+                    onClick={() => handleRevertDate(entry.date)}
+                    title="Revert manual override back to automatic Samsung Health sync"
+                    aria-label={`Revert ${label} back to automatic sync`}
+                  >
+                    {revertingDate === entry.date ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -115,14 +200,25 @@ export function StepsHistoryList({ entries, timezone }: { entries: StepsEntry[];
           );
         })}
       </Rows>
-      {entries.length > visibleCount ? <Button type="button" variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => setVisibleCount(count => count + 14)}>Show more entries <span className="text-caption">({entries.length - visibleCount} remaining)</span></Button> : null}
+      {entries.length > visibleCount ? (
+        <Button
+          type="button"
+          variant="secondary"
+          className="mt-4 w-full sm:w-auto"
+          onClick={() => setVisibleCount((count) => count + 14)}
+        >
+          Show more entries <span className="text-caption">({entries.length - visibleCount} remaining)</span>
+        </Button>
+      ) : null}
 
       <Dialog open={deleteId != null} onOpenChange={(open) => !open && !isDeleting && setDeleteId(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete this step entry?</DialogTitle>
             <DialogDescription>
-              {deletingEntry ? `This removes ${(deletingEntry.steps ?? 0).toLocaleString()} steps recorded for ${deletingEntry.date}.` : "This removes the recorded step count for that day."}
+              {deletingEntry
+                ? `This removes ${(deletingEntry.steps ?? 0).toLocaleString()} steps recorded for ${deletingEntry.date}.`
+                : "This removes the recorded step count for that day."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

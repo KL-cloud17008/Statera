@@ -1,13 +1,17 @@
 # Athanor for Android
 
-Version **1.1.1** fixes a startup error in the complete Athanor app introduced
-in 1.1.0. It uses Google Android Browser Helper 2.7.4 and a Trusted Web Activity for
-the production website. Training, Weight, Mobility, Steps and Settings use the
-same server-rendered pages and existing account. Loading and saving require
-an internet connection. Keep Chrome updated.
+Source version **1.2.0** (`versionCode = 4`) hardens automatic background step sync
+with a `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` self-healing receiver, >30-minute
+foreground catch-up on app open, and an **Auto-Sync Readiness Card** (Health Connect
+permissions, Samsung One UI **Unrestricted** battery check, last synced day/steps,
+skip/retry telemetry, and live `WorkManager` schedule state). It builds on 1.1.1
+(`versionCode = 3`), which uses Google Android Browser Helper 2.7.4 and a Trusted
+Web Activity for the production website. Training, Weight, Mobility, Steps and
+Settings use the same server-rendered pages and existing account. Loading and saving
+require an internet connection. Keep Chrome updated.
 
 The package remains `app.athanor.steps` and must be signed with the existing
-private key. Version code 3 installs over versions 1 and 2, retaining Health Connect
+private key. Version code 4 installs over versions 1, 2, and 3, retaining Health Connect
 permissions, Keystore credentials, preferences and the existing WorkManager job.
 Do not uninstall the previous companion as part of an upgrade.
 
@@ -59,10 +63,14 @@ apksigner sign --ks "$ATHANOR_SIGNING_KEY" --ks-key-alias athanor \
   --ks-pass env:ATHANOR_SIGNING_PASSWORD --key-pass env:ATHANOR_SIGNING_PASSWORD \
   --v4-signing-enabled false --out ../public/downloads/athanor-steps.apk aligned.apk
 apksigner verify --verbose --print-certs ../public/downloads/athanor-steps.apk
+sha256sum ../public/downloads/athanor-steps.apk | awk '{print $1}' > ../public/downloads/athanor-steps.apk.sha256
 ```
 
-Update the APK SHA-256 sidecar after signing. Do not publish `aligned.apk`, keys,
-Gradle caches or build output. The signed download is an intentional product asset.
+Update the APK SHA-256 sidecar (`public/downloads/athanor-steps.apk.sha256`) and the
+version label on `/android` (`src/app/android/page.tsx`) after signing. Do not publish
+`aligned.apk`, keys, Gradle caches or build output. The signed download is an
+intentional product asset; until `1.2.0` is signed with `$ATHANOR_SIGNING_KEY`, keep
+the verified signed `1.1.1` APK in `public/downloads/athanor-steps.apk`.
 
 ## Behavior and operational limits
 

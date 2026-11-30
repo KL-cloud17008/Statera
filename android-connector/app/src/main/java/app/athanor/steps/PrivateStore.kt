@@ -12,6 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 data class Connection(val token: String, val timezone: String, val startedOn: String, val timezoneAccepted: Boolean)
+
 class PrivateStore(context: Context) {
     private val prefs = context.getSharedPreferences("athanor_steps_private", Context.MODE_PRIVATE)
     private fun key(): SecretKey {
@@ -38,11 +39,30 @@ class PrivateStore(context: Context) {
         val encrypted = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
         check(prefs.edit().putString("connection", encrypted).commit()) { "Could not store the device key. Please retry." }
     }
-    @Synchronized fun clear() { check(prefs.edit().remove("connection").remove("lastSuccess").commit()) }
+    @Synchronized fun clear() {
+        check(
+            prefs.edit()
+                .remove("connection")
+                .remove("lastSuccess")
+                .remove("lastSyncedDate")
+                .remove("lastSyncedSteps")
+                .remove("lastError")
+                .commit()
+        )
+    }
     var status: String
         get() = prefs.getString("status", "Pair with Athanor to begin.")!!
         set(value) { prefs.edit().putString("status", value).apply() }
     var lastSuccess: String?
         get() = prefs.getString("lastSuccess", null)
         set(value) { prefs.edit().putString("lastSuccess", value).apply() }
+    var lastSyncedDate: String?
+        get() = prefs.getString("lastSyncedDate", null)
+        set(value) { prefs.edit().putString("lastSyncedDate", value).apply() }
+    var lastSyncedSteps: Int?
+        get() = prefs.getString("lastSyncedSteps", null)?.toIntOrNull()
+        set(value) { prefs.edit().putString("lastSyncedSteps", value?.toString()).apply() }
+    var lastError: String?
+        get() = prefs.getString("lastError", null)
+        set(value) { prefs.edit().putString("lastError", value).apply() }
 }

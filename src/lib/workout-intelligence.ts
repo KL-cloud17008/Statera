@@ -322,3 +322,91 @@ export function computeWarmupRampAndPlates(workingWeightKg: number): {
     }),
   };
 }
+
+/**
+ * Chooses a practical one-tap stepper increment:
+ * - 1 kg for cables, isolation/accessory movements, kettlebells, or lighter loads (< 30 kg on non-main lifts)
+ * - 2.5 kg for main compound lifts and heavier machine stacks/plates
+ */
+export function getWeightStepperIncrement(
+  exerciseName: string,
+  isMainLift = false,
+  currentWeightKg?: number | null
+): number {
+  const lower = exerciseName.toLowerCase();
+  if (
+    /lateral raise|curl|triceps|pressdown|extension|fly|rear delt|face pull|calf|rotary|crunch|kettlebell|walk|carry|halo/i.test(
+      lower
+    ) &&
+    !/back extension/i.test(lower)
+  ) {
+    return 1;
+  }
+  if (!isMainLift && currentWeightKg != null && currentWeightKg > 0 && currentWeightKg < 30) {
+    return 1;
+  }
+  return 2.5;
+}
+
+export function stepNumericFieldValue(
+  raw: string,
+  delta: number,
+  options: { min?: number; max?: number; integer?: boolean; fallbackBase?: number | null } = {}
+): string {
+  const { min = 0, max = 1500, integer = false, fallbackBase = null } = options;
+  const trimmed = raw.trim();
+  const parsed = trimmed === "" ? NaN : Number(trimmed);
+  const base = Number.isFinite(parsed)
+    ? parsed
+    : fallbackBase != null && Number.isFinite(fallbackBase)
+      ? fallbackBase
+      : 0;
+  let next = base + delta;
+  if (integer) {
+    next = Math.round(next);
+  } else {
+    next = Math.round(next * 100) / 100;
+  }
+  const clamped = Math.min(max, Math.max(min, next));
+  return String(clamped);
+}
+
+/**
+ * Returns true if any logged set for an exercise in the active session beats
+ * the previous session's best weight, reps at top weight, duration, or estimated 1RM.
+ */
+export function hasProgressionHitAgainstPrevious(
+  loggedSets: Array<{ setNumber: number; weightUsed: number | null; repsCompleted: number | null; duration?: number | null }>,
+  previousSets: Array<{ setNumber: number; weightUsed: number | null; repsCompleted: number | null; duration?: number | null }>
+): boolean {
+  if (!loggedSets.length || !previousSets.length) return false;
+
+  for (const set of loggedSets) {
+    const matchedPrev = previousSets.find((p) => p.setNumber === set.setNumber) ?? previousSets[0];
+    if (!matchedPrev) continue;
+
+    if (set.duration != null || matchedPrev.duration != null) {
+      const w = set.weightUsed ?? 0;
+      const pw = matchedPrev.weightUsed ?? 0;
+      const d = set.duration ?? 0;
+      const pd = matchedPrev.duration ?? 0;
+      if (d > 0 && (w > pw || (w === pw && d > pd))) return true;
+      continue;
+    }
+
+    const w = set.weightUsed ?? 0;
+    const pw = matchedPrev.weightUsed ?? 0;
+    const r = set.repsCompleted ?? 0;
+    const pr = matchedPrev.repsCompleted ?? 0;
+    if (r <= 0) continue;
+
+    if (w > pw && r >= Math.max(1, pr - 2)) return true;
+    if (w === pw && r > pr && w > 0) return true;
+
+    const e1rm = estimateOneRepMax(set.weightUsed, set.repsCompleted);
+    const prevE1rm = estimateOneRepMax(matchedPrev.weightUsed, matchedPrev.repsCompleted);
+    if (e1rm != null && prevE1rm != null && e1rm > prevE1rm) return true;
+  }
+
+  return false;
+}

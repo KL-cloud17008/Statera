@@ -10,6 +10,7 @@ import com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity
 class WebShortcutActivity : ShortcutTrampolineActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         intent?.data = Uri.parse(AppDestination.launchUrl(intent?.dataString))
+        runCatching { SyncEngine.onAppOpen(applicationContext) }
         super.onCreate(savedInstanceState)
     }
 }

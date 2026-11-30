@@ -13,6 +13,7 @@ import {
   Loader2,
   Plus,
   SkipForward,
+  Timer,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -38,10 +39,12 @@ import { isContinuousTrainingExercise, isLoggableTrainingExercise, isTimedTraini
 import {
   acknowledgeSubmittedDraft,
   draftTargets,
+  parseRestState,
   parseWorkoutDraft,
   queuedWorkoutSets,
   queuedWorkoutSnapshot,
   readWorkoutStorage,
+  restSecondsRemaining,
   restStorageKey,
   sessionDraftSnapshot,
   startSessionRest,
@@ -61,7 +64,11 @@ import {
   type LocalSessionFlexibilityState,
   type SkipReasonCode,
 } from "@/lib/workout-flexibility";
-import { computeDoubleProgressionSuggestion, isMainStrengthLift } from "@/lib/workout-intelligence";
+import {
+  computeDoubleProgressionSuggestion,
+  hasProgressionHitAgainstPrevious,
+  isMainStrengthLift,
+} from "@/lib/workout-intelligence";
 import { forgetOfflineWorkout, rememberOfflineSets } from "@/lib/offline-workout";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
 import { getIntroductorySets, formatSetPrescription, previousPerformanceIdentity } from "@/lib/workout-prescription";
@@ -132,7 +139,21 @@ export function SessionLogger({
   );
   const flexKey = sessionFlexibilityStorageKey(sessionId);
   const flexRaw = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(flexKey), () => null);
+  const restKey = restStorageKey(sessionId);
+  const restRaw = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(restKey), () => null);
+  const [restNow, setRestNow] = useState(() => Date.now());
   const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine !== false, () => true);
+
+  const activeRestState = parseRestState(restRaw);
+  const mobileRestRemaining =
+    activeRestState && activeRestState.deadline !== null ? restSecondsRemaining(activeRestState, restNow) : 0;
+
+  useEffect(() => {
+    if (!activeRestState?.deadline || typeof document === "undefined" || !document.body) return;
+    const tick = () => setRestNow(Date.now());
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [activeRestState?.deadline]);
 
   const draftKeys: string[] = JSON.parse(draftsRaw);
   const queued = useMemo(() => JSON.parse(queueRaw) as ReturnType<typeof queuedWorkoutSets>, [queueRaw]);
@@ -623,7 +644,7 @@ export function SessionLogger({
   }
 
   return (
-    <div className="mt-5">
+    <div className="mt-5 pb-24 xl:pb-0">
       {offlineMode || !online || queued.length ? (
         <Notice className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <span role="status">
@@ -952,25 +973,31 @@ export function SessionLogger({
 
         <section aria-label="Session exercises" className="min-w-0">
           <h2 className="mb-2 text-body font-medium">Session exercises</h2>
-          {loggableExercises.map((exercise, index) => (
-            <ExerciseCard
-              key={exercise.id || exercise.exerciseName}
-              exercise={exercise}
-              index={index}
-              loggedSets={loggedSets.filter((set) => set.exerciseName === exercise.exerciseName)}
-              selectedSet={target?.exerciseName === exercise.exerciseName ? target.setNumber : null}
-              draftSetNumbers={allPossibleTargets
-                .filter(
-                  (candidate) =>
-                    candidate.exerciseName === exercise.exerciseName &&
-                    unsavedKeys.includes(workoutDraftKey(sessionId, candidate.exerciseName, candidate.setNumber))
-                )
-                .map((candidate) => candidate.setNumber)}
-              queuedSetNumbers={queued.filter((set) => set.exerciseName === exercise.exerciseName).map((set) => set.setNumber)}
-              disabled={saving || syncing || pending !== null}
-              onSelect={(setNumber) => selectExercise(exercise, setNumber)}
-            />
-          ))}
+          {loggableExercises.map((exercise, index) => {
+            const exLogged = loggedSets.filter((set) => set.exerciseName === exercise.exerciseName);
+            const exIdentity = previousPerformanceIdentity(exercise.exerciseName);
+            const exPrev = previousSets.filter((s) => previousPerformanceIdentity(s.exerciseName) === exIdentity);
+            return (
+              <ExerciseCard
+                key={exercise.id || exercise.exerciseName}
+                exercise={exercise}
+                index={index}
+                loggedSets={exLogged}
+                selectedSet={target?.exerciseName === exercise.exerciseName ? target.setNumber : null}
+                draftSetNumbers={allPossibleTargets
+                  .filter(
+                    (candidate) =>
+                      candidate.exerciseName === exercise.exerciseName &&
+                      unsavedKeys.includes(workoutDraftKey(sessionId, candidate.exerciseName, candidate.setNumber))
+                  )
+                  .map((candidate) => candidate.setNumber)}
+                queuedSetNumbers={queued.filter((set) => set.exerciseName === exercise.exerciseName).map((set) => set.setNumber)}
+                progressionHit={hasProgressionHitAgainstPrevious(exLogged, exPrev)}
+                disabled={saving || syncing || pending !== null}
+                onSelect={(setNumber) => selectExercise(exercise, setNumber)}
+              />
+            );
+          })}
         </section>
       </div>
 
@@ -1029,6 +1056,96 @@ export function SessionLogger({
           <SessionPrepStrip note="Use controlled ramp-up sets before your working sets." />
         </details>
       </Section>
+
+      <aside
+        aria-label="Mobile session action bar"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-rule-strong bg-raised/95 px-3 pt-2 shadow-overlay backdrop-blur-sm xl:hidden"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+      >
+        {mobileRestRemaining > 0 && activeRestState ? (
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-rule pb-1.5 text-caption">
+            <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+              <Timer className="size-3.5 text-accent" aria-hidden />
+              <span>Rest</span>
+              <span className="num font-semibold text-accent">
+                {Math.floor(mobileRestRemaining / 60)}:{String(mobileRestRemaining % 60).padStart(2, "0")}
+              </span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-11 px-2.5 text-caption"
+                onClick={() => {
+                  const nextDeadline = (activeRestState.deadline ?? Date.now()) + 15_000;
+                  writeWorkoutStorage(restKey, JSON.stringify({ duration: activeRestState.duration, deadline: nextDeadline }));
+                  setRestNow(Date.now());
+                }}
+              >
+                +15s
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11 px-2.5 text-caption"
+                onClick={() => {
+                  writeWorkoutStorage(restKey, JSON.stringify({ duration: activeRestState.duration, deadline: null }));
+                  setRestNow(Date.now());
+                }}
+              >
+                Skip rest
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-sm"
+              aria-label="Previous exercise in session bar"
+              className="size-12"
+              disabled={currentIndex <= 0 || saving || syncing || pending !== null}
+              onClick={() => selectExercise(loggableExercises[currentIndex - 1])}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-sm"
+              aria-label="Next exercise in session bar"
+              className="size-12"
+              disabled={currentIndex >= loggableExercises.length - 1 || saving || syncing || pending !== null}
+              onClick={() => selectExercise(loggableExercises[currentIndex + 1])}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+
+          <div className="min-w-0 flex-1 text-center text-caption">
+            <span className="num font-semibold text-primary">
+              {savedCount}/{allTargets.length}
+            </span>{" "}
+            <span className="text-secondary">{entryLabel}</span>
+          </div>
+
+          <Button
+            type="button"
+            variant={complete ? "primary" : "secondary"}
+            className="min-h-12 px-3.5 text-caption"
+            disabled={pending !== null || saving || syncing || draftKeys.length > 0 || offlineMode || !online}
+            onClick={handleComplete}
+          >
+            {pending === "complete" ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+            Finish
+          </Button>
+        </div>
+      </aside>
 
       {confirmCtrl.request ? (
         <ConfirmDialog

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, ExternalLink, History, Loader2, Sparkles } from "lucide-react";
+import { ArrowUpRight, ExternalLink, History, Sparkles } from "lucide-react";
 import { getExerciseInsightSummary, type ExerciseInsightSummary } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetContent,
@@ -159,9 +160,19 @@ export function ExerciseInsightSheet({
             </div>
 
             {loading ? (
-              <div className="flex items-center gap-2 py-6 text-caption text-secondary">
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-                Loading exercise history…
+              <div className="space-y-3 py-2" role="status" aria-label="Loading exercise history">
+                <span className="sr-only">Loading exercise history…</span>
+                <div className="grid grid-cols-3 gap-2 rounded-control border border-rule bg-sunken/50 p-3">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <Skeleton className="h-16 w-full" />
+                <div className="space-y-2.5 pt-1">
+                  <Skeleton className="h-14 w-full" />
+                  <Skeleton className="h-14 w-full" />
+                  <Skeleton className="h-14 w-full" />
+                </div>
               </div>
             ) : activeSummary && activeSummary.sessions.length > 0 ? (
               <>

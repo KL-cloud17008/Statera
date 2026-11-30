@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Calculator, Check, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { Calculator, Check, Copy, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { logSet, saveCompletedWorkoutSet } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -32,6 +32,8 @@ import {
 import {
   computeSetDelta,
   computeWarmupRampAndPlates,
+  getWeightStepperIncrement,
+  stepNumericFieldValue,
   type ProgressionSuggestion,
 } from "@/lib/workout-intelligence";
 import { cn } from "@/lib/utils";
@@ -96,6 +98,7 @@ export function SetInput({
         ? LEGACY_FRIDAY_TRICEPS_VARIATIONS
         : null;
   const hasVariationPicker = variations !== null;
+  const isFlow = isContinuousTrainingExercise(exerciseName);
   const fields =
     draft?.fields ??
     entryFields(
@@ -103,7 +106,7 @@ export function SetInput({
         (prefill
           ? {
               ...prefill,
-              duration: null,
+              duration: timed && !isFlow ? (prefill.duration ?? null) : null,
               actualRPE: null,
               notes: hasVariationPicker ? tricepsSetNote(prefill.notes ?? "", variations).variation : null,
             }
@@ -120,16 +123,19 @@ export function SetInput({
   const [storageUnavailable, setStorageUnavailable] = useState(!isWorkoutStorageDurable(key));
   const [showNotes, setShowNotes] = useState(Boolean(note));
   const [showWarmup, setShowWarmup] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const confirmCtrl = useConfirmAction();
   const weightRef = useRef<HTMLInputElement>(null);
   const repsRef = useRef<HTMLInputElement>(null);
   const rpeRef = useRef<HTMLInputElement>(null);
   const statusId = `set-status-${planExerciseId ?? "custom"}-${setNumber}`;
+  const weightInputId = `set-weight-${planExerciseId ?? "custom"}-${setNumber}`;
+  const repsInputId = `set-reps-${planExerciseId ?? "custom"}-${setNumber}`;
+  const rpeInputId = `set-rpe-${planExerciseId ?? "custom"}-${setNumber}`;
   const hasValue = Object.values({ ...fields, notes: note }).some((value) => value.trim());
   const isSaved = Boolean(logged) && !draft;
   const queued = draft?.status === "queued";
   const conflict = localConflict ?? draft?.conflict;
-  const isFlow = isContinuousTrainingExercise(exerciseName);
   const entryName = `${exerciseName} ${isFlow ? "flow" : `set ${setNumber}`}`;
   const weightLabel = isFinisher
     ? "Score"
@@ -144,6 +150,12 @@ export function SetInput({
   const deltaBadge = computeSetDelta(fields, previous, timed);
   const workingWeightNum = Number(fields.weight) || suggestion?.targetWeightKg || previous?.weightUsed || 0;
   const warmupData = isMainLift && !timed && !isFinisher ? computeWarmupRampAndPlates(workingWeightNum) : null;
+  const weightStep = getWeightStepperIncrement(
+    exerciseName,
+    isMainLift,
+    Number(fields.weight) || prefill?.weightUsed || previous?.weightUsed || null
+  );
+  const repStep = timed ? 5 : 1;
 
   useEffect(() => {
     if (shouldAdvance) weightRef.current?.focus({ preventScroll: true });
@@ -268,6 +280,10 @@ export function SetInput({
       const values = result.savedSet ?? parsed.values;
       // A second tab or a newer edit may have changed this draft while saving.
       const cleared = acknowledgeSubmittedDraft(key, submitted.revision, values);
+      if (typeof document !== "undefined" && document.body) {
+        setJustSaved(true);
+        window.setTimeout(() => setJustSaved(false), 900);
+      }
       onSaved(setKey, values, cleared);
       if (!cleared) setError("This set saved. Your newer draft is still here; review it before saving again.");
     } catch (cause) {
@@ -341,23 +357,76 @@ export function SetInput({
               <span>No previous result</span>
             )}
           </div>
-          {previous ? (
-            <Button
-              type="button"
-              variant="link"
-              className="min-h-12 px-0 text-caption"
-              disabled={pending || disabled || queued}
-              onClick={() =>
-                updateFields({
-                  ...fields,
-                  weight: previous.weightUsed?.toString() ?? "",
-                  reps: previous.repsCompleted?.toString() ?? "",
-                })
-              }
-            >
-              {timed ? "Use previous weight" : "Use previous"}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {prefill && !isSaved ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="min-h-12 px-3 text-caption"
+                disabled={pending || disabled || queued}
+                title={`Copy Set ${setNumber - 1} (${formatPerformance(prefill, timed)})`}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    weight: prefill.weightUsed?.toString() ?? "",
+                    ...(timed
+                      ? { duration: prefill.duration?.toString() ?? fields.duration ?? "" }
+                      : { reps: prefill.repsCompleted?.toString() ?? "" }),
+                    rpe: prefill.actualRPE?.toString() ?? fields.rpe,
+                  })
+                }
+              >
+                <Copy className="size-3.5" aria-hidden />
+                Repeat last set
+              </Button>
+            ) : null}
+            {previous ? (
+              <Button
+                type="button"
+                variant="link"
+                className="min-h-12 px-0 text-caption"
+                disabled={pending || disabled || queued}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    weight: previous.weightUsed?.toString() ?? "",
+                    ...(timed
+                      ? { duration: previous.duration?.toString() ?? fields.duration ?? "" }
+                      : { reps: previous.repsCompleted?.toString() ?? "" }),
+                  })
+                }
+              >
+                {timed ? "Use previous weight" : "Use previous"}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : prefill && !isSaved ? (
+        <div className="flex items-center justify-between gap-2 border-b border-rule pb-3">
+          <span className="text-caption text-secondary">
+            Set {setNumber - 1}: <span className="num font-medium text-primary">{formatPerformance(prefill, timed)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-12 px-3 text-caption"
+            disabled={pending || disabled || queued}
+            onClick={() =>
+              updateFields({
+                ...fields,
+                weight: prefill.weightUsed?.toString() ?? "",
+                ...(timed
+                  ? { duration: prefill.duration?.toString() ?? fields.duration ?? "" }
+                  : { reps: prefill.repsCompleted?.toString() ?? "" }),
+                rpe: prefill.actualRPE?.toString() ?? fields.rpe,
+              })
+            }
+          >
+            <Copy className="size-3.5" aria-hidden />
+            Repeat last set
+          </Button>
         </div>
       ) : null}
 
@@ -400,9 +469,10 @@ export function SetInput({
       ) : null}
 
       <fieldset disabled={pending || disabled || queued} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <label className="grid gap-2 text-caption text-secondary">
-          {weightLabel}
+        <div className="grid content-start gap-2 text-caption text-secondary">
+          <label htmlFor={weightInputId}>{weightLabel}</label>
           <Input
+            id={weightInputId}
             ref={weightRef}
             enterKeyHint="next"
             onKeyDown={(event) => {
@@ -423,10 +493,51 @@ export function SetInput({
             onChange={(event) => updateFields({ ...fields, weight: event.target.value })}
             className="h-14 min-w-0 px-3 text-xl font-medium tabular-nums"
           />
-        </label>
-        <label className="grid gap-2 text-caption text-secondary">
-          {measurementLabel}
+          {!isFinisher ? (
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={`${entryName} weight steppers`}>
+              <button
+                type="button"
+                disabled={pending || disabled || queued}
+                aria-label={`Decrease ${entryName} weight`}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    weight: stepNumericFieldValue(fields.weight, -weightStep, {
+                      min: 0,
+                      max: 1500,
+                      fallbackBase: prefill?.weightUsed ?? previous?.weightUsed ?? 0,
+                    }),
+                  })
+                }
+                className="num min-h-12 rounded-control border border-rule bg-sunken/75 px-2 text-caption font-medium text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 motion-reduce:transition-none"
+              >
+                −{weightStep}
+              </button>
+              <button
+                type="button"
+                disabled={pending || disabled || queued}
+                aria-label={`Increase ${entryName} weight`}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    weight: stepNumericFieldValue(fields.weight, weightStep, {
+                      min: 0,
+                      max: 1500,
+                      fallbackBase: prefill?.weightUsed ?? previous?.weightUsed ?? 0,
+                    }),
+                  })
+                }
+                className="num min-h-12 rounded-control border border-rule bg-sunken/75 px-2 text-caption font-medium text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 motion-reduce:transition-none"
+              >
+                +{weightStep}
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div className="grid content-start gap-2 text-caption text-secondary">
+          <label htmlFor={repsInputId}>{measurementLabel}</label>
           <Input
+            id={repsInputId}
             ref={repsRef}
             enterKeyHint="next"
             onKeyDown={(event) => {
@@ -447,10 +558,57 @@ export function SetInput({
             onChange={(event) => updateFields({ ...fields, [measurement]: event.target.value })}
             className="h-14 min-w-0 px-3 text-xl font-medium tabular-nums"
           />
-        </label>
-        <label className="grid gap-2 text-caption text-secondary">
+          {!isFinisher ? (
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={`${entryName} ${measurement} steppers`}>
+              <button
+                type="button"
+                disabled={pending || disabled || queued}
+                aria-label={`Decrease ${entryName} ${measurement}`}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    [measurement]: stepNumericFieldValue(fields[measurement] ?? "", -repStep, {
+                      min: timed ? 5 : 0,
+                      max: timed ? 7200 : 1000,
+                      integer: true,
+                      fallbackBase: timed
+                        ? (prefill?.duration ?? previous?.duration ?? 60)
+                        : (prefill?.repsCompleted ?? previous?.repsCompleted ?? 0),
+                    }),
+                  })
+                }
+                className="num min-h-12 rounded-control border border-rule bg-sunken/75 px-2 text-caption font-medium text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 motion-reduce:transition-none"
+              >
+                −{repStep}{timed ? "s" : ""}
+              </button>
+              <button
+                type="button"
+                disabled={pending || disabled || queued}
+                aria-label={`Increase ${entryName} ${measurement}`}
+                onClick={() =>
+                  updateFields({
+                    ...fields,
+                    [measurement]: stepNumericFieldValue(fields[measurement] ?? "", repStep, {
+                      min: timed ? 5 : 0,
+                      max: timed ? 7200 : 1000,
+                      integer: true,
+                      fallbackBase: timed
+                        ? (prefill?.duration ?? previous?.duration ?? 60)
+                        : (prefill?.repsCompleted ?? previous?.repsCompleted ?? 0),
+                    }),
+                  })
+                }
+                className="num min-h-12 rounded-control border border-rule bg-sunken/75 px-2 text-caption font-medium text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 motion-reduce:transition-none"
+              >
+                +{repStep}{timed ? "s" : ""}
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <label htmlFor={rpeInputId} className="grid content-start gap-2 text-caption text-secondary">
           RPE
           <Input
+            id={rpeInputId}
             ref={rpeRef}
             enterKeyHint="done"
             onKeyDown={(event) => {
@@ -543,7 +701,14 @@ export function SetInput({
         id={statusId}
         role="status"
         aria-live="polite"
-        className={cn("text-caption", error || draft?.status === "error" ? "text-ember" : "text-secondary")}
+        className={cn(
+          "rounded-control text-caption transition-colors duration-(--duration-base) ease-(--ease-out) motion-reduce:transition-none",
+          error || draft?.status === "error"
+            ? "text-ember"
+            : justSaved
+              ? "border border-accent/40 bg-accent-subtle/60 px-2.5 py-1 font-medium text-accent"
+              : "text-secondary"
+        )}
       >
         {isSaved ? <Check className="mr-1 inline size-4 text-accent" /> : null}
         {statusText}

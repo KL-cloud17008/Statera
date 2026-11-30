@@ -1,10 +1,26 @@
 import { prisma } from "@/lib/db";
-import { addDaysToDateString, getTodayDateString, getTrainingDate, parseDate } from "@/lib/dates";
+import { addDaysToDateString, getTodayDateString, getTrainingDate } from "@/lib/dates";
 import { DEFAULT_WORKOUT_PLAN } from "@/lib/default-workout-plan";
+import { measurementDate } from "@/lib/measurement-input";
+import { stepSyncInstalled } from "@/lib/step-sync/schema";
+import { evaluateAutoSyncReadiness } from "@/lib/step-sync/status";
 import { trainingJournalInstalled } from "@/lib/training-journal-storage";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
+export type DashboardSupplementItem = {
+  id: string;
+  name: string;
+  amount: string | null;
+  revision: string;
+};
+
+export type DashboardSupplementPreset = {
+  name: string;
+  amount: string | null;
+};
+
 export type DashboardLedgerBrief = {
+  todayDate: string;
   plannedWorkingSets: number;
   completedWorkingSets: number;
   plannedFlows: number;
@@ -17,7 +33,29 @@ export type DashboardLedgerBrief = {
     soreness: number;
     sleepHours: number | null;
   } | null;
+  todayRecovery: {
+    energy: number;
+    soreness: number;
+    sleepHours: number | null;
+    revision: string;
+  } | null;
+  todaySupplements: DashboardSupplementItem[];
+  supplementPresets: DashboardSupplementPreset[];
+  stepSync: {
+    paired: boolean;
+    deviceLabel: string | null;
+    relativeSyncLabel: string;
+    isStale: boolean;
+    todayStatus: "auto" | "manual" | "pending";
+    yesterdayStatus: "auto" | "manual" | "before-pairing" | "missing";
+  } | null;
 };
+
+const DEFAULT_SUPPLEMENT_PRESETS: DashboardSupplementPreset[] = [
+  { name: "Creatine", amount: "5 g" },
+  { name: "Electrolytes", amount: "1 serving" },
+  { name: "Vitamin D3", amount: "2000 IU" },
+];
 
 export async function getDashboardLedgerBrief(
   userId: string,
@@ -37,34 +75,55 @@ export async function getDashboardLedgerBrief(
   const startOfWeek = new Date(currentTrainingDate);
   startOfWeek.setUTCDate(startOfWeek.getUTCDate() - startOfWeek.getUTCDay());
 
-  const sevenDaysAgo = parseDate(addDaysToDateString(todayStr, -6));
-  const todayUtc = parseDate(todayStr);
+  const sevenDaysAgo = measurementDate(addDaysToDateString(todayStr, -6));
+  const thirtyDaysAgo = measurementDate(addDaysToDateString(todayStr, -29));
+  const todayUtc = measurementDate(todayStr);
 
-  const journalInstalled = await trainingJournalInstalled();
-
-  const [weekSessions, recentDailyLogs, latestRecovery] = await Promise.all([
-    prisma.workoutSession.findMany({
-      where: {
-        userId,
-        completed: true,
-        trainingDate: { gte: startOfWeek, lte: currentTrainingDate },
-      },
-      include: { sets: true },
-    }),
-    prisma.dailyLog.findMany({
-      where: {
-        userId,
-        date: { gte: sevenDaysAgo, lte: todayUtc },
-      },
-      orderBy: { date: "desc" },
-    }),
-    journalInstalled
-      ? prisma.recoveryCheckIn.findFirst({
-          where: { userId },
-          orderBy: { date: "desc" },
-        })
-      : Promise.resolve(null),
+  const [journalInstalled, syncInstalled] = await Promise.all([
+    trainingJournalInstalled(),
+    stepSyncInstalled(),
   ]);
+
+  const [weekSessions, recentDailyLogs, latestRecovery, todayRecoveryRow, recentSupplements, syncConnection] =
+    await Promise.all([
+      prisma.workoutSession.findMany({
+        where: {
+          userId,
+          completed: true,
+          trainingDate: { gte: startOfWeek, lte: currentTrainingDate },
+        },
+        include: { sets: true },
+      }),
+      prisma.dailyLog.findMany({
+        where: {
+          userId,
+          date: { gte: sevenDaysAgo, lte: todayUtc },
+        },
+        orderBy: { date: "desc" },
+      }),
+      journalInstalled
+        ? prisma.recoveryCheckIn.findFirst({
+            where: { userId },
+            orderBy: { date: "desc" },
+          })
+        : Promise.resolve(null),
+      journalInstalled
+        ? prisma.recoveryCheckIn.findUnique({
+            where: { userId_date: { userId, date: todayUtc } },
+          })
+        : Promise.resolve(null),
+      journalInstalled
+        ? prisma.supplementEntry.findMany({
+            where: { userId, date: { gte: thirtyDaysAgo, lte: todayUtc } },
+            orderBy: { updatedAt: "desc" },
+          })
+        : Promise.resolve([]),
+      syncInstalled
+        ? prisma.stepSyncConnection.findUnique({
+            where: { userId },
+          })
+        : Promise.resolve(null),
+    ]);
 
   let completedWorkingSets = 0;
   let completedFlows = 0;
@@ -82,7 +141,65 @@ export async function getDashboardLedgerBrief(
       ? Math.round(loggedSteps.reduce((sum, d) => sum + (d.steps ?? 0), 0) / loggedSteps.length)
       : null;
 
+  const todaySupplements: DashboardSupplementItem[] = recentSupplements
+    .filter((s) => s.date.toISOString().slice(0, 10) === todayStr)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      amount: s.amount,
+      revision: s.updatedAt.toISOString(),
+    }));
+
+  const seenNames = new Set<string>();
+  const supplementPresets: DashboardSupplementPreset[] = [];
+  for (const item of [...recentSupplements, ...DEFAULT_SUPPLEMENT_PRESETS]) {
+    const key = item.name.trim().toLowerCase();
+    if (!key || seenNames.has(key)) continue;
+    seenNames.add(key);
+    supplementPresets.push({ name: item.name.trim(), amount: item.amount ?? null });
+    if (supplementPresets.length >= 6) break;
+  }
+
+  let stepSync: DashboardLedgerBrief["stepSync"] = null;
+  if (syncInstalled) {
+    const entriesByDate: Record<string, number | null> = {};
+    for (const d of recentDailyLogs) {
+      entriesByDate[d.date.toISOString().slice(0, 10)] = d.steps;
+    }
+    const recordsByDate: Record<string, { lastSteps: number | null; blocked: boolean }> = {};
+    if (syncConnection && typeof prisma.stepSyncRecord?.findMany === "function") {
+      const records = await prisma.stepSyncRecord.findMany({
+        where: { connectionId: syncConnection.id, date: { gte: sevenDaysAgo, lte: todayUtc } },
+      });
+      for (const r of records) {
+        recordsByDate[r.date.toISOString().slice(0, 10)] = {
+          lastSteps: r.lastSteps,
+          blocked: r.blocked,
+        };
+      }
+    }
+    const evalSync = evaluateAutoSyncReadiness({
+      paired: Boolean(syncConnection?.tokenHash),
+      deviceLabel: syncConnection?.deviceLabel ?? null,
+      timezone: timezone ?? "UTC",
+      startedOn: syncConnection?.startedOn?.toISOString().slice(0, 10) ?? null,
+      pairedAt: syncConnection?.pairedAt?.toISOString() ?? null,
+      lastSyncAt: syncConnection?.lastSyncAt?.toISOString() ?? null,
+      entriesByDate,
+      recordsByDate,
+    });
+    stepSync = {
+      paired: evalSync.paired,
+      deviceLabel: evalSync.deviceLabel,
+      relativeSyncLabel: evalSync.relativeSyncLabel,
+      isStale: evalSync.isStale,
+      todayStatus: evalSync.todayStatus,
+      yesterdayStatus: evalSync.yesterdayStatus,
+    };
+  }
+
   return {
+    todayDate: todayStr,
     plannedWorkingSets,
     completedWorkingSets,
     plannedFlows,
@@ -97,5 +214,16 @@ export async function getDashboardLedgerBrief(
           sleepHours: latestRecovery.sleepHours,
         }
       : null,
+    todayRecovery: todayRecoveryRow
+      ? {
+          energy: todayRecoveryRow.energy,
+          soreness: todayRecoveryRow.soreness,
+          sleepHours: todayRecoveryRow.sleepHours,
+          revision: todayRecoveryRow.updatedAt.toISOString(),
+        }
+      : null,
+    todaySupplements,
+    supplementPresets,
+    stepSync,
   };
 }

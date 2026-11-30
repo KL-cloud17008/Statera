@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getStepsEntries } from "@/actions/steps";
+import { getStepSyncOverview } from "@/actions/step-sync";
 import { StepsPageClient } from "@/components/steps/StepsPageClient";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { isValidISODateString } from "@/lib/dates";
@@ -28,6 +29,14 @@ export default async function StepsPage({
     date: entry.date.toISOString().split("T")[0],
     steps: entry.steps,
   }));
+  const syncOverview = await getStepSyncOverview(user.id, serialized, 180);
 
-  return <StepsPageClient entries={serialized} timezone={user.timezone} backfillDate={backfillDate} />;
+  return (
+    <StepsPageClient
+      entries={serialized}
+      timezone={user.timezone}
+      backfillDate={backfillDate}
+      syncOverview={syncOverview}
+    />
+  );
 }

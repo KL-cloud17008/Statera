@@ -72,7 +72,8 @@ export function StepSyncSetup({ initialStatus }: { initialStatus: Status }) {
       <ul className="max-w-2xl list-disc space-y-2 pl-5 text-secondary">
         <li>Samsung Health daily totals from the day you pair onward. Earlier tracker history stays unchanged.</li>
         <li>Uploads replace the last phone total for a date; they never add it twice. Existing manual totals and later corrections take priority.</li>
-        <li>Automatic uploads run approximately hourly when Android allows, with up to seven days of catch-up. Battery restrictions, missing permissions or no internet can delay them.</li>
+        <li>Automatic uploads run approximately hourly when Android allows, survive phone reboots and app updates, finalize yesterday after midnight, and catch up automatically when you open Athanor.</li>
+        <li>On Samsung One UI, open <strong className="font-medium text-primary">Android Settings → Apps → Athanor → Battery → Unrestricted</strong> so Sleeping Apps never delays background uploads.</li>
         <li>Only steps are shared. Disconnect here at any time; already saved totals stay in your history.</li>
       </ul>
     </Section>

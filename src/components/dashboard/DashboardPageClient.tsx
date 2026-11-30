@@ -27,6 +27,7 @@ export function DashboardPageClient({
   trainingDayOfWeek,
   painCheckIn,
   ledgerBrief = null,
+  quickCheckInSlot = null,
 }: {
   workoutDayStatuses: WorkoutDayStatus[];
   mobilitySummary: { completedTypes: string[] };
@@ -34,6 +35,7 @@ export function DashboardPageClient({
   trainingDayOfWeek: number;
   painCheckIn: SerializedPainCheckIn | null;
   ledgerBrief?: DashboardLedgerBrief | null;
+  quickCheckInSlot?: React.ReactNode;
 }) {
   const today = getTodayDateString(timezone);
   const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", {
@@ -281,6 +283,7 @@ export function DashboardPageClient({
                 detail={ledgerBrief.recovery ? `Soreness ${ledgerBrief.recovery.soreness}/10` : "Optional journal"}
               />
             </dl>
+            {quickCheckInSlot}
           </Section>
 
           <Section
@@ -309,6 +312,37 @@ export function DashboardPageClient({
                 detail="Days recorded"
               />
             </dl>
+            {ledgerBrief.stepSync ? (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-caption">
+                {ledgerBrief.stepSync.paired ? (
+                  <>
+                    <span className="text-secondary">
+                      Samsung Health ·{" "}
+                      <span className={cn("font-mono tabular-nums", ledgerBrief.stepSync.isStale ? "text-ember" : "text-primary")}>
+                        {ledgerBrief.stepSync.relativeSyncLabel}
+                      </span>
+                    </span>
+                    <Link
+                      href={ledgerBrief.stepSync.isStale ? "/android#checklist" : "/steps"}
+                      className={cn("font-medium hover:underline", ledgerBrief.stepSync.isStale ? "text-ember" : "text-accent")}
+                    >
+                      {ledgerBrief.stepSync.isStale
+                        ? "Check setup →"
+                        : ledgerBrief.stepSync.todayStatus === "auto"
+                          ? "Today synced"
+                          : "View steps →"}
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-tertiary">Samsung Health auto-sync available</span>
+                    <Link href="/steps/connect" className="font-medium text-accent hover:underline">
+                      Pair phone →
+                    </Link>
+                  </>
+                )}
+              </div>
+            ) : null}
           </Section>
         </div>
       ) : null}

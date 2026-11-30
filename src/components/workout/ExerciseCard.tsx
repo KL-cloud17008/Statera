@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SavedEntry } from "@/lib/workout-entry-state";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
@@ -29,6 +29,7 @@ export function ExerciseCard({
   selectedSet,
   draftSetNumbers,
   queuedSetNumbers = [],
+  progressionHit = false,
   disabled = false,
   onSelect,
 }: {
@@ -38,6 +39,7 @@ export function ExerciseCard({
   selectedSet: number | null;
   draftSetNumbers: number[];
   queuedSetNumbers?: number[];
+  progressionHit?: boolean;
   disabled?: boolean;
   onSelect: (setNumber: number) => void;
 }) {
@@ -47,6 +49,7 @@ export function ExerciseCard({
   );
   const partial = loggedSets.length > 0 && !complete;
   const skipped = Boolean(exercise.skippedReason) && !complete;
+  const isActive = selectedSet !== null;
   const firstMissing =
     Array.from({ length: count }, (_, i) => i + 1).find(
       (setNumber) => !loggedSets.some((set) => set.setNumber === setNumber)
@@ -65,14 +68,16 @@ export function ExerciseCard({
   return (
     <div
       className={cn(
-        "border-b border-rule py-3 transition-colors",
-        selectedSet !== null
-          ? "border-l-2 border-l-accent bg-accent-subtle/25 pl-3 pr-2"
+        "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
+        isActive
+          ? "my-1.5 rounded-panel border border-accent bg-raised px-3.5 py-3.5 shadow-xs"
           : skipped
-            ? "opacity-65"
+            ? "border-b border-rule bg-sunken/40 px-2 py-3 opacity-70"
             : complete
-              ? "opacity-85"
-              : "hover:bg-row-hover/60"
+              ? "border-b border-rule bg-accent-subtle/15 px-1.5 py-3"
+              : partial
+                ? "border-b border-rule border-l-2 border-l-accent/55 pl-2.5 pr-1 py-3"
+                : "border-b border-rule py-3 hover:bg-row-hover/60"
       )}
     >
       <button
@@ -84,22 +89,39 @@ export function ExerciseCard({
       >
         <span
           className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-control text-caption tabular-nums",
+            "flex size-8 shrink-0 items-center justify-center rounded-control text-caption tabular-nums transition-colors motion-reduce:transition-none",
             complete
-              ? "bg-accent-subtle text-accent"
+              ? "bg-accent text-on-accent"
               : partial
-                ? "border border-accent/50 bg-accent-subtle text-accent"
-                : "bg-sunken text-secondary"
+                ? "border border-accent/50 bg-accent-subtle font-semibold text-accent ring-1 ring-accent/35"
+                : isActive
+                  ? "border border-accent bg-accent-subtle font-semibold text-accent"
+                  : skipped
+                    ? "bg-sunken text-tertiary line-through"
+                    : "bg-sunken text-secondary"
           )}
         >
           {complete ? <Check className="size-4" /> : String(index + 1).padStart(2, "0")}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5 text-row font-medium text-primary">
-            <span className={cn(skipped && "line-through decoration-rule-strong")}>{exercise.exerciseName}</span>
+            <span className={cn(skipped && "text-secondary line-through decoration-rule-strong")}>
+              {exercise.exerciseName}
+            </span>
             {exercise.supersetGroup ? (
               <span className="rounded-control bg-accent-subtle px-1.5 py-0.5 text-[11px] font-medium text-accent">
                 {exercise.supersetGroup}
+              </span>
+            ) : null}
+            {progressionHit && !skipped ? (
+              <span className="inline-flex items-center gap-0.5 rounded-control border border-accent/45 bg-accent-subtle px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                <TrendingUp className="size-3" aria-hidden />
+                PR / +Load
+              </span>
+            ) : null}
+            {skipped ? (
+              <span className="rounded-control border border-rule bg-sunken px-1.5 py-0.5 text-[11px] font-normal text-tertiary">
+                {SKIP_REASON_LABELS[exercise.skippedReason!]}
               </span>
             ) : null}
             {exercise.swappedFrom ? (
@@ -108,17 +130,24 @@ export function ExerciseCard({
               </span>
             ) : null}
           </span>
-          <span className="mt-1 block text-caption text-secondary tabular-nums">
-            {status}
-            {!isFlow && !skipped && exercise.targetRPE ? ` · RPE ${exercise.targetRPE}` : ""}
-            {queuedSetNumbers.length ? ` · ${queuedSetNumbers.length} queued` : ""}
-            {draftSetNumbers.length ? " · Draft" : ""}
+          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-secondary tabular-nums">
+            {partial && !isFlow ? (
+              <span className="rounded-control border border-accent/35 bg-accent-subtle/60 px-1.5 py-0.2 text-[11px] font-medium text-accent">
+                {loggedSets.length}/{count} sets
+              </span>
+            ) : null}
+            <span>
+              {partial && !isFlow ? exercise.reps : status}
+              {!isFlow && !skipped && exercise.targetRPE ? ` · RPE ${exercise.targetRPE}` : ""}
+              {queuedSetNumbers.length ? ` · ${queuedSetNumbers.length} queued` : ""}
+              {draftSetNumbers.length ? " · Draft" : ""}
+            </span>
           </span>
         </span>
-        <ChevronRight className="size-4 shrink-0 text-tertiary" />
+        <ChevronRight className={cn("size-4 shrink-0", isActive ? "text-accent" : "text-tertiary")} />
       </button>
       {selectedSet !== null && (!isFlow || count > 1) ? (
-        <div className="mt-2 flex flex-wrap gap-2 pl-0 sm:pl-11" aria-label={`${exercise.exerciseName} sets`}>
+        <div className="mt-2.5 flex flex-wrap gap-2 pl-0 sm:pl-11" aria-label={`${exercise.exerciseName} sets`}>
           {Array.from({ length: count }, (_, i) => i + 1).map((number) => {
             const saved = loggedSets.find((set) => set.setNumber === number);
             return (
@@ -129,13 +158,15 @@ export function ExerciseCard({
                 onClick={() => onSelect(number)}
                 aria-pressed={selectedSet === number}
                 className={cn(
-                  "min-h-12 min-w-12 rounded-control border px-3 py-2 text-caption tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60",
+                  "min-h-12 min-w-12 rounded-control border px-3 py-2 text-caption tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
                   selectedSet === number
                     ? "border-accent bg-accent-subtle font-medium text-accent"
-                    : "border-rule text-secondary hover:bg-sunken"
+                    : saved
+                      ? "border-accent/35 bg-accent-subtle/35 text-primary hover:bg-accent-subtle/60"
+                      : "border-rule text-secondary hover:bg-sunken"
                 )}
               >
-                {saved ? <Check className="mr-1 inline size-3.5" /> : null}Set {number}
+                {saved ? <Check className="mr-1 inline size-3.5 text-accent" /> : null}Set {number}
                 {queuedSetNumbers.includes(number) ? " · Queued" : draftSetNumbers.includes(number) ? " · Draft" : ""}
               </button>
             );

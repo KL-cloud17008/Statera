@@ -3,6 +3,7 @@ import { getTodayMobilityLogs } from "@/actions/mobility";
 import { getLatestPainCheckIn } from "@/actions/pain";
 import { getWorkoutPlanDayStatuses } from "@/actions/workout";
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient";
+import { DashboardQuickCheckIn } from "@/components/dashboard/DashboardQuickCheckIn";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getDashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTrainingDayOfWeek } from "@/lib/dates";
@@ -26,6 +27,8 @@ export default async function DashboardPage() {
     getDashboardLedgerBrief(user.id, user.timezone),
   ]);
 
+  const todayPain = painCheckIn?.date === ledgerBrief.todayDate ? painCheckIn : null;
+
   return (
     <DashboardPageClient
       workoutDayStatuses={workoutDayStatuses}
@@ -34,6 +37,15 @@ export default async function DashboardPage() {
       trainingDayOfWeek={trainingDayOfWeek}
       painCheckIn={painCheckIn}
       ledgerBrief={ledgerBrief}
+      quickCheckInSlot={
+        <DashboardQuickCheckIn
+          todayDate={ledgerBrief.todayDate}
+          todayPain={todayPain}
+          todayRecovery={ledgerBrief.todayRecovery}
+          todaySupplements={ledgerBrief.todaySupplements}
+          supplementPresets={ledgerBrief.supplementPresets}
+        />
+      }
     />
   );
 }

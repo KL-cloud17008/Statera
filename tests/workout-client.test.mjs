@@ -666,3 +666,82 @@ test("mobile workout UI surfaces partial badges, superset badges, RPE hints, pre
   const supersetPill = logger.nodes("p").find((node) => text(node).includes("Superset · Round 1"));
   assert.match(supersetPill.props.className, /bg-accent-subtle/);
 });
+
+test("one-tap weight/rep steppers, repeat-last-set quick-fill, PR card highlight, and mobile sticky bar work cleanly", () => {
+  const env = fixture();
+
+  // 1. Main lift uses 2.5 kg weight steppers and 1 rep steppers
+  const mainLift = env.mount("SetInput", entryProps({
+    exerciseName: "A1 Incline Machine Chest Press",
+    isMainLift: true,
+    previous: { weightUsed: 80, repsCompleted: 6, actualRPE: 7 },
+  }));
+  mainLift.button("+2.5").props.onClick();
+  mainLift.render();
+  assert.equal(mainLift.input("weight").props.value, "82.5");
+  mainLift.button("+1").props.onClick();
+  mainLift.render();
+  assert.equal(mainLift.input("reps").props.value, "7");
+  mainLift.button("−2.5").props.onClick();
+  mainLift.render();
+  assert.equal(mainLift.input("weight").props.value, "80");
+
+  // 2. Cable / accessory uses 1 kg weight steppers and Repeat last set copies Set 1 values + RPE
+  const cableSet2 = env.mount("SetInput", entryProps({
+    exerciseName: "Cable Curl",
+    setNumber: 2,
+    isMainLift: false,
+    previous: { weightUsed: 14, repsCompleted: 10, actualRPE: 7 },
+    prefill: { weightUsed: 15, repsCompleted: 11, actualRPE: 8 },
+  }));
+  assert.equal(cableSet2.input("weight").props.value, "15");
+  assert.equal(cableSet2.input("reps").props.value, "11");
+  cableSet2.button("+1").props.onClick(); // first +1 is weight (+1 kg)
+  cableSet2.render();
+  assert.equal(cableSet2.input("weight").props.value, "16");
+  cableSet2.button("Repeat last set").props.onClick();
+  cableSet2.render();
+  assert.equal(cableSet2.input("weight").props.value, "15");
+  assert.equal(cableSet2.input("reps").props.value, "11");
+  assert.equal(cableSet2.input("RPE").props.value, "8");
+
+  // 3. ExerciseCard highlights PR / +Load when logged set beats previous session
+  const prCard = env.mount("ExerciseCard", {
+    exercise: { id: "row", exerciseName: "Machine Row", sets: 2, reps: "8-12", tempo: null, restSeconds: 90, targetRPE: "7", cues: null, supersetGroup: null, exerciseType: "MAIN" },
+    index: 0,
+    loggedSets: [{ setNumber: 1, weightUsed: 45, repsCompleted: 10, actualRPE: 7, notes: null }],
+    selectedSet: 2,
+    draftSetNumbers: [],
+    progressionHit: true,
+    onSelect() {},
+  });
+  assert.match(text(prCard.tree), /PR \/ \+Load/);
+
+  // 4. Mobile sticky session action bar surfaces active rest (+15s / Skip rest), Prev/Next, progress, and Finish
+  const barEnv = fixture();
+  barEnv.lib.startSessionRest("session", 90, barEnv.now);
+  const session = barEnv.mount("SessionLogger", loggerProps({
+    existingSets: [{ exerciseName: "Machine Row", setNumber: 1, weightUsed: 45, repsCompleted: 10, actualRPE: 7, notes: null }],
+    previousSets: [{ exerciseName: "Machine Row", setNumber: 1, weightUsed: 40, repsCompleted: 10, actualRPE: 7 }],
+  }));
+  const stickyBar = session.nodes("aside").find((n) => n.props["aria-label"] === "Mobile session action bar");
+  assert.ok(stickyBar, "Mobile sticky session action bar is mounted");
+  assert.match(text(stickyBar), /1:30/);
+  assert.match(text(stickyBar), /1\/3/);
+
+  session.button("+15s").props.onClick();
+  session.render();
+  assert.match(text(session.nodes("aside").find((n) => n.props["aria-label"] === "Mobile session action bar")), /1:45/);
+
+  const nextBarBtn = session.nodes("Button").find((n) => n.props["aria-label"] === "Next exercise in session bar");
+  nextBarBtn.props.onClick();
+  session.render();
+  assert.equal(session.nodes("SetInput")[0].props.exerciseName, "Cable Curl");
+
+  session.button("Skip rest").props.onClick();
+  session.render();
+  assert.doesNotMatch(text(session.nodes("aside").find((n) => n.props["aria-label"] === "Mobile session action bar")), /Skip rest/);
+
+  session.button("Finish").props.onClick();
+  assert.deepEqual(barEnv.requests, [{ complete: "session" }]);
+});

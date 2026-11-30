@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <OfflineWorkoutAccount accountId={authUser?.id ?? null} />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <DesktopSidebar openSession={openSession} />
-      <MobileHeader />
+      <MobileHeader openSession={openSession} />
       <CommandPalette openSession={openSession} />
       <PersistentRestDock activeSession={openSession} />
 

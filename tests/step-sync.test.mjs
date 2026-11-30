@@ -150,3 +150,120 @@ test('native routes require capabilities, bound streamed bodies, and expose no a
   assert.equal((await api.DELETE(new Request('https://athanor.test/api/health-connect/steps',{method:'DELETE',headers:{Authorization:`Bearer ${c.token}`}}))).status,200);
   assert.equal((await api.POST(req({},c.token))).status,401);
 });
+
+test('midnight rollover finalizes yesterday idempotently, protects manual overrides, and supports 1-tap revert to auto-sync',async()=>{
+  const f=fixture(),c=await f.pair();
+  // Simulate pairing having started yesterday (2026-11-05) in America/New_York
+  f.state.connections[0].startedOn=at('2026-11-05');
+  const firstRollover=await f.service.importDeviceSteps(f.protocol.secretHash(c.token),{
+    version:1,source:'samsung-health',timezone:'America/New_York',
+    days:[
+      {date:'2026-11-05',steps:10450,observedAt:'2026-11-06T12:05:00Z'},
+      {date:'2026-11-06',steps:2100,observedAt:'2026-11-06T12:05:00Z'},
+    ]
+  });
+  assert.equal(firstRollover.status,200);
+  assert.deepEqual(JSON.parse(JSON.stringify(firstRollover.results)),[
+    {date:'2026-11-05',status:'saved',steps:10450},
+    {date:'2026-11-06',status:'saved',steps:2100},
+  ]);
+
+  // Repeated background sync updates today while keeping yesterday finalized idempotently
+  const secondSync=await f.service.importDeviceSteps(f.protocol.secretHash(c.token),{
+    version:1,source:'samsung-health',timezone:'America/New_York',
+    days:[
+      {date:'2026-11-05',steps:10450,observedAt:'2026-11-06T16:30:00Z'},
+      {date:'2026-11-06',steps:5400,observedAt:'2026-11-06T16:30:00Z'},
+    ]
+  });
+  assert.equal(secondSync.status,200);
+  assert.equal(f.state.days.find(d=>d.date.toISOString().slice(0,10)==='2026-11-05').steps,10450);
+  assert.equal(f.state.days.find(d=>d.date.toISOString().slice(0,10)==='2026-11-06').steps,5400);
+
+  // Manual override locks 2026-11-06 against auto-sync overwrite
+  const stepsActions=f.load('src/actions/steps.ts');
+  await stepsActions.logSteps(form({date:'2026-11-06',steps:'8900'}));
+  const blockedSync=await f.upload(c.token,7200,'2026-11-06','2026-11-06T16:50:00Z');
+  assert.equal(blockedSync.results[0].status,'manual-entry-kept');
+  assert.equal(f.state.days.find(d=>d.date.toISOString().slice(0,10)==='2026-11-06').steps,8900);
+
+  // 1-tap revert restores phone's last synced steps (5400) and unlocks subsequent auto-sync uploads
+  const revert=await f.actions.revertStepDateToAutoSync(form({date:'2026-11-06'}));
+  assert.equal(revert.error,undefined);
+  assert.equal(revert.restoredSteps,5400);
+  assert.equal(f.state.days.find(d=>d.date.toISOString().slice(0,10)==='2026-11-06').steps,5400);
+
+  const resumedSync=await f.upload(c.token,9120,'2026-11-06',instant);
+  assert.equal(resumedSync.results[0].status,'saved');
+  assert.equal(f.state.days.find(d=>d.date.toISOString().slice(0,10)==='2026-11-06').steps,9120);
+});
+
+test('auto-sync status evaluator detects stale >24h windows, formats relative sync time, and tracks auto vs manual provenance',()=>{
+  const f=fixture();
+  const statusMod=f.load('src/lib/step-sync/status.ts');
+  const now=new Date('2026-11-06T17:00:00Z');
+
+  const healthy=statusMod.evaluateAutoSyncReadiness({
+    paired:true,
+    deviceLabel:'Galaxy S24',
+    timezone:'America/New_York',
+    startedOn:'2026-11-01',
+    pairedAt:'2026-11-01T12:00:00Z',
+    lastSyncAt:'2026-11-06T16:18:00Z',
+    entriesByDate:{'2026-11-05':10200,'2026-11-06':6400},
+    recordsByDate:{
+      '2026-11-05':{lastSteps:10200,blocked:false},
+      '2026-11-06':{lastSteps:6400,blocked:false},
+    },
+    now,
+  });
+  assert.equal(healthy.isStale,false);
+  assert.equal(healthy.upToDate,true);
+  assert.equal(healthy.relativeSyncLabel,'Synced 42m ago');
+  assert.equal(healthy.todayStatus,'auto');
+  assert.equal(healthy.yesterdayStatus,'auto');
+
+  const staleAndManual=statusMod.evaluateAutoSyncReadiness({
+    paired:true,
+    deviceLabel:'Galaxy S24',
+    timezone:'America/New_York',
+    startedOn:'2026-11-01',
+    pairedAt:'2026-11-01T12:00:00Z',
+    lastSyncAt:'2026-11-05T14:00:00Z',
+    entriesByDate:{'2026-11-05':9500,'2026-11-06':8000},
+    recordsByDate:{
+      '2026-11-05':{lastSteps:9500,blocked:false},
+      '2026-11-06':{lastSteps:6400,blocked:true},
+    },
+    now,
+  });
+  assert.equal(staleAndManual.isStale,true);
+  assert.equal(staleAndManual.upToDate,false);
+  assert.equal(staleAndManual.relativeSyncLabel,'Synced 1d ago');
+  assert.equal(staleAndManual.todayStatus,'manual');
+  assert.equal(staleAndManual.provenanceByDate['2026-11-06'],'manual');
+  assert.equal(staleAndManual.syncFloorByDate['2026-11-06'],6400);
+});
+
+test('Android connector v1.2.0 declares boot/package-replaced self-healing, >30m foreground fallback, and Samsung battery readiness',()=>{
+  const gradle=readFileSync('android-connector/app/build.gradle.kts','utf8');
+  const manifest=readFileSync('android-connector/app/src/main/AndroidManifest.xml','utf8');
+  const engine=readFileSync('android-connector/app/src/main/java/app/athanor/steps/SyncEngine.kt','utf8');
+  const receiver=readFileSync('android-connector/app/src/main/java/app/athanor/steps/StepSyncBootReceiver.kt','utf8');
+  const ui=readFileSync('android-connector/app/src/main/java/app/athanor/steps/StepConnectionActivity.kt','utf8');
+
+  assert.match(gradle,/versionCode = 4/);
+  assert.match(gradle,/versionName = "1\.2\.0"/);
+  assert.match(manifest,/RECEIVE_BOOT_COMPLETED/);
+  assert.match(manifest,/READ_HEALTH_DATA_IN_BACKGROUND/);
+  assert.match(manifest,/StepSyncBootReceiver/);
+  assert.match(manifest,/BOOT_COMPLETED/);
+  assert.match(manifest,/MY_PACKAGE_REPLACED/);
+  assert.match(receiver,/Intent\.ACTION_BOOT_COMPLETED/);
+  assert.match(receiver,/Intent\.ACTION_MY_PACKAGE_REPLACED/);
+  assert.match(engine,/FOREGROUND_STALE_MINUTES = 30L/);
+  assert.match(engine,/isIgnoringBatteryOptimizations/);
+  assert.match(ui,/AUTO-SYNC READINESS/);
+  assert.match(ui,/Open app battery settings/);
+  assert.match(ui,/getWorkInfosForUniqueWorkLiveData/);
+});
