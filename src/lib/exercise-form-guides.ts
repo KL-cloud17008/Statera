@@ -50,6 +50,11 @@ const guides = {
     movement: "Bend your hips and knees together, letting your knees follow your toes. Drive up through your whole foot.",
     commonMistake: "Chasing depth after your heels lift or your pelvis rolls off the pad.",
   },
+  gobletSquat: {
+    setup: "Hold one dumbbell or kettlebell vertically close against your upper chest with elbows tucked down. Set your feet about shoulder-width apart and planted flat.",
+    movement: "Brace gently and sit down between your hips with knees tracking over your toes. Drive smoothly through your whole foot to stand tall.",
+    commonMistake: "Letting the weight drift forward away from your chest, heels lifting, or rushing into the bottom.",
+  },
   splitSquat: {
     setup: "Place your rear foot on a low bench and leave enough room ahead for the front foot. Hold a stable support if needed.",
     movement: "Lower by bending the front knee and hip. Keep the front foot flat and use it to stand back up.",
@@ -287,6 +292,7 @@ const aliases: Record<string, keyof typeof guides> = {
   "seated calf raise": "calf",
   "seated dumbbell calf raise": "calf",
   "pendulum squat": "squat",
+  "goblet squat": "gobletSquat",
   "supported stationary bulgarian split squat": "splitSquat",
   "bulgarian split squat": "splitSquat",
   "seated leg extension": "extension",

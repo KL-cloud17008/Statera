@@ -517,14 +517,14 @@ test("both lower-day calf increases retain set one, allow sets two and three, an
     assert.equal(current.id, open.id);
     assert.equal(current.workoutPlan.dayOfWeek, dayOfWeek);
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
-    assert.equal(visible.find((exercise) => exercise.exerciseName === calf.exerciseName).sets, 3);
+    assert.equal(visible.find((exercise) => exercise.exerciseName === calf.exerciseName).sets, 2);
     assert.deepEqual(f.state.sets, originalSets);
     assert.equal(JSON.parse(current.notes).loadUnit, "kg");
-    for (const setNumber of [2, 3]) {
+    for (const setNumber of [2]) {
       const result = await f.actions.logSet(f.form(open.id, { exerciseName: calf.exerciseName, setNumber: String(setNumber), weightUsed: "30", repsCompleted: "15", actualRPE: "6" }));
       assert.ok(!result.error, result.error);
     }
-    assert.deepEqual(f.state.sets.filter((set) => set.workoutSessionId === open.id).map((set) => set.setNumber), [1, 2, 3]);
+    assert.deepEqual(f.state.sets.filter((set) => set.workoutSessionId === open.id).map((set) => set.setNumber), [1, 2]);
     assert.deepEqual(f.state.sets.find((set) => set.id === "open-calf"), originalSets[0]);
     assert.deepEqual(f.state.sets.find((set) => set.id === "historical-calf"), originalSets[1]);
     assert.deepEqual(f.state.sessions.find((session) => session.id === completed.id), originalCompleted);
@@ -616,7 +616,7 @@ test("Tuesday refresh keeps old incline records and drafts separate from the fla
     assert.equal(updated.exercises[0].sets, 3);
     assert.equal(updated.exercises[0].reps, "4-6");
     assert.equal(updated.exercises[0].targetRPE, "6-7");
-    assert.deepEqual(updated.exercises.map(exercise => exercise.sets), [3, 3, 2, 3, 3, 3, 2, 2, 2]);
+    assert.deepEqual(updated.exercises.map(exercise => exercise.sets), [3, 3, 2, 3, 3, 2, 2, 2]);
     const current = await f.actions.getSessionWithSets(open.id);
     assert.equal(current.id, open.id);
     assert.equal(current.workoutPlanId, updated.id);
@@ -627,9 +627,9 @@ test("Tuesday refresh keeps old incline records and drafts separate from the fla
     assert.ok(meta.retainedExerciseNames.includes("A1 Incline Machine Chest Press"), "old device drafts remain recoverable");
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
     assert.equal(visible[0].exerciseName, "A1 Machine Chest Press");
-    assert.deepEqual(Array.from(visible.slice(0, 9), exercise => exercise.sets), [3, 3, 2, 3, 3, 3, 2, 2, 2]);
+    assert.deepEqual(Array.from(visible.slice(0, 8), exercise => exercise.sets), [3, 3, 2, 3, 3, 2, 2, 2]);
     const retained = ["B1 Neutral-Grip Lat Pulldown", ...(hasSavedInclineSet ? ["A1 Incline Machine Chest Press"] : [])];
-    assert.deepEqual(Array.from(visible.slice(9), exercise => exercise.exerciseName), retained);
+    assert.deepEqual(Array.from(visible.slice(8), exercise => exercise.exerciseName), retained);
     assert.deepEqual(f.state.sets, originalSets, "incline performance must never be relabelled as standard pressing");
     const historical = await f.actions.getSessionWithSets(completed.id);
     assert.equal(historical.workoutPlan.sessionName, oldPlan.sessionName);
@@ -686,7 +686,7 @@ test("Upper B refresh preserves flat press records separately from the incline p
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
     const count = updatedPlan.exercises.length;
     assert.deepEqual(Array.from(visible.slice(0, count), exercise => exercise.exerciseName), updatedPlan.exercises.map(exercise => exercise.exerciseName));
-    assert.equal(updatedPlan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0), 24);
+    assert.equal(updatedPlan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0), 20);
     assert.equal(visible.find(exercise => exercise.exerciseName === oldExercises[0].exerciseName).sets, 3, "all previously logged press sets remain visible");
     const retained = [...oldExercises.slice(0, 2), ...(retainOldCableSets ? oldExercises.slice(4, 6) : [])];
     assert.deepEqual(Array.from(visible.slice(count), exercise => exercise.exerciseName), retained.map(exercise => exercise.exerciseName));

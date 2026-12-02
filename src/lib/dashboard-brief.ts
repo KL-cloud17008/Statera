@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { addDaysToDateString, getTodayDateString, getTrainingDate } from "@/lib/dates";
-import { DEFAULT_WORKOUT_PLAN } from "@/lib/default-workout-plan";
+import { DEFAULT_WORKOUT_PLAN, isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { measurementDate } from "@/lib/measurement-input";
 import { stepSyncInstalled } from "@/lib/step-sync/schema";
 import { evaluateAutoSyncReadiness } from "@/lib/step-sync/status";
@@ -63,7 +63,7 @@ export async function getDashboardLedgerBrief(
 ): Promise<DashboardLedgerBrief> {
   const plannedWorkingSets = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
     .filter(isLoggableTrainingExercise)
-    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + ex.sets, 0);
 
   const plannedFlows = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)

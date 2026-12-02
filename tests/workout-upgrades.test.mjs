@@ -195,7 +195,8 @@ test("training analytics counts timed continuous flows separately from working s
     ],
   });
 
-  assert.equal(report.plannedWeeklyWorkingSets, 115);
+  assert.equal(report.plannedWeeklyWorkingSets, 98);
+  assert.equal(report.plannedWeeklyOptionalSets, 4);
   assert.equal(report.plannedWeeklyFlows, 1);
 
   const currentWeek = report.weeks.at(-1);
@@ -215,6 +216,71 @@ test("training analytics counts timed continuous flows separately from working s
   );
   assert.ok(crunchSkip);
   assert.equal(crunchSkip.painCorrelatedCount, 1);
+
+  assert.ok(
+    !report.skippedExercises.some((s) => s.exerciseName === KETTLEBELL_FLOWS.fridayWarrior),
+    "Optional Friday Warrior Flow is never flagged as a skipped mandatory exercise"
+  );
+});
+
+test("optional Goblet Squat never triggers skipped-exercise alerts when unlogged, and counts toward Quads volume when logged", () => {
+  const load = createLoader();
+  const { buildTrainingAnalytics } = load("src/lib/training-analytics.ts");
+
+  const report = buildTrainingAnalytics({
+    todayDate: "2026-11-28",
+    weekCount: 2,
+    sessions: [
+      {
+        // Monday Lower A where optional Goblet Squat was skipped / left unlogged
+        id: "mon-1",
+        trainingDate: "2026-11-23",
+        completed: true,
+        notes: JSON.stringify({
+          label: "Lower A",
+          source: "plan",
+          loadUnit: "kg",
+          dayOfWeek: 1,
+          skippedExercises: [{ exerciseName: "Goblet Squat", reason: "short_on_time", skippedAt: "2026-11-23T11:00:00Z" }],
+        }),
+        workoutPlan: null,
+        sets: [
+          { exerciseName: "B1 Walking Lunges", setNumber: 1, weightUsed: 16, repsCompleted: 8, actualRPE: 7 },
+          { exerciseName: "B1 Walking Lunges", setNumber: 2, weightUsed: 16, repsCompleted: 8, actualRPE: 7 },
+          { exerciseName: "B1 Walking Lunges", setNumber: 3, weightUsed: 16, repsCompleted: 8, actualRPE: 7 },
+          { exerciseName: "Seated Calf Raise", setNumber: 1, weightUsed: 35, repsCompleted: 10, actualRPE: 6 },
+          { exerciseName: "Seated Calf Raise", setNumber: 2, weightUsed: 35, repsCompleted: 10, actualRPE: 6 },
+        ],
+      },
+      {
+        // Wednesday Lower B where optional Goblet Squat WAS logged for 2 sets
+        id: "wed-1",
+        trainingDate: "2026-11-25",
+        completed: true,
+        notes: JSON.stringify({
+          label: "Lower B",
+          source: "plan",
+          loadUnit: "kg",
+          dayOfWeek: 3,
+        }),
+        workoutPlan: null,
+        sets: [
+          { exerciseName: "B1 Supported Stationary Bulgarian Split Squat", setNumber: 1, weightUsed: 12, repsCompleted: 10, actualRPE: 7 },
+          { exerciseName: "Goblet Squat", setNumber: 1, weightUsed: 24, repsCompleted: 10, actualRPE: 7 },
+          { exerciseName: "Goblet Squat", setNumber: 2, weightUsed: 24, repsCompleted: 10, actualRPE: 7 },
+        ],
+      },
+    ],
+  });
+
+  assert.ok(
+    !report.skippedExercises.some((s) => s.exerciseName === "Goblet Squat"),
+    "Unlogged or skipped optional Goblet Squat must not appear in skipped mandatory exercise alerts"
+  );
+  const quads = report.muscleGroups.find((g) => g.muscleGroup === "Quads");
+  assert.ok(quads);
+  assert.equal(quads.completedWorkingSets, 6, "3 lunges + 1 split squat + 2 logged optional goblet squat sets");
+  assert.equal(report.weeks.at(-1).completedWorkingSets, 8);
 });
 
 test("in-session swaps, extra sets, and skip states preserve saved sets and never mutate underlying templates", () => {

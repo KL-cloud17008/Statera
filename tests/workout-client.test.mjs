@@ -43,6 +43,7 @@ function fixture(sharedStorage = new Map()) {
     startWorkoutSession: async (planId) => { env.requests.push({ planId }); return { sessionId: "session" }; },
     completeSession: async (sessionId) => { env.requests.push({ complete: sessionId }); return {}; },
     discardWorkoutSession: async (sessionId) => { env.requests.push({ discard: sessionId }); return {}; },
+    updateOpenSessionFlexibility: async (form) => { env.requests.push({ flex: true, ...Object.fromEntries(form) }); return {}; },
   };
   const hooks = {
     useState: (initial) => { const index = hookIndex++; const host = active; if (!(index in host.slots)) host.slots[index] = typeof initial === "function" ? initial() : initial; return [host.slots[index], (value) => { host.slots[index] = typeof value === "function" ? value(host.slots[index]) : value; }]; },
@@ -744,4 +745,101 @@ test("one-tap weight/rep steppers, repeat-last-set quick-fill, PR card highlight
 
   session.button("Finish").props.onClick();
   assert.deepEqual(barEnv.requests, [{ complete: "session" }]);
+});
+
+test("optional Goblet Squat renders Optional badge, finishes at 100% without incomplete prompt when unlogged, supports 1-tap skip, and cycles with calves when logged", async () => {
+  // 1. ExerciseCard renders Optional badge for Goblet Squat (both explicit optional:true and DB-hydrated cue)
+  const cardEnv = fixture();
+  const dbHydratedGoblet = {
+    id: "goblet",
+    exerciseName: "Goblet Squat",
+    sets: 2,
+    reps: "8-12",
+    tempo: "controlled",
+    restSeconds: 0,
+    targetRPE: "6-7",
+    cues: "Optional quad finisher supersetted with calves; skip cleanly if short on time.",
+    supersetGroup: "Goblet & calves",
+    exerciseType: "ACCESSORY",
+  };
+  const gobletCard = cardEnv.mount("ExerciseCard", {
+    exercise: dbHydratedGoblet,
+    index: 4,
+    loggedSets: [],
+    selectedSet: null,
+    draftSetNumbers: [],
+    onSelect() {},
+  });
+  assert.match(text(gobletCard.tree), /Optional/);
+  assert.match(text(gobletCard.tree), /Goblet & calves/);
+
+  // 2. Leaving optional Goblet Squat unlogged while logging mandatory sets reaches 100% and finishes without incomplete confirm
+  const finishEnv = fixture();
+  let confirmCalls = 0;
+  finishEnv.window.confirm = () => {
+    confirmCalls += 1;
+    return false;
+  };
+  const lowerExercises = [
+    { id: "lunge", exerciseName: "B1 Walking Lunges", sets: 1, reps: "6-10 steps per leg", restSeconds: 120, targetRPE: "6-7", cues: null, supersetGroup: null, exerciseType: "WORKING" },
+    dbHydratedGoblet,
+    { id: "calf", exerciseName: "Seated Calf Raise", sets: 2, reps: "8-12", tempo: "controlled", restSeconds: 90, targetRPE: "5-6", cues: null, supersetGroup: "Goblet & calves", exerciseType: "WORKING" },
+  ];
+  const mandatoryDoneSets = [
+    { exerciseName: "B1 Walking Lunges", setNumber: 1, ...saved },
+    { exerciseName: "Seated Calf Raise", setNumber: 1, ...saved },
+    { exerciseName: "Seated Calf Raise", setNumber: 2, ...saved },
+  ];
+  const readyLogger = finishEnv.mount("SessionLogger", loggerProps({
+    sessionName: "Lower A — Walking lunges, calves and triceps",
+    exercises: lowerExercises,
+    existingSets: mandatoryDoneSets,
+  }));
+  assert.equal(readyLogger.nodes("Progress")[0].props.value, 100);
+  assert.match(text(readyLogger.tree), /3\/3 sets synced/);
+  assert.match(text(readyLogger.tree), /All planned sets saved/);
+  readyLogger.button("Finish session").props.onClick();
+  await flush();
+  assert.equal(confirmCalls, 0, "No incomplete-session prompt when only optional Goblet Squat is unlogged");
+  assert.deepEqual(finishEnv.requests, [{ complete: "session" }]);
+
+  // 3. 1-tap Skip optional advances straight to the paired calf machine
+  const skipEnv = fixture();
+  const skipLogger = skipEnv.mount("SessionLogger", loggerProps({
+    sessionName: "Lower A — Walking lunges, calves and triceps",
+    exercises: lowerExercises,
+    existingSets: [{ exerciseName: "B1 Walking Lunges", setNumber: 1, ...saved }],
+  }));
+  assert.equal(skipLogger.nodes("SetInput")[0].props.exerciseName, "Goblet Squat");
+  skipLogger.button("Skip optional").props.onClick();
+  skipLogger.render();
+  assert.equal(skipLogger.nodes("SetInput")[0].props.exerciseName, "Seated Calf Raise");
+  assert.equal(skipLogger.nodes("SetInput")[0].props.setNumber, 1);
+
+  // 4. Logging Goblet Squat cycles cleanly in the Goblet & calves superset (0s -> 90s rest) and tracks +optional count
+  const cycleEnv = fixture();
+  const cycleLogger = cycleEnv.mount("SessionLogger", loggerProps({
+    sessionName: "Lower A — Walking lunges, calves and triceps",
+    exercises: lowerExercises,
+    existingSets: [{ exerciseName: "B1 Walking Lunges", setNumber: 1, ...saved }],
+  }));
+  const logActive = () => {
+    const editor = cycleLogger.nodes("SetInput")[0];
+    editor.props.onSaved(`${editor.props.exerciseName}:${editor.props.setNumber}`, saved);
+    cycleLogger.render();
+  };
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.exerciseName, "Goblet Squat");
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.setNumber, 1);
+  logActive(); // Goblet 1 -> Calf 1 (0s rest, no timer started)
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.exerciseName, "Seated Calf Raise");
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.setNumber, 1);
+  assert.equal(cycleEnv.lib.readWorkoutStorage(cycleEnv.lib.restStorageKey("session")), null);
+  logActive(); // Calf 1 -> Goblet 2 (90s rest started)
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.exerciseName, "Goblet Squat");
+  assert.equal(cycleLogger.nodes("SetInput")[0].props.setNumber, 2);
+  assert.equal(cycleEnv.lib.parseRestState(cycleEnv.lib.readWorkoutStorage(cycleEnv.lib.restStorageKey("session"))).deadline, cycleEnv.now + 90_000);
+  logActive(); // Goblet 2 -> Calf 2
+  logActive(); // Calf 2 -> done!
+  assert.match(text(cycleLogger.tree), /3\/3 sets synced · \+2 optional/);
+  assert.equal(cycleLogger.nodes("Progress")[0].props.value, 100);
 });

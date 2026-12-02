@@ -74,6 +74,11 @@ const EQUIPMENT_SWAP_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
     "Rotary Torso Machine",
     "Abdominal Crunch Machine",
   ],
+  [
+    "Goblet Squat",
+    "Leg Press",
+    "Pendulum Squat",
+  ],
 ];
 
 export function getEquipmentSubstitutions(exerciseName: string): string[] {

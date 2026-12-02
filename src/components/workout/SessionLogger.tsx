@@ -34,6 +34,7 @@ import {
   LOWER_B_BACK_PAIN_READINESS_NOTE,
   isBackPainGatedExercise,
   isFootPainGatedExercise,
+  isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise, isTimedTrainingExercise } from "@/lib/training-session";
 import {
@@ -199,7 +200,12 @@ export function SessionLogger({
       .map((exercise) => ({
         ...exercise,
         sets: targetConfirmed ? exercise.sets : getIntroductorySets(exercise),
-        restSeconds: footPainGateActive && exercise.supersetGroup === "Squat and calves" ? 165 : exercise.restSeconds,
+        restSeconds:
+          footPainGateActive && exercise.supersetGroup === "Squat and calves"
+            ? 165
+            : footPainGateActive && exercise.supersetGroup === "Goblet & calves"
+              ? 90
+              : exercise.restSeconds,
       }));
     const withFlex = applySessionFlexibilityToExercises(planned, flexibility, loggedSets);
     return mergeSavedSessionExercises(withFlex, [...loggedSets, ...draftTargets(sessionId, JSON.parse(draftsRaw))]).map(
@@ -240,9 +246,7 @@ export function SessionLogger({
 
   const currentExercise = loggableExercises.find((exercise) => exercise.exerciseName === target?.exerciseName);
   const currentIsFlow = currentExercise ? isContinuousTrainingExercise(currentExercise.exerciseName) : false;
-  const entryLabel = loggableExercises.some((exercise) => isContinuousTrainingExercise(exercise.exerciseName))
-    ? "entries"
-    : "sets";
+  const currentIsOptional = currentExercise ? isOptionalPlanExercise(currentExercise) : false;
   const currentIndex = currentExercise ? loggableExercises.indexOf(currentExercise) : -1;
   const currentBlock = currentExercise ? getPairedExercises(activeLoggableExercises, currentExercise) : [];
   const roundMembers = currentBlock.filter(
@@ -256,12 +260,29 @@ export function SessionLogger({
       ? remainingAfterSave.find((candidate) => currentBlock.some((exercise) => exercise.exerciseName === candidate.exerciseName))
       : remainingAfterSave.find((candidate) => candidate.exerciseName === target?.exerciseName)) ?? remainingAfterSave[0];
 
+  const mandatoryTargets = useMemo(
+    () =>
+      allTargets.filter((t) => {
+        const ex = loggableExercises.find((e) => e.exerciseName === t.exerciseName);
+        return ex ? !isOptionalPlanExercise(ex) : true;
+      }),
+    [allTargets, loggableExercises]
+  );
+  const effectiveTargets = mandatoryTargets.length > 0 ? mandatoryTargets : allTargets;
+  const entryLabel = effectiveTargets.some((t) => isContinuousTrainingExercise(t.exerciseName))
+    ? "entries"
+    : "sets";
+
   const savedCount = allTargets.filter(isSaved).length;
-  const confirmedCount = allTargets.filter((t) =>
+  const effectiveSavedCount = effectiveTargets.filter(isSaved).length;
+  const optionalSavedCount = Math.max(0, savedCount - effectiveSavedCount);
+  const effectiveConfirmedCount = effectiveTargets.filter((t) =>
     confirmedSets.some((set) => set.exerciseName === t.exerciseName && set.setNumber === t.setNumber)
   ).length;
-  const complete = allTargets.length > 0 && savedCount === allTargets.length;
-  const progressPercent = allTargets.length ? Math.round((savedCount / allTargets.length) * 100) : 0;
+  const complete = effectiveTargets.length > 0 && effectiveSavedCount === effectiveTargets.length;
+  const progressPercent = effectiveTargets.length
+    ? Math.min(100, Math.round((effectiveSavedCount / effectiveTargets.length) * 100))
+    : 0;
   const currentLogged =
     loggedSets.find((set) => set.exerciseName === target?.exerciseName && set.setNumber === target?.setNumber) ?? null;
   const previousSet = target
@@ -603,7 +624,7 @@ export function SessionLogger({
     if (!complete) {
       confirmCtrl.requestConfirm({
         title: "Finish incomplete session?",
-        description: `Finish with ${savedCount} of ${allTargets.length} ${entryLabel} saved? Unlogged ${entryLabel} will remain empty.`,
+        description: `Finish with ${effectiveSavedCount} of ${effectiveTargets.length} ${entryLabel} saved? Unlogged ${entryLabel} will remain empty.`,
         confirmLabel: "Finish session",
         onConfirm: executeComplete,
       });
@@ -724,9 +745,10 @@ export function SessionLogger({
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-caption text-secondary">
           <span>
             <span className="font-medium text-primary tabular-nums">
-              {confirmedCount}/{allTargets.length}
+              {effectiveConfirmedCount}/{effectiveTargets.length}
             </span>{" "}
-            {entryLabel} synced{queued.length ? ` · ${queued.length} queued` : ""}
+            {entryLabel} synced{optionalSavedCount > 0 ? ` · +${optionalSavedCount} optional` : ""}
+            {queued.length ? ` · ${queued.length} queued` : ""}
             {unsavedKeys.length ? ` · ${unsavedKeys.length} draft${unsavedKeys.length === 1 ? "" : "s"}` : ""}
           </span>
           <div className="flex items-center gap-3">
@@ -774,7 +796,14 @@ export function SessionLogger({
                     : `Set ${target.setNumber} / ${currentExercise.exerciseType === "FINISHER" ? 1 : currentExercise.sets}`}
                 </span>
               </div>
-              <h2 className="text-xl leading-tight font-semibold text-primary sm:text-2xl">{currentExercise.exerciseName}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl leading-tight font-semibold text-primary sm:text-2xl">{currentExercise.exerciseName}</h2>
+                {currentIsOptional ? (
+                  <span className="rounded-control border border-rule bg-sunken px-2 py-0.5 text-caption font-medium text-secondary">
+                    Optional
+                  </span>
+                ) : null}
+              </div>
               {currentExercise.swappedFrom ? (
                 <p className="mt-1 text-caption text-tertiary">Substituted from {currentExercise.swappedFrom}</p>
               ) : null}
@@ -793,6 +822,19 @@ export function SessionLogger({
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <ExerciseFormGuide key={currentExercise.id} name={currentExercise.exerciseName} cues={currentExercise.cues} />
                 <div className="flex flex-wrap items-center gap-2">
+                  {currentIsOptional &&
+                  !currentExercise.skippedReason &&
+                  loggedSets.every((set) => set.exerciseName !== currentExercise.exerciseName) ? (
+                    <button
+                      type="button"
+                      disabled={saving || syncing || pending !== null}
+                      onClick={() => handleToggleSkip("short_on_time")}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                    >
+                      <SkipForward className="size-3.5 text-tertiary" aria-hidden />
+                      Skip optional
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>
@@ -1129,9 +1171,12 @@ export function SessionLogger({
 
           <div className="min-w-0 flex-1 text-center text-caption">
             <span className="num font-semibold text-primary">
-              {savedCount}/{allTargets.length}
+              {effectiveSavedCount}/{effectiveTargets.length}
             </span>{" "}
-            <span className="text-secondary">{entryLabel}</span>
+            <span className="text-secondary">
+              {entryLabel}
+              {optionalSavedCount > 0 ? ` (+${optionalSavedCount})` : ""}
+            </span>
           </div>
 
           <Button

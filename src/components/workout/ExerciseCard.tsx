@@ -3,6 +3,7 @@
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SavedEntry } from "@/lib/workout-entry-state";
+import { isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
 import { isContinuousTrainingExercise } from "@/lib/training-session";
 
@@ -17,6 +18,7 @@ export type PlanExercise = {
   cues: string | null;
   supersetGroup: string | null;
   exerciseType: string;
+  optional?: boolean;
   swappedFrom?: string;
   skippedReason?: SkipReasonCode;
 };
@@ -55,6 +57,7 @@ export function ExerciseCard({
       (setNumber) => !loggedSets.some((set) => set.setNumber === setNumber)
     ) ?? 1;
   const isFlow = isContinuousTrainingExercise(exercise.exerciseName);
+  const isOptional = isOptionalPlanExercise(exercise);
   const status = skipped
     ? `Skipped · ${SKIP_REASON_LABELS[exercise.skippedReason!]}`
     : isFlow
@@ -108,6 +111,11 @@ export function ExerciseCard({
             <span className={cn(skipped && "text-secondary line-through decoration-rule-strong")}>
               {exercise.exerciseName}
             </span>
+            {isOptional ? (
+              <span className="rounded-control border border-rule bg-sunken px-1.5 py-0.5 text-[11px] font-normal text-secondary">
+                Optional
+              </span>
+            ) : null}
             {exercise.supersetGroup ? (
               <span className="rounded-control bg-accent-subtle px-1.5 py-0.5 text-[11px] font-medium text-accent">
                 {exercise.supersetGroup}

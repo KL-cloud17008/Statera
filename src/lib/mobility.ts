@@ -2126,7 +2126,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     todayPurpose:
       "Prepare feet, ankles, knees, hips, hamstrings, glutes, trunk, and breathing before the heaviest lower-body day.",
     previousDayReason:
-      "After Sunday’s carries, check that your feet feel steady before lunges and pendulum squats.",
+      "After Sunday’s carries, check that your feet feel steady before walking lunges, optional goblet squats and calves.",
     adaptationNote:
       "Use support. Keep range comfortable. Do not force feet, knees, hips, or balance. This is preparation, not a workout.",
     completionSummary: "Done means ankles, hips, and trunk feel ready without fatigue.",
@@ -2207,7 +2207,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     completionSummary: "Done means hips and ankles feel easier to position without adding fatigue.",
     logType: "PRE_WORKOUT",
     focus: [
-      { label: "Training match", value: "Lower B setup", note: "Hip machines, pendulum squat, supported split squat, leg curls, seated calves, leg extension and preacher curls." },
+      { label: "Training match", value: "Lower B setup", note: "Hip machines, supported split squat, optional goblet squat, seated calves, leg curls, leg extension and preacher curls." },
       { label: "Foot rule", value: "No step chasing", note: "Gym walking is removed if soles are flaring." },
       { label: "Feel target", value: "Stable", note: "Hips stay quiet and breathing stays easy." },
     ],

@@ -191,7 +191,7 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
 
     const navItems: CommandItem[] = [
       { id: "nav-dashboard", group: "Navigation", label: "Dashboard", subtitle: "Today's training & mobility", keywords: "home dashboard overview", icon: Dumbbell, onSelect: () => go("/") },
-      { id: "nav-plan", group: "Navigation", label: "Full Training Plan", subtitle: "Sunday–Friday v26 programme (115 sets + 1 flow)", keywords: "full plan programme schedule sunday monday tuesday wednesday thursday friday", icon: ClipboardList, onSelect: () => go("/workout/plan") },
+      { id: "nav-plan", group: "Navigation", label: "Full Training Plan", subtitle: "Sunday–Friday v27 programme (98 sets + 4 optional + 1 flow)", keywords: "full plan programme schedule sunday monday tuesday wednesday thursday friday", icon: ClipboardList, onSelect: () => go("/workout/plan") },
       { id: "nav-history", group: "Navigation", label: "Training History", subtitle: "Past sessions, date corrections & set edits", keywords: "history calendar past sessions edit date", icon: Calendar, onSelect: () => go("/workout/history") },
       { id: "nav-mobility", group: "Navigation", label: "Mobility & Home Core", subtitle: "Primers, later recovery, back care & home core", keywords: "mobility primer stretch recovery home core", icon: PersonStanding, onSelect: () => go("/mobility") },
       { id: "nav-flex", group: "Navigation", label: "Flexibility & Balance", subtitle: "Reference standards & progression", keywords: "flexibility balance ankle reference", icon: PersonStanding, onSelect: () => go("/flexibility-balance") },

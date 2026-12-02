@@ -1,4 +1,9 @@
-import { DEFAULT_WORKOUT_PLAN, isBackPainGatedExercise, isFootPainGatedExercise } from "@/lib/default-workout-plan";
+import {
+  DEFAULT_WORKOUT_PLAN,
+  isBackPainGatedExercise,
+  isFootPainGatedExercise,
+  isOptionalPlanExercise,
+} from "@/lib/default-workout-plan";
 import { DAY_NAMES } from "@/lib/plan-preview";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { workoutLoadToKg } from "@/lib/units";
@@ -20,6 +25,8 @@ export type AnalyticsSessionInput = {
       sets: number;
       reps: string;
       exerciseType: string;
+      cues?: string | null;
+      optional?: boolean;
     }>;
   } | null;
   sets: Array<{
@@ -62,6 +69,7 @@ export type DayComplianceSummary = {
   dayName: string;
   sessionName: string;
   plannedWorkingSets: number;
+  plannedOptionalSets: number;
   plannedFlows: number;
   averageLoggedSets: number;
   sessionsLogged: number;
@@ -90,6 +98,7 @@ export type KeyLiftProgression = {
 
 export type TrainingAnalyticsReport = {
   plannedWeeklyWorkingSets: number;
+  plannedWeeklyOptionalSets: number;
   plannedWeeklyFlows: number;
   weeks: WeeklyCompliancePoint[];
   muscleGroups: MuscleGroupVolume[];
@@ -108,7 +117,7 @@ export type TrainingAnalyticsReport = {
 export function classifyMuscleGroup(exerciseName: string): string {
   const normalized = exerciseName.replace(/^[A-Z]\d+\s+/, "").toLowerCase();
   if (isContinuousTrainingExercise(exerciseName)) return "Continuous Flows";
-  if (/pendulum|lunge|split squat|leg extension|leg press/.test(normalized)) return "Quads";
+  if (/pendulum|goblet|lunge|split squat|leg extension|leg press/.test(normalized)) return "Quads";
   if (/leg curl/.test(normalized)) return "Hamstrings";
   if (/glute|hip abduction|hip adduction|hip thrust/.test(normalized)) return "Glutes & Hips";
   if (/calf/.test(normalized)) return "Calves";
@@ -144,9 +153,16 @@ export function buildTrainingAnalytics({
   todayDate: string;
   weekCount?: number;
 }): TrainingAnalyticsReport {
-  const plannedWeeklyWorkingSets = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
+  const allPlannedNonFlow = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
     .filter(isLoggableTrainingExercise)
-    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName));
+
+  const plannedWeeklyWorkingSets = allPlannedNonFlow
+    .filter((ex) => !isOptionalPlanExercise(ex))
+    .reduce((sum, ex) => sum + ex.sets, 0);
+
+  const plannedWeeklyOptionalSets = allPlannedNonFlow
+    .filter((ex) => isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + ex.sets, 0);
 
   const plannedWeeklyFlows = DEFAULT_WORKOUT_PLAN.flatMap((d) => d.exercises)
@@ -237,7 +253,10 @@ export function buildTrainingAnalytics({
     const template = DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === dayOfWeek)!;
     const loggable = template.exercises.filter(isLoggableTrainingExercise);
     const plannedWorkingSets = loggable
-      .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+      .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
+      .reduce((sum, ex) => sum + ex.sets, 0);
+    const plannedOptionalSets = loggable
+      .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
       .reduce((sum, ex) => sum + ex.sets, 0);
     const plannedFlows = loggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
 
@@ -261,6 +280,7 @@ export function buildTrainingAnalytics({
       dayName: DAY_NAMES[dayOfWeek],
       sessionName: template.sessionName,
       plannedWorkingSets,
+      plannedOptionalSets,
       plannedFlows,
       averageLoggedSets: matchingSessions.length
         ? Math.round((totalLoggedWorkingSets / matchingSessions.length) * 10) / 10
@@ -297,6 +317,7 @@ export function buildTrainingAnalytics({
     const explicitSkips = new Map((meta?.skippedExercises ?? []).map((s) => [s.exerciseName, s.reason]));
 
     for (const planned of plannedExercises) {
+      if (isOptionalPlanExercise(planned)) continue;
       const swappedTo = swappedOrigins.get(planned.exerciseName);
       const loggedCount = session.sets.filter(
         (s) => s.exerciseName === planned.exerciseName || (swappedTo && s.exerciseName === swappedTo)
@@ -446,6 +467,7 @@ export function buildTrainingAnalytics({
 
   return {
     plannedWeeklyWorkingSets,
+    plannedWeeklyOptionalSets,
     plannedWeeklyFlows,
     weeks,
     muscleGroups,

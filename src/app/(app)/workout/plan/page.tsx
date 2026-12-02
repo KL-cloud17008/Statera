@@ -23,6 +23,7 @@ import {
   PROGRESSIVE_OVERLOAD_RULES,
   WEEKLY_SET_SUMMARY,
   isBackPainGatedExercise,
+  isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
 import { getRequiredLaterRecoveryTitle } from "@/lib/mobility";
 import { DAY_NAMES, getPlanDay } from "@/lib/plan-preview";
@@ -59,10 +60,15 @@ export default async function WorkoutPlanPage() {
   const statusByPlanId = new Map(dayStatuses.map((status) => [status.planId, status]));
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
 
-  const weeklyWorkingSets = plans
+  const allLoggableNonFlow = plans
     .flatMap((p) => p.exercises)
     .filter(isLoggableTrainingExercise)
-    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName));
+  const weeklyWorkingSets = allLoggableNonFlow
+    .filter((ex) => !isOptionalPlanExercise(ex))
+    .reduce((sum, ex) => sum + ex.sets, 0);
+  const weeklyOptionalSets = allLoggableNonFlow
+    .filter((ex) => isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + ex.sets, 0);
   const weeklyFlows = plans
     .flatMap((p) => p.exercises)
@@ -92,8 +98,14 @@ export default async function WorkoutPlanPage() {
 
       {plans.length > 0 ? (
         <div className="mb-4 grid grid-cols-2 gap-4 rounded-control border border-rule bg-raised p-4 sm:grid-cols-4">
-          <Figure label="Weekly working sets" value={weeklyWorkingSets} tone="accent" size="md" detail="Carry rounds included" />
-          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Friday Warrior Flow" />
+          <Figure
+            label="Weekly working sets"
+            value={weeklyWorkingSets}
+            tone="accent"
+            size="md"
+            detail={weeklyOptionalSets > 0 ? `+ ${weeklyOptionalSets} optional · carries included` : "Carry rounds included"}
+          />
+          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Friday Warrior Flow (optional)" />
           <Figure label="Training days" value="6 / wk" size="md" detail="Sunday – Friday" />
           <Figure label="Full rest" value="Saturday" size="md" detail="Optional easy mobility" />
         </div>
@@ -115,7 +127,10 @@ export default async function WorkoutPlanPage() {
           const dayPlan = plansByDay.get(dayOfWeek);
           const dayLoggable = dayPlan?.exercises.filter(isLoggableTrainingExercise) ?? [];
           const daySets = dayLoggable
-            .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName))
+            .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
+            .reduce((s, ex) => s + ex.sets, 0);
+          const dayOptionalSets = dayLoggable
+            .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
             .reduce((s, ex) => s + ex.sets, 0);
           const dayFlowCount = dayLoggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
           return (
@@ -129,7 +144,9 @@ export default async function WorkoutPlanPage() {
               <span className="sm:hidden">{day.slice(0, 3)}</span>
               <span className="hidden sm:inline">{day}</span>
               <span className="num hidden text-[11px] font-normal text-tertiary md:inline">
-                {dayPlan ? `${daySets}s${dayFlowCount ? ` + ${dayFlowCount}F` : ""}` : "Rest"}
+                {dayPlan
+                  ? `${daySets}s${dayOptionalSets ? `+${dayOptionalSets}` : ""}${dayFlowCount ? ` + ${dayFlowCount}F` : ""}`
+                  : "Rest"}
               </span>
             </a>
           );
@@ -174,7 +191,10 @@ export default async function WorkoutPlanPage() {
           const workingCount = loggableExercises.length;
           const flows = loggableExercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
           const totalSets = loggableExercises
-            .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName))
+            .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && !isOptionalPlanExercise(exercise))
+            .reduce((sum, exercise) => sum + exercise.sets, 0);
+          const optionalSets = loggableExercises
+            .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && isOptionalPlanExercise(exercise))
             .reduce((sum, exercise) => sum + exercise.sets, 0);
           const showBackReadiness = loggableExercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName));
 
@@ -193,8 +213,12 @@ export default async function WorkoutPlanPage() {
                 <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
                   <dl className="flex flex-wrap gap-x-6 gap-y-3">
                     <Figure label="Exercises" value={workingCount} />
-                    <Figure label="Working sets" value={totalSets} />
-                    {flows.length > 0 ? <Figure label="Flows" value={flows.length} /> : null}
+                    <Figure
+                      label="Working sets"
+                      value={totalSets}
+                      detail={optionalSets > 0 ? `+ ${optionalSets} optional` : undefined}
+                    />
+                    {flows.length > 0 ? <Figure label="Flows" value={flows.length} detail="Optional" /> : null}
                   </dl>
                   <WorkoutSessionActionButton
                     planId={plan.id}
@@ -238,6 +262,7 @@ export default async function WorkoutPlanPage() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-row font-medium text-primary">{exercise.exerciseName}</span>
+                              {isOptionalPlanExercise(exercise) ? <Badge variant="outline">Optional</Badge> : null}
                               {exercise.supersetGroup ? <Badge variant="secondary">Block {exercise.supersetGroup}</Badge> : null}
                               {exercise.exerciseType === "ACCESSORY" ? <Badge variant="secondary">Low-dose accessory</Badge> : null}
                               {exercise.exerciseType === "FINISHER" ? <Badge variant="secondary">Finisher</Badge> : null}

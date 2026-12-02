@@ -54,6 +54,7 @@ export default async function TrainingAnalyticsPage() {
               sets: ex.sets,
               reps: ex.reps,
               exerciseType: ex.exerciseType,
+              cues: ex.cues,
             })),
           }
         : null,

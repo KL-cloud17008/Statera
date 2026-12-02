@@ -31,7 +31,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
       <PageTitle
         eyebrow="Training Intelligence"
         title="Training analytics"
-        lead={`Comparing logged workouts against your ${report.plannedWeeklyWorkingSets}-set + ${report.plannedWeeklyFlows}-flow weekly programme over the last 6 weeks.`}
+        lead={`Comparing logged workouts against your ${report.plannedWeeklyWorkingSets}-set${report.plannedWeeklyOptionalSets > 0 ? ` (+${report.plannedWeeklyOptionalSets} optional)` : ""} + ${report.plannedWeeklyFlows}-flow weekly programme over the last 6 weeks.`}
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="secondary" size="sm">
@@ -81,7 +81,9 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         title="Weekly volume & compliance (6 weeks)"
         action={
           <span className="text-caption text-tertiary">
-            Target: {report.plannedWeeklyWorkingSets} sets + {report.plannedWeeklyFlows} flow / wk
+            Target: {report.plannedWeeklyWorkingSets} sets
+            {report.plannedWeeklyOptionalSets > 0 ? ` (+${report.plannedWeeklyOptionalSets} opt)` : ""} +{" "}
+            {report.plannedWeeklyFlows} flow / wk
           </span>
         }
       >
@@ -204,6 +206,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                 </Num>
                 <Num tone="secondary">
                   {day.plannedWorkingSets}
+                  {day.plannedOptionalSets > 0 ? `+${day.plannedOptionalSets}` : ""}
                   {day.plannedFlows > 0 ? ` + ${day.plannedFlows}F` : ""}
                 </Num>
               </Row>
