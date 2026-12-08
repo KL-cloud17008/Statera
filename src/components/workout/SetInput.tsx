@@ -8,11 +8,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { useConfirmAction } from "@/lib/confirm-action";
 import {
-  FRIDAY_TRICEPS_EXERCISE,
-  FRIDAY_TRICEPS_VARIATIONS,
-  LEGACY_FRIDAY_TRICEPS_EXERCISE,
-  LEGACY_FRIDAY_TRICEPS_VARIATIONS,
-} from "@/lib/default-workout-plan";
+  getExerciseVariationConfig,
+  getLastExerciseVariationFromRaw,
+  readLastVariationsSnapshot,
+  rememberLastExerciseVariation,
+  splitVariationAndNote,
+} from "@/lib/workout-convenience";
 import { isContinuousTrainingExercise } from "@/lib/training-session";
 import {
   acknowledgeSubmittedDraft,
@@ -39,7 +40,10 @@ import {
 import { cn } from "@/lib/utils";
 
 type SetData = SavedEntry & { setNumber: number };
-type PrevSet = Pick<SavedEntry, "weightUsed" | "repsCompleted" | "duration"> & { actualRPE?: number | null };
+type PrevSet = Pick<SavedEntry, "weightUsed" | "repsCompleted" | "duration"> & {
+  actualRPE?: number | null;
+  notes?: string | null;
+};
 
 export const COPY_PREVIOUS_SHORTCUT_EVENT = "athanor:shortcut-copy-previous";
 
@@ -83,23 +87,31 @@ export function SetInput({
   showPrevious?: boolean;
   offlineLogging?: boolean;
   offlineMode?: boolean;
-  onSaved: (setKey: string, values: SavedEntry, advance?: boolean, queued?: boolean) => void;
+  onSaved: (
+    setKey: string,
+    values: SavedEntry,
+    advance?: boolean,
+    queued?: boolean,
+    previousLogged?: SavedEntry | null
+  ) => void;
   onMissing?: () => void;
   onPendingChange?: (pending: boolean) => void;
   className?: string;
 }) {
   const key = workoutDraftKey(sessionId, exerciseName, setNumber);
   const rawDraft = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(key), () => null);
+  const rawLastVariations = useSyncExternalStore(subscribeWorkoutStorage, readLastVariationsSnapshot, () => "{}");
   const draft = parseWorkoutDraft(rawDraft);
-  const variations =
-    exerciseName === FRIDAY_TRICEPS_EXERCISE
-      ? FRIDAY_TRICEPS_VARIATIONS
-      : exerciseName === LEGACY_FRIDAY_TRICEPS_EXERCISE
-        ? LEGACY_FRIDAY_TRICEPS_VARIATIONS
-        : null;
+  const variationConfig = getExerciseVariationConfig(exerciseName);
+  const variations = variationConfig?.options ?? null;
   const hasVariationPicker = variations !== null;
+  const rememberedVariation =
+    hasVariationPicker && saveMode === "live"
+      ? getLastExerciseVariationFromRaw(rawLastVariations, exerciseName, variations) ||
+        (previous?.notes ? splitVariationAndNote(previous.notes, variations).variation : "")
+      : "";
   const isFlow = isContinuousTrainingExercise(exerciseName);
-  const fields =
+  const baseFields =
     draft?.fields ??
     entryFields(
       logged ??
@@ -108,13 +120,23 @@ export function SetInput({
               ...prefill,
               duration: timed && !isFlow ? (prefill.duration ?? null) : null,
               actualRPE: null,
-              notes: hasVariationPicker ? tricepsSetNote(prefill.notes ?? "", variations).variation : null,
+              notes: hasVariationPicker
+                ? splitVariationAndNote(prefill.notes ?? "", variations).variation || rememberedVariation || null
+                : null,
             }
-          : null),
+          : rememberedVariation
+            ? {
+                weightUsed: null,
+                repsCompleted: null,
+                actualRPE: null,
+                notes: rememberedVariation,
+              }
+            : null),
       timed
     );
+  const fields = baseFields;
   const { variation, note } = hasVariationPicker
-    ? tricepsSetNote(fields.notes, variations)
+    ? splitVariationAndNote(fields.notes, variations)
     : { variation: "", note: fields.notes };
   const [pending, setPending] = useState(false);
   const requestInFlight = useRef(false);
@@ -239,10 +261,17 @@ export function SetInput({
               ? savedValues(logged, timed)
               : null,
     };
+    const previousLoggedSnapshot = logged ? savedValues(logged, timed) : null;
     const setKey = `${exerciseName}:${setNumber}`;
+    function persistRememberedVariation() {
+      if (hasVariationPicker && variation && saveMode === "live") {
+        rememberLastExerciseVariation(exerciseName, variation);
+      }
+    }
     function queueForSync(values: SavedEntry) {
       if (store({ ...submitted, status: "queued", upload: values })) {
-        onSaved(setKey, values, true, true);
+        persistRememberedVariation();
+        onSaved(setKey, values, true, true, previousLoggedSnapshot);
       } else {
         store({
           ...submitted,
@@ -278,13 +307,14 @@ export function SetInput({
         return;
       }
       const values = result.savedSet ?? parsed.values;
+      persistRememberedVariation();
       // A second tab or a newer edit may have changed this draft while saving.
       const cleared = acknowledgeSubmittedDraft(key, submitted.revision, values);
       if (typeof document !== "undefined" && document.body) {
         setJustSaved(true);
         window.setTimeout(() => setJustSaved(false), 900);
       }
-      onSaved(setKey, values, cleared);
+      onSaved(setKey, values, cleared, false, previousLoggedSnapshot);
       if (!cleared) setError("This set saved. Your newer draft is still here; review it before saving again.");
     } catch (cause) {
       const latest = parseWorkoutDraft(readWorkoutStorage(key));
@@ -451,9 +481,9 @@ export function SetInput({
         </div>
       ) : null}
 
-      {hasVariationPicker ? (
+      {hasVariationPicker && variationConfig ? (
         <label className="grid gap-2 text-caption text-secondary">
-          Triceps variation
+          {variationConfig.label}
           <select
             value={variation}
             onChange={(event) => updateNotes(event.target.value, note)}
@@ -820,14 +850,6 @@ export function SetInput({
       ) : null}
     </form>
   );
-}
-
-function tricepsSetNote(text: string, variations: readonly string[]) {
-  for (const variation of variations) {
-    if (text === variation) return { variation, note: "" };
-    if (text.startsWith(`${variation}\n`)) return { variation, note: text.slice(variation.length + 1) };
-  }
-  return { variation: "", note: text };
 }
 
 function savedValues(entry: SavedEntry, timed: boolean): SavedEntry {

@@ -5,7 +5,13 @@ import { getTodayDateString, getTrainingDate, getTrainingDayNumber, getTrainingD
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getWorkoutSessionLoadUnit, parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
 import { workoutLoadToKg } from "@/lib/units";
-import { getPreviousSessionSets, getWorkoutPlans } from "@/actions/workout";
+import {
+  getPreviousSessionSets,
+  getPreviousSetsForExercises,
+  getTodaysOneOffPlan,
+  getWeeklyCatchUpReport,
+  getWorkoutPlans,
+} from "@/actions/workout";
 import { WorkoutPageClient } from "@/components/workout/WorkoutPageClient";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
 import { isAtHomePrimerExerciseName, isLoggableTrainingExercise } from "@/lib/training-session";
@@ -22,14 +28,19 @@ export default async function WorkoutPage() {
     return null;
   }
 
-  const plans = await getWorkoutPlans(user.id);
-  const painCheckIn = await getLatestPainCheckIn(user.id);
+  const [plans, painCheckIn, catchUpReport] = await Promise.all([
+    getWorkoutPlans(user.id),
+    getLatestPainCheckIn(user.id),
+    getWeeklyCatchUpReport(user.id, user.timezone),
+  ]);
   const todaysPain = painCheckIn?.date === getTodayDateString(user.timezone) ? painCheckIn : null;
   const now = new Date();
   const currentTrainingDate = getTrainingDate(now, user.timezone);
   const trainingDayOfWeek = getTrainingDayOfWeek(now, user.timezone);
   const trainingDayNum = getTrainingDayNumber(now, user.timezone);
-  const todayPlan = trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null;
+  const todayPlan =
+    (trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null) ??
+    (await getTodaysOneOffPlan(user.id, user.timezone));
 
   const openSessions = await prisma.workoutSession.findMany({
     where: {
@@ -71,7 +82,10 @@ export default async function WorkoutPage() {
 
     const previousSets = openSession.workoutPlanId
       ? await getPreviousSessionSets(user.id, openSession.workoutPlanId)
-      : [];
+      : await getPreviousSetsForExercises(
+          user.id,
+          exercises.map((ex) => ex.exerciseName)
+        );
 
     activeSession = {
       id: openSession.id,
@@ -109,6 +123,7 @@ export default async function WorkoutPage() {
         exercises: todayPlan.exercises.filter(isLoggableTrainingExercise),
       } : null}
       activeSession={activeSession}
+      catchUpReport={catchUpReport}
       trainingDayOfWeek={trainingDayOfWeek}
       todayBackPain={todaysPain?.lowerBackPain}
       footPainGateActive={(todaysPain?.footPain ?? 0) >= 3}

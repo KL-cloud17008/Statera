@@ -22,6 +22,7 @@ import {
 } from "@/actions/user";
 import { exportWeightCSV } from "@/actions/weight";
 import { useAppSettings } from "@/components/settings/AppSettingsProvider";
+import { useTheme, type ThemePreference } from "@/components/layout/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -80,6 +81,7 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [importConfirmation, setImportConfirmation] = useState("");
   const { settings, updateSettings, resetSettings } = useAppSettings();
+  const { theme, setTheme } = useTheme();
   const [startWeightValue, setStartWeightValue] = useState(profile.startWeight != null ? String(profile.startWeight) : "");
   const [goalWeightValue, setGoalWeightValue] = useState(profile.goalWeight != null ? String(profile.goalWeight) : "");
   const [stepGoalValue, setStepGoalValue] = useState(String(settings.stepGoal));
@@ -533,7 +535,26 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
               ) : null}
             </Field>
             <p className="text-caption text-tertiary">Leave the target date empty to follow your weight trend without a deadline.</p>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <Field label="Theme" htmlFor="themePreference">
+                <Select
+                  value={theme}
+                  onValueChange={(value) => {
+                    if (value === "light" || value === "dark" || value === "system") {
+                      setTheme(value as ThemePreference);
+                    }
+                  }}
+                >
+                  <SelectTrigger id="themePreference" className="h-12 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="light">Light (Editorial paper)</SelectItem>
+                    <SelectItem value="dark">Dark (Warm obsidian)</SelectItem>
+                    <SelectItem value="system">System default</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
               <Field label="Bodyweight unit" htmlFor="bodyweightUnit">
                 <Input id="bodyweightUnit" value={`Pounds (${BODYWEIGHT_UNIT})`} readOnly className="h-12" />
               </Field>

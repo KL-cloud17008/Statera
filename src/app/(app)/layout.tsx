@@ -1,8 +1,10 @@
 import { MobileHeader } from "@/components/layout/MobileHeader";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { DesktopSidebar, type OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { PresentationFrame } from "@/components/layout/PresentationFrame";
 import { OfflineWorkoutAccount } from "@/components/workout/OfflineWorkout";
+import { OfflineQueueIndicator } from "@/components/workout/OfflineQueueIndicator";
 import { PersistentRestDock } from "@/components/workout/PersistentRestDock";
 import { getCurrentAuthUser, getOrCreateCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/db";
@@ -46,12 +48,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <a href="#main-content" className="skip-link">Skip to content</a>
       <DesktopSidebar openSession={openSession} />
       <MobileHeader openSession={openSession} />
+      <OfflineQueueIndicator />
       <CommandPalette openSession={openSession} />
       <PersistentRestDock activeSession={openSession} />
 
-      <main id="main-content" tabIndex={-1} className="md:pl-rail">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-rail"
+      >
         <PresentationFrame>{children}</PresentationFrame>
       </main>
+      <MobileBottomNav openSession={openSession} />
     </div>
   );
 }

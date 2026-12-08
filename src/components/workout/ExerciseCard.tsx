@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, TrendingUp } from "lucide-react";
+import { Check, ChevronRight, Clock, Pin, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SavedEntry } from "@/lib/workout-entry-state";
 import { isOptionalPlanExercise } from "@/lib/default-workout-plan";
@@ -32,6 +32,8 @@ export function ExerciseCard({
   draftSetNumbers,
   queuedSetNumbers = [],
   progressionHit = false,
+  deferred = false,
+  setupNote = "",
   disabled = false,
   onSelect,
 }: {
@@ -42,6 +44,8 @@ export function ExerciseCard({
   draftSetNumbers: number[];
   queuedSetNumbers?: number[];
   progressionHit?: boolean;
+  deferred?: boolean;
+  setupNote?: string;
   disabled?: boolean;
   onSelect: (setNumber: number) => void;
 }) {
@@ -137,6 +141,12 @@ export function ExerciseCard({
                 Swapped
               </span>
             ) : null}
+            {deferred && !complete && !skipped ? (
+              <span className="inline-flex items-center gap-0.5 rounded-control border border-ember-line bg-ember-surface px-1.5 py-0.5 text-[11px] font-medium text-ember">
+                <Clock className="size-3" aria-hidden />
+                Do later
+              </span>
+            ) : null}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-secondary tabular-nums">
             {partial && !isFlow ? (
@@ -151,6 +161,12 @@ export function ExerciseCard({
               {draftSetNumbers.length ? " · Draft" : ""}
             </span>
           </span>
+          {setupNote ? (
+            <span className="mt-1 flex items-center gap-1 truncate text-[11px] text-tertiary">
+              <Pin className="size-3 shrink-0 text-accent/80" aria-hidden />
+              <span className="truncate">{setupNote}</span>
+            </span>
+          ) : null}
         </span>
         <ChevronRight className={cn("size-4 shrink-0", isActive ? "text-accent" : "text-tertiary")} />
       </button>

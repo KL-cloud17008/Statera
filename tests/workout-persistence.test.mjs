@@ -847,3 +847,100 @@ test("rotated plans authorize recovered drafts only from the owned old exercise 
  assert.ok(!result.error,result.error);assert.equal(f.state.sets[0].exerciseName,oldName);assert.equal(f.state.sets[0].planExerciseId,null);
  assert.ok((await f.actions.logSet(f.form(session.id,{exerciseName:"Foreign injected exercise"}))).error);
 });
+
+test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, retains completed history, and leaves 2026-12-12 as Rest", async () => {
+  const f = fixture({ now: "2026-12-05T14:00:00Z" });
+  // Seed prior completed sessions across days (including a 0-rep placeholder that should be ignored)
+  const monSession = f.addSession({
+    workoutPlanId: "plan-1",
+    completed: true,
+    trainingDate: new Date("2026-11-30"),
+    endTime: new Date("2026-11-30T11:00:00Z"),
+  });
+  f.state.sets.push({
+    id: "mon-zero",
+    workoutSessionId: monSession.id,
+    exerciseName: "C1 Pendulum Squat",
+    setNumber: 1,
+    weightUsed: 0,
+    repsCompleted: null,
+    actualRPE: null,
+    notes: null,
+  });
+  const wedSession = f.addSession({
+    workoutPlanId: "plan-3",
+    completed: true,
+    trainingDate: new Date("2026-11-27"),
+    endTime: new Date("2026-11-27T11:00:00Z"),
+  });
+  f.state.sets.push({
+    id: "wed-pend",
+    workoutSessionId: wedSession.id,
+    exerciseName: "B3 Pendulum Squat",
+    setNumber: 1,
+    weightUsed: 55,
+    repsCompleted: 6,
+    actualRPE: 7,
+    notes: null,
+  });
+
+  // Recurring Full Plan stays Sunday–Friday only (6 active plans)
+  const activePlans = await f.actions.getWorkoutPlans("owner");
+  assert.equal(activePlans.length, 6);
+  assert.ok(activePlans.every((p) => p.dayOfWeek !== 6));
+
+  // Today's plan on Saturday 2026-12-05 resolves to the one-off catch-up
+  const todayPlan = await f.actions.getTodaysPlan("owner");
+  assert.ok(todayPlan);
+  assert.equal(todayPlan.dayOfWeek, 6);
+  assert.equal(todayPlan.exercises.length, 16);
+
+  let statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
+  assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "start");
+
+  const started = await f.actions.startWorkoutSession(todayPlan.id);
+  assert.ok(!started.error, started.error);
+  const openSession = await f.actions.getSessionWithSets(started.sessionId);
+  assert.equal(openSession.trainingDate.toISOString().slice(0, 10), "2026-12-05");
+  assert.equal(openSession.workoutPlan.isActive, false);
+  assert.equal(openSession.workoutPlan.exercises.length, 16);
+  assert.equal(
+    f.load("src/lib/workout-session-state.ts").isCurrentPlanBackedWorkoutSession(openSession),
+    true
+  );
+
+  statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
+  assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "resume");
+
+  // Cross-day lookback resolves real B3 Pendulum Squat (55 kg) and skips 0/null placeholder
+  const prevSets = await f.actions.getPreviousSessionSets("owner", openSession.workoutPlanId);
+  assert.equal(prevSets.find((s) => /Pendulum Squat/.test(s.exerciseName))?.weightUsed, 55);
+
+  const saved = await f.actions.logSet(
+    f.form(started.sessionId, { exerciseName: "C1 Pendulum Squat", setNumber: "1", weightUsed: "57.5", repsCompleted: "6", actualRPE: "7" })
+  );
+  assert.ok(!saved.error, saved.error);
+  assert.ok(!(await f.actions.completeSession(started.sessionId)).error);
+
+  statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
+  assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "view");
+  assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.sessionId, started.sessionId);
+
+  // Next Saturday 2026-12-12 resolves to Rest and blocks starting 2026-12-05's one-off ID
+  const nextSat = fixture({ now: "2026-12-12T14:00:00Z" });
+  nextSat.state.plans = copy(f.state.plans);
+  nextSat.state.sessions = copy(f.state.sessions);
+  nextSat.state.sets = copy(f.state.sets);
+
+  assert.equal(await nextSat.actions.getTodaysPlan("owner"), null);
+  const nextStatuses = await nextSat.actions.getWorkoutPlanDayStatuses("owner");
+  assert.equal(nextStatuses.find((s) => s.dayOfWeek === 6), undefined);
+  assert.ok((await nextSat.actions.startWorkoutSession("one-off-plan:2026-12-05")).error);
+
+  // Completed 2026-12-05 history remains intact with its exact one-off plan and sets
+  const historical = await nextSat.actions.getSessionWithSets(started.sessionId);
+  assert.equal(historical.completed, true);
+  assert.equal(historical.trainingDate.toISOString().slice(0, 10), "2026-12-05");
+  assert.equal(historical.workoutPlan.exercises.length, 16);
+  assert.equal(historical.sets[0].weightUsed, 57.5);
+});

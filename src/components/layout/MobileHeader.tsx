@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, LogOut, Menu, Search } from "lucide-react";
+import { ArrowRight, LogOut, Menu, Moon, Search, Smartphone, Sun } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { BrandMark } from "@/components/layout/BrandMark";
 import type { OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
 import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/command-events";
 import { NAV_ITEMS } from "@/components/layout/nav-items";
+import { useTheme } from "@/components/layout/ThemeProvider";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { routeTone } from "@/lib/presentation";
@@ -16,6 +17,7 @@ import { bindOfflineWorkoutAccount } from "@/lib/offline-workout";
 
 export function MobileHeader({ openSession = null }: { openSession?: OpenSessionIndicator }) {
   const pathname = usePathname();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const activeLabel = useMemo(() => {
     const match = NAV_ITEMS.find((item) =>
       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
@@ -136,15 +138,44 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
                     );
                   })}
                 </ul>
+                <div className="mt-4 border-t border-rule pt-3">
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-tertiary">
+                    Companion
+                  </p>
+                  <SheetClose asChild>
+                    <Link
+                      href="/android"
+                      className="flex min-h-touch items-center gap-3 rounded-control px-3 text-row font-medium text-secondary transition-colors hover:bg-sunken hover:text-primary"
+                    >
+                      <Smartphone className="size-4 shrink-0 text-tertiary" aria-hidden />
+                      <span>Android APK &amp; sync</span>
+                    </Link>
+                  </SheetClose>
+                </div>
               </nav>
-              <form action={signOut} onSubmit={() => bindOfflineWorkoutAccount(null)} className="border-t border-rule p-3">
+              <div className="border-t border-rule p-3">
                 <button
-                  type="submit"
-                  className="flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-row text-secondary hover:bg-sunken hover:text-primary"
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                  className="mb-1 flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-row text-secondary hover:bg-sunken hover:text-primary"
                 >
-                  <LogOut className="size-4" /> Sign out
+                  {resolvedTheme === "dark" ? (
+                    <Sun className="size-4 text-accent" aria-hidden />
+                  ) : (
+                    <Moon className="size-4 text-tertiary" aria-hidden />
+                  )}
+                  <span>{resolvedTheme === "dark" ? "Light mode" : "Dark mode"}</span>
                 </button>
-              </form>
+                <form action={signOut} onSubmit={() => bindOfflineWorkoutAccount(null)}>
+                  <button
+                    type="submit"
+                    className="flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-row text-secondary hover:bg-sunken hover:text-primary"
+                  >
+                    <LogOut className="size-4" /> Sign out
+                  </button>
+                </form>
+              </div>
             </SheetContent>
           </Sheet>
         </div>

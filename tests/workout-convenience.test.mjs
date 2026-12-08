@@ -1,0 +1,423 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import vm from "node:vm";
+
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+
+function createEnv(sharedStorage = new Map()) {
+  const modules = new Map();
+  const window = new EventTarget();
+  Object.assign(window, {
+    localStorage: {
+      get length() {
+        return sharedStorage.size;
+      },
+      key: (i) => [...sharedStorage.keys()][i] ?? null,
+      getItem: (k) => sharedStorage.get(k) ?? null,
+      setItem: (k, v) => sharedStorage.set(k, v),
+      removeItem: (k) => sharedStorage.delete(k),
+    },
+    setInterval: (fn) => fn,
+    clearInterval: () => {},
+    setTimeout: (fn) => {
+      fn();
+      return fn;
+    },
+    clearTimeout: () => {},
+    confirm: () => true,
+  });
+  const document = new EventTarget();
+  document.visibilityState = "visible";
+
+  function load(path) {
+    let filename = resolve(path);
+    if (!existsSync(filename)) filename += existsSync(filename + ".tsx") ? ".tsx" : ".ts";
+    if (modules.has(filename)) return modules.get(filename).exports;
+    const compiled = { exports: {} };
+    modules.set(filename, compiled);
+    const output = ts.transpileModule(readFileSync(filename, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+      fileName: filename,
+    }).outputText;
+    vm.runInNewContext(
+      output,
+      {
+        module: compiled,
+        exports: compiled.exports,
+        window,
+        document,
+        Date,
+        Map,
+        Set,
+        JSON,
+        Error,
+        Number,
+        FormData,
+        Event,
+        navigator: { onLine: true },
+        crypto: { randomUUID },
+        require: (id) => {
+          if (id === "@/lib/utils") return { cn: (...p) => p.filter(Boolean).join(" ") };
+          if (id.startsWith("@/")) return load(id.replace("@/", "src/"));
+          if (id.startsWith(".")) return load(resolve(dirname(filename), id));
+          return require(id);
+        },
+      },
+      { filename }
+    );
+    return compiled.exports;
+  }
+
+  return {
+    storage: sharedStorage,
+    window,
+    catchUp: load("src/lib/weekly-catch-up.ts"),
+    convenience: load("src/lib/workout-convenience.ts"),
+    analytics: load("src/lib/training-analytics.ts"),
+    plan: load("src/lib/default-workout-plan.ts"),
+    session: load("src/lib/training-session.ts"),
+    meta: load("src/lib/workout-session-meta.ts"),
+  };
+}
+
+test("weekly catch-up compares Sun–Fri plans vs logged sets, credits swaps/variations, excludes optional exercises, and separates timed flows", () => {
+  const env = createEnv();
+  const { computeWeeklyCatchUpReport, buildCatchUpWorkoutExercises } = env.catchUp;
+  const { DEFAULT_WORKOUT_PLAN } = env.plan;
+  const { serializeWorkoutSessionMeta } = env.meta;
+  const { KETTLEBELL_FLOWS } = env.session;
+
+  // Saturday 2026-12-12 evaluates Sun 2026-12-06 .. Fri 2026-12-11
+  const sundaySets = [
+    ...Array.from({ length: 4 }, (_, i) => ({ exerciseName: "Kettlebell Farmer Walk", setNumber: i + 1, weightUsed: 20, duration: 60 })),
+    ...Array.from({ length: 2 }, (_, i) => ({ exerciseName: "Machine Glute Kickback", setNumber: i + 1, weightUsed: 40, repsCompleted: 10 })),
+    ...Array.from({ length: 3 }, (_, i) => ({ exerciseName: "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", setNumber: i + 1, weightUsed: 20, repsCompleted: 12 })),
+    ...Array.from({ length: 3 }, (_, i) => ({ exerciseName: "Rotary Torso Machine", setNumber: i + 1, weightUsed: 30, repsCompleted: 12 })),
+    ...Array.from({ length: 2 }, (_, i) => ({ exerciseName: "Reverse EZ-Bar Curl", setNumber: i + 1, weightUsed: 20, repsCompleted: 10 })),
+    ...Array.from({ length: 2 }, (_, i) => ({ exerciseName: "Back Extension Machine", setNumber: i + 1, weightUsed: 35, repsCompleted: 10 })),
+  ];
+
+  // Monday: logged swapped Dumbbell Lunges for B1 Walking Lunges (3 sets), skipped optional Goblet Squat, logged 1 of 2 calves
+  const mondayNotes = serializeWorkoutSessionMeta({
+    label: "Lower A",
+    source: "plan",
+    loadUnit: "kg",
+    dayOfWeek: 1,
+    swaps: [
+      {
+        originalExerciseName: "B1 Walking Lunges",
+        swappedExerciseName: "Dumbbell Lunges",
+        swappedAt: "2026-12-07T10:00:00.000Z",
+      },
+    ],
+  });
+  const mondaySets = [
+    { exerciseName: "Lying Leg Curl", setNumber: 1, weightUsed: 35, repsCompleted: 10 },
+    { exerciseName: "F2 Hip Adduction Machine", setNumber: 1, weightUsed: 45, repsCompleted: 12 },
+    { exerciseName: "F2 Hip Adduction Machine", setNumber: 2, weightUsed: 45, repsCompleted: 12 },
+    { exerciseName: "F1 Hip Abduction Machine", setNumber: 1, weightUsed: 45, repsCompleted: 12 },
+    { exerciseName: "F1 Hip Abduction Machine", setNumber: 2, weightUsed: 45, repsCompleted: 12 },
+    { exerciseName: "Dumbbell Lunges", setNumber: 1, weightUsed: 15, repsCompleted: 8 },
+    { exerciseName: "Dumbbell Lunges", setNumber: 2, weightUsed: 15, repsCompleted: 8 },
+    { exerciseName: "Dumbbell Lunges", setNumber: 3, weightUsed: 15, repsCompleted: 8 },
+    { exerciseName: "Seated Calf Raise", setNumber: 1, weightUsed: 30, repsCompleted: 12 },
+    { exerciseName: "E1 Seated Leg Curl — Working Sets", setNumber: 1, weightUsed: 40, repsCompleted: 10 },
+    { exerciseName: "E1 Seated Leg Curl — Working Sets", setNumber: 2, weightUsed: 40, repsCompleted: 10 },
+    { exerciseName: "D1 Seated Leg Extension", setNumber: 1, weightUsed: 50, repsCompleted: 10 },
+    { exerciseName: "Triceps Pressdown, bar", setNumber: 1, weightUsed: 25, repsCompleted: 10 },
+    { exerciseName: "Triceps Pressdown, bar", setNumber: 2, weightUsed: 25, repsCompleted: 10 },
+  ];
+
+  const report = computeWeeklyCatchUpReport({
+    todayDate: "2026-12-12",
+    completedSessions: [
+      { id: "sun", trainingDate: "2026-12-06", completed: true, notes: null, workoutPlan: { dayOfWeek: 0, sessionName: "Sunday" }, sets: sundaySets },
+      { id: "mon", trainingDate: "2026-12-07", completed: true, notes: mondayNotes, workoutPlan: { dayOfWeek: 1, sessionName: "Lower A" }, sets: mondaySets },
+    ],
+    planDays: DEFAULT_WORKOUT_PLAN,
+  });
+
+  assert.equal(report.isSaturday, true);
+  assert.equal(report.weekStart, "2026-12-06");
+  assert.equal(report.weekEnd, "2026-12-12");
+  assert.equal(report.evaluatedDaysCount, 6);
+  // Swapped B1 Walking Lunges was fully credited (3/3) so it must NOT appear as a deficit
+  assert.equal(report.deficitExercises.some((e) => /Walking Lunges/i.test(e.exerciseName)), false);
+  // Optional Goblet Squat must NEVER appear in mandatory deficits
+  assert.equal(report.deficitExercises.some((e) => /Goblet Squat/i.test(e.exerciseName)), false);
+  // Seated Calf Raise had 1 of 2 logged -> 1 set remaining
+  const calf = report.deficitExercises.find((e) => e.exerciseName === "Seated Calf Raise");
+  assert.ok(calf);
+  assert.equal(calf.remainingSets, 1);
+  assert.deepEqual(Array.from(calf.sourceDays), ["Mon"]);
+  // Unlogged Kettlebell Warrior Flow is listed separately in missedFlows, NOT in deficitExercises
+  assert.equal(report.deficitExercises.some((e) => e.exerciseName === KETTLEBELL_FLOWS.fridayWarrior), false);
+  assert.equal(report.missedFlows.length, 1);
+  assert.equal(report.missedFlows[0].exerciseName, KETTLEBELL_FLOWS.fridayWarrior);
+  assert.equal(report.missedFlows[0].optional, true);
+
+  // Total mandatory planned across Sun–Fri is 98; logged = 16 (Sun) + 14 (Mon) = 30 -> 68 deficit sets
+  assert.equal(report.totalPlannedSoFar, 98);
+  assert.equal(report.totalLoggedWorkingSets, 30);
+  assert.equal(report.totalDeficitSets, 68);
+
+  // Trimming and building one-off catch-up exercises works cleanly
+  const trimmed = buildCatchUpWorkoutExercises(
+    [{ ...calf, sets: 1 }],
+    [report.missedFlows[0]]
+  );
+  assert.equal(trimmed.length, 2);
+  assert.equal(trimmed[0].name, "Seated Calf Raise");
+  assert.equal(trimmed[0].sets, 1);
+  assert.equal(trimmed[1].name, KETTLEBELL_FLOWS.fridayWarrior);
+  assert.equal(trimmed[1].sets, 1);
+});
+
+test("mid-week catch-up only evaluates past days (plus already-completed partial today) and ignores upcoming days", () => {
+  const env = createEnv();
+  const { computeWeeklyCatchUpReport } = env.catchUp;
+
+  // Wednesday 2026-12-09 with Sunday completed (16 sets), Monday missed (15 sets), Tuesday completed (20 sets), Wednesday not started yet
+  const tuesdayDay = env.plan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 2);
+  const sundayDay = env.plan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 0);
+  const makeFullSets = (day) =>
+    day.exercises.flatMap((ex) =>
+      Array.from({ length: ex.sets }, (_, idx) => ({
+        exerciseName: ex.exerciseName,
+        setNumber: idx + 1,
+        weightUsed: 30,
+        repsCompleted: 10,
+      }))
+    );
+
+  const report = computeWeeklyCatchUpReport({
+    todayDate: "2026-12-09",
+    completedSessions: [
+      { id: "s0", trainingDate: "2026-12-06", completed: true, notes: null, workoutPlan: { dayOfWeek: 0, sessionName: "Sun" }, sets: makeFullSets(sundayDay) },
+      { id: "s2", trainingDate: "2026-12-08", completed: true, notes: null, workoutPlan: { dayOfWeek: 2, sessionName: "Tue" }, sets: makeFullSets(tuesdayDay) },
+    ],
+  });
+
+  assert.equal(report.isSaturday, false);
+  // Only Sun, Mon, Tue evaluated (Wed/Thu/Fri are not yet missed)
+  assert.equal(report.evaluatedDaysCount, 3);
+  assert.equal(report.totalDeficitSets, 15); // Monday's 15 mandatory sets
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 3).status, "upcoming");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 1).status, "missed");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 2).status, "completed");
+});
+
+test("pinned setup notes and last-used exercise variations persist cleanly across prefixed names", () => {
+  const env = createEnv();
+  const {
+    getExerciseSetupNote,
+    setExerciseSetupNote,
+    getExerciseVariationConfig,
+    getLastExerciseVariation,
+    rememberLastExerciseVariation,
+    splitVariationAndNote,
+  } = env.convenience;
+
+  assert.equal(getExerciseSetupNote("A1 Machine Chest Press"), "");
+  setExerciseSetupNote("A1 Machine Chest Press", "  Seat pin 4 ·   back pad 2 · 20 kg plate  ");
+  assert.equal(getExerciseSetupNote("A1 Machine Chest Press"), "Seat pin 4 · back pad 2 · 20 kg plate");
+  assert.equal(getExerciseSetupNote("Machine Chest Press"), "Seat pin 4 · back pad 2 · 20 kg plate");
+
+  // Clearing removes the note cleanly
+  setExerciseSetupNote("Machine Chest Press", "   ");
+  assert.equal(getExerciseSetupNote("A1 Machine Chest Press"), "");
+
+  // Variation config & persistence
+  const crunchCfg = getExerciseVariationConfig("Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch");
+  assert.ok(crunchCfg);
+  assert.deepEqual(Array.from(crunchCfg.options), [
+    "Abdominal Crunch Machine",
+    "Plate-Weighted Decline Bench Crunch",
+  ]);
+  assert.equal(getLastExerciseVariation("Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", crunchCfg.options), "");
+  rememberLastExerciseVariation(
+    "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch",
+    "Plate-Weighted Decline Bench Crunch"
+  );
+  assert.equal(
+    getLastExerciseVariation("Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", crunchCfg.options),
+    "Plate-Weighted Decline Bench Crunch"
+  );
+  // Rejects unknown variation option
+  assert.equal(
+    getLastExerciseVariation("Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", ["Only Other Option"]),
+    ""
+  );
+
+  // Split variation and user note cleanly
+  const split = splitVariationAndNote("Plate-Weighted Decline Bench Crunch\n20 kg plate", crunchCfg.options);
+  assert.deepEqual({ ...split }, {
+    variation: "Plate-Weighted Decline Bench Crunch",
+    note: "20 kg plate",
+  });
+});
+
+test("remaining-time estimator accounts for sets, prescribed rest, superset transitions, and continuous flows", () => {
+  const env = createEnv();
+  const { estimateRemainingSessionMinutes, formatSessionPacing } = env.convenience;
+
+  const exercises = [
+    { exerciseName: "A1 Chest Press", sets: 3, restSeconds: 120, supersetGroup: null, exerciseType: "WORKING" },
+    { exerciseName: "Crunch", sets: 2, restSeconds: 0, supersetGroup: "Core", exerciseType: "ACCESSORY" },
+    { exerciseName: "Rotary Torso", sets: 2, restSeconds: 60, supersetGroup: "Core", exerciseType: "ACCESSORY" },
+    { exerciseName: env.session.KETTLEBELL_FLOWS.fridayWarrior, sets: 1, restSeconds: 0, supersetGroup: null, exerciseType: "TIMED" },
+  ];
+
+  // Remaining: 2 sets of Chest Press (45+120, 45+120) + Core pair (45+10, 45+60) + Flow (300) = 790s -> ~13m
+  const est = estimateRemainingSessionMinutes({
+    exercises,
+    remainingTargets: [
+      { exerciseName: "A1 Chest Press", setNumber: 2 },
+      { exerciseName: "A1 Chest Press", setNumber: 3 },
+      { exerciseName: "Crunch", setNumber: 1 },
+      { exerciseName: "Rotary Torso", setNumber: 1 },
+      { exerciseName: env.session.KETTLEBELL_FLOWS.fridayWarrior, setNumber: 1 },
+    ],
+  });
+  assert.equal(est.remainingSets, 5);
+  assert.equal(est.totalSeconds, 45 + 120 + 45 + 120 + 45 + 10 + 45 + 60 + 300);
+  assert.equal(est.remainingMinutes, 13);
+  assert.equal(formatSessionPacing(18, est.remainingMinutes, false), "18m elapsed · ~13m left");
+
+  const done = estimateRemainingSessionMinutes({ exercises, remainingTargets: [] });
+  assert.equal(done.remainingMinutes, 0);
+  assert.equal(formatSessionPacing(34, done.remainingMinutes, true), "34m elapsed · Complete");
+});
+
+test("Do later deferral jumps past busy equipment and Next unfinished cycles back once other lifts finish", () => {
+  const env = createEnv();
+  const { deferExerciseName, undeferExerciseName, selectNextUnfinishedTarget } = env.convenience;
+
+  const targets = [
+    { exerciseName: "Chest Press", setNumber: 1 },
+    { exerciseName: "Chest Press", setNumber: 2 },
+    { exerciseName: "Lat Pulldown", setNumber: 1 },
+    { exerciseName: "Seated Row", setNumber: 1 },
+  ];
+  const saved = new Set();
+  const isSaved = (t) => saved.has(`${t.exerciseName}:${t.setNumber}`);
+
+  // Defer Chest Press -> should jump to Lat Pulldown Set 1
+  let deferred = deferExerciseName([], "Chest Press");
+  const afterDefer = selectNextUnfinishedTarget({
+    targets,
+    isSaved,
+    currentExerciseName: "Chest Press",
+    deferredExercises: deferred,
+    skipCurrentExercise: true,
+  });
+  assert.deepEqual({ ...afterDefer }, { exerciseName: "Lat Pulldown", setNumber: 1 });
+
+  // Finish Lat Pulldown -> next unfinished should be Seated Row (still skipping deferred Chest Press)
+  saved.add("Lat Pulldown:1");
+  const afterLat = selectNextUnfinishedTarget({
+    targets,
+    isSaved,
+    currentExerciseName: "Lat Pulldown",
+    deferredExercises: deferred,
+  });
+  assert.deepEqual({ ...afterLat }, { exerciseName: "Seated Row", setNumber: 1 });
+
+  // Finish Seated Row -> only deferred Chest Press remains, so Next unfinished returns to Chest Press Set 1
+  saved.add("Seated Row:1");
+  const backToDeferred = selectNextUnfinishedTarget({
+    targets,
+    isSaved,
+    currentExerciseName: "Seated Row",
+    deferredExercises: deferred,
+  });
+  assert.deepEqual({ ...backToDeferred }, { exerciseName: "Chest Press", setNumber: 1 });
+
+  // Logging Chest Press clears its deferred tag cleanly
+  deferred = undeferExerciseName(deferred, "Chest Press");
+  assert.deepEqual(Array.from(deferred), []);
+});
+
+test("session completion summary computes volume delta vs previous matching day and PR highlights", () => {
+  const env = createEnv();
+  const { buildSessionCompletionSummary } = env.convenience;
+
+  const summary = buildSessionCompletionSummary({
+    sessionName: "Upper A — Chest press, pulldowns, row and abs",
+    startTime: "2026-12-08T09:00:00.000Z",
+    endTimeMs: new Date("2026-12-08T09:38:00.000Z").getTime(),
+    exercises: [
+      { exerciseName: "A1 Machine Chest Press", sets: 2, restSeconds: 120, supersetGroup: null, exerciseType: "WORKING" },
+      { exerciseName: "Goblet Squat", sets: 2, restSeconds: 0, supersetGroup: null, exerciseType: "ACCESSORY", optional: true },
+    ],
+    loggedSets: [
+      { exerciseName: "A1 Machine Chest Press", setNumber: 1, weightUsed: 82.5, repsCompleted: 6, actualRPE: 7, notes: null },
+      { exerciseName: "A1 Machine Chest Press", setNumber: 2, weightUsed: 82.5, repsCompleted: 6, actualRPE: 7, notes: null },
+      { exerciseName: "Goblet Squat", setNumber: 1, weightUsed: 20, repsCompleted: 10, actualRPE: 6, notes: null },
+    ],
+    previousSets: [
+      { exerciseName: "A1 Machine Chest Press", setNumber: 1, weightUsed: 80, repsCompleted: 6 },
+      { exerciseName: "A1 Machine Chest Press", setNumber: 2, weightUsed: 80, repsCompleted: 6 },
+    ],
+  });
+
+  assert.equal(summary.durationMinutes, 38);
+  assert.equal(summary.mandatoryCompleted, 2);
+  assert.equal(summary.mandatoryPlanned, 2);
+  assert.equal(summary.optionalCompleted, 1);
+  // 82.5*6*2 + 20*10 = 990 + 200 = 1190 vs previous 80*6*2 = 960 -> +230 kg (+24%)
+  assert.equal(summary.totalVolumeKg, 1190);
+  assert.equal(summary.previousVolumeKg, 960);
+  assert.equal(summary.volumeDeltaKg, 230);
+  assert.equal(summary.volumeDeltaPercent, 24);
+  assert.equal(summary.prHighlights.length, 1);
+  assert.equal(summary.prHighlights[0].exerciseName, "A1 Machine Chest Press");
+  assert.equal(summary.prHighlights[0].bestSetLabel, "82.5 kg × 6");
+});
+
+test("training analytics exposes full searchable exerciseDirectory with all-time best e1RM and muscle groups", () => {
+  const env = createEnv();
+  const kgNotes = env.meta.serializeWorkoutSessionMeta({ label: "Upper A", source: "plan", loadUnit: "kg" });
+  const report = env.analytics.buildTrainingAnalytics({
+    todayDate: "2026-12-08",
+    sessions: [
+      {
+        id: "s1",
+        trainingDate: "2026-12-01",
+        completed: true,
+        notes: kgNotes,
+        sets: [
+          { exerciseName: "A1 Machine Chest Press", setNumber: 1, weightUsed: 80, repsCompleted: 6 },
+        ],
+      },
+      {
+        id: "s2",
+        trainingDate: "2026-12-08",
+        completed: true,
+        notes: kgNotes,
+        sets: [
+          { exerciseName: "A1 Machine Chest Press", setNumber: 1, weightUsed: 85, repsCompleted: 6 },
+        ],
+      },
+    ],
+  });
+
+  const chest = report.exerciseDirectory.find((e) => e.exerciseName === "A1 Machine Chest Press");
+  assert.ok(chest);
+  assert.equal(chest.muscleGroup, "Chest");
+  assert.equal(chest.bestSetLabel, "85 kg × 6");
+  assert.equal(chest.bestE1rmKg, 102);
+  assert.equal(chest.isRecentPR, true);
+  assert.equal(chest.lastLoggedDate, "2026-12-08");
+  // Unlogged programme exercises also appear in directory for lookup & setup-note pinning
+  assert.ok(report.exerciseDirectory.length > 10);
+});

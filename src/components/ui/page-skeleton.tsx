@@ -176,3 +176,51 @@ export function AnalyticsSkeleton() {
     </div>
   );
 }
+
+export function SettingsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading settings" className="space-y-6">
+      <span className="sr-only">Loading settings…</span>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-5">
+        <Skeleton className="h-9 w-36" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-9 w-20" />
+        <Skeleton className="h-9 w-28" />
+        <Skeleton className="h-9 w-20" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+      {Array.from({ length: 3 }, (_, idx) => (
+        <div key={idx} className="space-y-4 rounded-panel border border-rule bg-raised p-5">
+          <Skeleton className="h-6 w-40" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+          <Skeleton className="h-10 w-32" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ListLedgerSkeleton({ label = "Loading records" }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="space-y-6">
+      <span className="sr-only">{label}…</span>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-5">
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-48" />
+        </div>
+        <Skeleton className="h-9 w-28" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: 6 }, (_, idx) => (
+          <Skeleton key={idx} className="h-16 w-full rounded-control" />
+        ))}
+      </div>
+    </div>
+  );
+}

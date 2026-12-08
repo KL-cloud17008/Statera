@@ -1,4 +1,5 @@
 import { DEFAULT_WORKOUT_PLAN_VERSION } from "@/lib/default-workout-plan";
+import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
 import {
   getWorkoutPlanContentHash,
   isCurrentWorkoutPlanContent,
@@ -19,11 +20,17 @@ export function isCurrentPlanBackedWorkoutSession(session: SessionWithOptionalPl
   }
 
   const plan = session.workoutPlan;
+  const meta = parseWorkoutSessionMeta(session.notes);
+  if (meta?.oneOffDate) {
+    const oneOffDay = getOneOffWorkoutDayForDate(meta.oneOffDate);
+    if (!plan || !oneOffDay) return false;
+    return getWorkoutPlanContentHash(plan) === getWorkoutPlanContentHash(oneOffDay);
+  }
+
   if (!plan?.isActive || !isCurrentWorkoutPlanContent(plan)) {
     return false;
   }
 
-  const meta = parseWorkoutSessionMeta(session.notes);
   if (!meta?.planTemplateVersion && !meta?.planContentHash) {
     return true;
   }

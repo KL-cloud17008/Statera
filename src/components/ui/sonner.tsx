@@ -8,11 +8,13 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useTheme } from "@/components/layout/ThemeProvider";
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme();
   return (
     <Sonner
-      theme="light"
+      theme={resolvedTheme}
       className="toaster group"
       richColors
       position="top-center"
@@ -29,6 +31,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
             "rounded-panel border border-rule bg-overlay px-4 py-3 text-row text-primary shadow-overlay",
           title: "text-row font-medium text-primary",
           description: "text-caption text-secondary",
+          actionButton:
+            "!rounded-control !bg-accent !px-3 !py-1.5 !text-caption !font-semibold !text-on-accent hover:!opacity-90",
         },
       }}
       /* Sonner reads these from its own inline scope. They previously pointed

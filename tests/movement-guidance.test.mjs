@@ -62,13 +62,22 @@ test('reported pain protections distinguish stable 3 from above 3',()=>{
 });
 
 test('dashboard shows rest and optional mobility when no training is scheduled',()=>{
-  today='2026-09-12';
+  for (const restSaturday of ['2026-09-12', '2026-12-12']) {
+    today=restSaturday;
+    try {
+      const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
+      assert.match(html,/Rest day/);
+      assert.match(html,/No strength session scheduled today/);
+      assert.match(html,/Logged today/);
+      assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000/);
+    } finally { today='2026-09-09'; }
+  }
+  today='2026-12-05';
   try {
-    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
-    assert.match(html,/Rest day/);
-    assert.match(html,/No strength session scheduled today/);
-    assert.match(html,/Logged today/);
-    assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000/);
+    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[{planId:'one-off-plan:2026-12-05',dayOfWeek:6,status:'start'}],trainingDayOfWeek:6}));
+    assert.match(html,/Saturday catch-up/);
+    assert.match(html,/View today&#x27;s exercises/);
+    assert.doesNotMatch(html,/No strength session scheduled today/);
   } finally { today='2026-09-09'; }
 });
 test("Sunday dashboard shows training and its matching primer", () => {

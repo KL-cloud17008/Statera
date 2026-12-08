@@ -11,11 +11,13 @@ import {
   Download,
   Dumbbell,
   Footprints,
+  Moon,
   PersonStanding,
   Play,
   Scale,
   Search,
   Settings,
+  Sun,
 } from "lucide-react";
 import {
   OPEN_COMMAND_PALETTE_EVENT,
@@ -23,6 +25,7 @@ import {
   type OpenExerciseInsightDetail,
 } from "@/components/layout/command-events";
 import type { OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
+import { useTheme } from "@/components/layout/ThemeProvider";
 import { ExerciseInsightSheet } from "@/components/workout/ExerciseInsightSheet";
 import {
   Dialog,
@@ -48,6 +51,7 @@ type CommandItem = {
 
 export function CommandPalette({ openSession = null }: { openSession?: OpenSessionIndicator }) {
   const router = useRouter();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -187,6 +191,18 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
         icon: Download,
         onSelect: () => go("/settings#data"),
       },
+      {
+        id: "action-theme",
+        group: "Actions",
+        label: resolvedTheme === "dark" ? "Switch to Light theme" : "Switch to Dark theme",
+        subtitle: "Toggle editorial light or warm-obsidian dark palette",
+        keywords: "theme dark light mode appearance contrast",
+        icon: resolvedTheme === "dark" ? Sun : Moon,
+        onSelect: () => {
+          toggleTheme();
+          setOpen(false);
+        },
+      },
     ];
 
     const navItems: CommandItem[] = [
@@ -214,7 +230,7 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
     }));
 
     return [...actionItems, ...navItems, ...exerciseItems];
-  }, [exerciseCatalogue, openSession, router]);
+  }, [exerciseCatalogue, openSession, resolvedTheme, router, toggleTheme]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

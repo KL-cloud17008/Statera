@@ -843,3 +843,45 @@ test("optional Goblet Squat renders Optional badge, finishes at 100% without inc
   assert.match(text(cycleLogger.tree), /3\/3 sets synced · \+2 optional/);
   assert.equal(cycleLogger.nodes("Progress")[0].props.value, 100);
 });
+
+test("pinned setup notes, remembered crunch variation, Do later deferral, and elapsed/remaining pacing work in active sessions", async () => {
+  const env = fixture();
+  const crunchName = "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch";
+
+  // 1. Logging a crunch variation remembers it automatically on the next session
+  const crunchFirst = env.mount("SetInput", entryProps({ exerciseName: crunchName }));
+  crunchFirst.nodes("select")[0].props.onChange({ target: { value: "Plate-Weighted Decline Bench Crunch" } });
+  crunchFirst.render().change("weight", "20").change("reps", "12");
+  crunchFirst.submit();
+  await flush();
+
+  const crunchNextSession = fixture(env.storage).mount("SetInput", entryProps({ sessionId: "session-2", exerciseName: crunchName }));
+  assert.equal(crunchNextSession.nodes("select")[0].props.value, "Plate-Weighted Decline Bench Crunch");
+
+  // 2. SessionLogger shows elapsed/remaining pacing, supports Do later deferral without skipping, and persists pinned setup notes
+  const sessionEnv = fixture();
+  const logger = sessionEnv.mount("SessionLogger", loggerProps({
+    exercises: [
+      { id: "row", exerciseName: "Machine Row", sets: 2, reps: "8–12", exerciseType: "WORKING", restSeconds: 90, targetRPE: "7" },
+      { id: "curl", exerciseName: "Cable Curl", sets: 2, reps: "10–12", exerciseType: "ACCESSORY", restSeconds: 60 },
+    ],
+  }));
+
+  assert.match(text(logger.tree), /0m elapsed · ~\d+m left/);
+
+  // Pin setup note on Machine Row
+  logger.button("Pin machine / setup note (seat pin, pad, attachment)").props.onClick();
+  logger.render();
+  logger.change("setup note", "Seat pin 4 · chest pad 2");
+  logger.button("Save").props.onClick();
+  logger.render();
+  assert.match(text(logger.tree), /Seat pin 4 · chest pad 2/);
+
+  // Tap Do later -> jumps to Cable Curl without marking Machine Row skipped
+  logger.button("Do later").props.onClick();
+  logger.render();
+  assert.equal(logger.nodes("SetInput")[0].props.exerciseName, "Cable Curl");
+  const rowCard = logger.nodes("ExerciseCard").find((n) => n.props.exercise.exerciseName === "Machine Row");
+  assert.equal(rowCard.props.deferred, true);
+  assert.equal(rowCard.props.exercise.skippedReason, undefined);
+});

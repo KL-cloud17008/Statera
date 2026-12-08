@@ -7,6 +7,13 @@ import { formText, measurementDate, validateMeasurementDate } from "@/lib/measur
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { DEFAULT_WORKOUT_PLAN_VERSION } from "@/lib/default-workout-plan";
 import {
+  buildOneOffPlanPreview,
+  getOneOffPlanIdForDate,
+  getOneOffWorkoutDayForDate,
+  parseOneOffPlanDateFromId,
+} from "@/lib/one-off-workout-plans";
+import { computeWeeklyCatchUpReport, type WeeklyCatchUpReport } from "@/lib/weekly-catch-up";
+import {
   getWorkoutPlanContentHash,
   isCurrentWorkoutPlanContent,
 } from "@/lib/workout-plan-version";
@@ -196,7 +203,7 @@ export async function getWorkoutPlanDayStatuses(
     }),
   ]);
 
-  return plans.map((plan) => {
+  const statuses: WorkoutPlanDaySessionStatus[] = plans.map((plan) => {
     const openSession = openSessions.find(
       (session) =>
         session.workoutPlanId === plan.id &&
@@ -221,6 +228,88 @@ export async function getWorkoutPlanDayStatuses(
       sessionId: completedSession?.id,
     };
   });
+
+  const todayDateStr = currentTrainingDate.toISOString().slice(0, 10);
+  const oneOffDay = getOneOffWorkoutDayForDate(todayDateStr);
+  const oneOffSentinelId = getOneOffPlanIdForDate(todayDateStr);
+  if (oneOffDay && oneOffSentinelId) {
+    const oneOffHash = getWorkoutPlanContentHash(oneOffDay);
+    const todaySessions = await prisma.workoutSession.findMany({
+      where: {
+        userId,
+        trainingDate: { gte: currentTrainingDate, lte: currentTrainingDate },
+      },
+      include: {
+        workoutPlan: {
+          include: { exercises: { orderBy: { sortOrder: "asc" } } },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const matchesOneOff = (s: (typeof todaySessions)[number]) => {
+      const meta = parseWorkoutSessionMeta(s.notes);
+      if (meta?.oneOffDate === todayDateStr) return true;
+      return Boolean(s.workoutPlan && getWorkoutPlanContentHash(s.workoutPlan) === oneOffHash);
+    };
+    const openOneOff = todaySessions.find((s) => !s.completed && matchesOneOff(s));
+    const completedOneOff = todaySessions.find((s) => s.completed && matchesOneOff(s));
+    if (openOneOff) {
+      statuses.push({
+        planId: openOneOff.workoutPlanId ?? oneOffSentinelId,
+        dayOfWeek: oneOffDay.dayOfWeek,
+        status: "resume",
+        sessionId: openOneOff.id,
+      });
+    } else if (completedOneOff) {
+      statuses.push({
+        planId: completedOneOff.workoutPlanId ?? oneOffSentinelId,
+        dayOfWeek: oneOffDay.dayOfWeek,
+        status: "view",
+        sessionId: completedOneOff.id,
+      });
+    } else {
+      statuses.push({
+        planId: oneOffSentinelId,
+        dayOfWeek: oneOffDay.dayOfWeek,
+        status: "start",
+      });
+    }
+  }
+
+  return statuses;
+}
+
+export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
+  const user = await getOrCreateCurrentUser();
+  if (!user || user.id !== userId) return null;
+
+  const currentTrainingDate = getTrainingDate(new Date(), user.timezone ?? timezone);
+  const dateStr = currentTrainingDate.toISOString().slice(0, 10);
+  const oneOffDay = getOneOffWorkoutDayForDate(dateStr);
+  if (!oneOffDay) return null;
+
+  const targetHash = getWorkoutPlanContentHash(oneOffDay);
+  const existingPlans = await prisma.workoutPlan.findMany({
+    where: { userId, dayOfWeek: oneOffDay.dayOfWeek, isActive: false },
+    include: {
+      exercises: { orderBy: { sortOrder: "asc" } },
+    },
+  });
+  const matched = existingPlans.find((candidate) => getWorkoutPlanContentHash(candidate) === targetHash);
+  if (matched) {
+    return {
+      ...matched,
+      exercises: matched.exercises.filter(isLoggableTrainingExercise),
+    };
+  }
+
+  const preview = buildOneOffPlanPreview(dateStr);
+  return preview
+    ? {
+        ...preview,
+        exercises: preview.exercises.filter(isLoggableTrainingExercise),
+      }
+    : null;
 }
 
 export async function getTodaysPlan(userId: string, timezone?: string) {
@@ -228,9 +317,10 @@ export async function getTodaysPlan(userId: string, timezone?: string) {
   if (!user || user.id !== userId) return null;
   await ensureDefaultWorkoutPlans(prisma, userId);
 
-  const dayNum = getTrainingDayNumber(new Date(), user.timezone ?? timezone);
+  const effectiveTz = user.timezone ?? timezone;
+  const dayNum = getTrainingDayNumber(new Date(), effectiveTz);
   if (dayNum === null) {
-    return null;
+    return getTodaysOneOffPlan(userId, effectiveTz);
   }
 
   const plan = await prisma.workoutPlan.findFirst({
@@ -266,10 +356,107 @@ export async function startWorkoutSession(planId: string): Promise<WorkoutSessio
   const user = await getOrCreateCurrentUser();
   if (!user) return { error: "Not authenticated" };
   const result = await withWorkoutTransaction(prisma, user.id, async (tx) => {
-    const plan = await tx.workoutPlan.findFirst({
+    const now = new Date();
+    const trainingDate = getTrainingDate(now, user.timezone);
+    const todayDateStr = trainingDate.toISOString().slice(0, 10);
+    const requestedOneOffDate = parseOneOffPlanDateFromId(planId);
+
+    if (requestedOneOffDate) {
+      const oneOffDay = requestedOneOffDate === todayDateStr ? getOneOffWorkoutDayForDate(requestedOneOffDate) : null;
+      if (!oneOffDay) {
+        return { error: "This one-off catch-up session is only available on its scheduled date." };
+      }
+
+      const existing = await tx.workoutSession.findFirst({
+        where: { userId: user.id, completed: false },
+        orderBy: { createdAt: "desc" },
+      });
+      if (existing) {
+        const existingMeta = parseWorkoutSessionMeta(existing.notes);
+        return {
+          sessionId: existing.id,
+          warning:
+            existingMeta?.oneOffDate === requestedOneOffDate
+              ? "Resumed existing session"
+              : "Another session is already in progress; resumed it",
+        };
+      }
+
+      const targetHash = getWorkoutPlanContentHash(oneOffDay);
+      const candidates = await tx.workoutPlan.findMany({
+        where: { userId: user.id, dayOfWeek: oneOffDay.dayOfWeek, isActive: false },
+        include: { exercises: { orderBy: { sortOrder: "asc" } } },
+      });
+      let oneOffPlan = candidates.find((c) => getWorkoutPlanContentHash(c) === targetHash) ?? null;
+      if (!oneOffPlan) {
+        oneOffPlan = await tx.workoutPlan.create({
+          data: {
+            userId: user.id,
+            dayOfWeek: oneOffDay.dayOfWeek,
+            sessionName: oneOffDay.sessionName,
+            weekNumber: 1,
+            isActive: false,
+            exercises: {
+              create: oneOffDay.exercises.map((exercise, index) => ({
+                exerciseName: exercise.exerciseName,
+                sets: exercise.sets,
+                reps: exercise.reps,
+                tempo: exercise.tempo,
+                restSeconds: exercise.restSeconds,
+                targetRPE: exercise.targetRPE,
+                cues: exercise.cues,
+                supersetGroup: exercise.supersetGroup,
+                exerciseType: exercise.exerciseType,
+                sortOrder: index,
+              })),
+            },
+          },
+          include: { exercises: { orderBy: { sortOrder: "asc" } } },
+        });
+      }
+
+      const session = await tx.workoutSession.create({
+        data: {
+          userId: user.id,
+          workoutPlanId: oneOffPlan.id,
+          date: now,
+          trainingDate,
+          startTime: now,
+          weekNumber: 1,
+          notes: serializeWorkoutSessionMeta({
+            label: oneOffPlan.sessionName,
+            source: "plan",
+            loadUnit: WORKOUT_LOAD_UNIT,
+            oneOffDate: requestedOneOffDate,
+            planTemplateVersion: DEFAULT_WORKOUT_PLAN_VERSION,
+            planContentHash: getWorkoutPlanContentHash(oneOffPlan),
+            generatedAt: now.toISOString(),
+            dayOfWeek: oneOffPlan.dayOfWeek,
+            workoutPlanId: oneOffPlan.id,
+          }),
+        },
+      });
+      return { sessionId: session.id };
+    }
+
+    let plan = await tx.workoutPlan.findFirst({
       where: { id: planId, userId: user.id, isActive: true },
       include: { exercises: { orderBy: { sortOrder: "asc" } } },
     });
+    let matchedOneOffDate: string | undefined;
+    if (!plan) {
+      const todayOneOff = getOneOffWorkoutDayForDate(todayDateStr);
+      if (todayOneOff) {
+        const candidate = await tx.workoutPlan.findFirst({
+          where: { id: planId, userId: user.id, isActive: false },
+          include: { exercises: { orderBy: { sortOrder: "asc" } } },
+        });
+        if (candidate && getWorkoutPlanContentHash(candidate) === getWorkoutPlanContentHash(todayOneOff)) {
+          plan = candidate;
+          matchedOneOffDate = todayDateStr;
+        }
+      }
+    }
     if (!plan) return { error: "Plan not found. Refresh Training and try again." };
     // Resume takes precedence even if a plan update occurred during the session.
     const existing = await tx.workoutSession.findFirst({
@@ -279,14 +466,16 @@ export async function startWorkoutSession(planId: string): Promise<WorkoutSessio
       sessionId: existing.id,
       warning: existing.workoutPlanId === plan.id ? "Resumed existing session" : "Another session is already in progress; resumed it",
     };
-    if (!isCurrentWorkoutPlanContent(plan)) return { error: "This saved plan is out of date. Refresh Training and try again." };
-    const now = new Date();
+    if (!matchedOneOffDate && !isCurrentWorkoutPlanContent(plan)) {
+      return { error: "This saved plan is out of date. Refresh Training and try again." };
+    }
     const session = await tx.workoutSession.create({
       data: {
         userId: user.id, workoutPlanId: plan.id, date: now,
-        trainingDate: getTrainingDate(now, user.timezone), startTime: now, weekNumber: 1,
+        trainingDate, startTime: now, weekNumber: 1,
         notes: serializeWorkoutSessionMeta({
           label: plan.sessionName, source: "plan", loadUnit: WORKOUT_LOAD_UNIT,
+          ...(matchedOneOffDate ? { oneOffDate: matchedOneOffDate } : {}),
           planTemplateVersion: DEFAULT_WORKOUT_PLAN_VERSION,
           planContentHash: getWorkoutPlanContentHash(plan), generatedAt: now.toISOString(),
           dayOfWeek: plan.dayOfWeek, workoutPlanId: plan.id,
@@ -569,12 +758,61 @@ export async function getPreviousSessionSets(
     repsCompleted: number | null;
     actualRPE: number | null;
     duration?: number | null;
+    notes?: string | null;
   }>
 > {
   const user = await getOrCreateCurrentUser();
   if (!user || user.id !== userId) return [];
   const plan = await prisma.workoutPlan.findFirst({ where: { id: planId, userId } });
   if (!plan) return [];
+
+  if (plan.dayOfWeek === 6) {
+    const recentSessions = await prisma.workoutSession.findMany({
+      where: { userId, completed: true },
+      orderBy: { trainingDate: "desc" },
+      take: 18,
+      include: {
+        sets: { orderBy: [{ exerciseName: "asc" }, { setNumber: "asc" }] },
+      },
+    });
+    const seenIdentities = new Set<string>();
+    const collected: Array<{
+      exerciseName: string;
+      setNumber: number;
+      weightUsed: number | null;
+      repsCompleted: number | null;
+      actualRPE: number | null;
+      duration?: number | null;
+      notes?: string | null;
+    }> = [];
+
+    for (const session of recentSessions) {
+      const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+      const newIdentities = new Set<string>();
+      for (const set of session.sets) {
+        if (isAtHomePrimerExerciseName(set.exerciseName)) continue;
+        const hasRealPerformance =
+          (set.repsCompleted != null && set.repsCompleted > 0) ||
+          (set.duration != null && set.duration > 1);
+        if (!hasRealPerformance) continue;
+        const identity = previousPerformanceIdentity(set.exerciseName);
+        if (seenIdentities.has(identity)) continue;
+        newIdentities.add(identity);
+        collected.push({
+          exerciseName: set.exerciseName,
+          setNumber: set.setNumber,
+          weightUsed: workoutLoadToKg(set.weightUsed, loadUnit),
+          repsCompleted: set.repsCompleted,
+          actualRPE: set.actualRPE,
+          notes: set.notes,
+          ...(set.duration != null ? { duration: set.duration } : {}),
+        });
+      }
+      for (const id of newIdentities) seenIdentities.add(id);
+    }
+    return collected;
+  }
+
   const prevSession = await prisma.workoutSession.findFirst({
     where: {
       userId,
@@ -600,6 +838,7 @@ export async function getPreviousSessionSets(
       weightUsed: workoutLoadToKg(set.weightUsed, loadUnit),
       repsCompleted: set.repsCompleted,
       actualRPE: set.actualRPE,
+      notes: set.notes,
       ...(set.duration != null ? { duration: set.duration } : {}),
     }));
 }
@@ -811,4 +1050,193 @@ export async function updateOpenSessionFlexibility(formData: FormData): Promise<
     revalidateWorkoutSessionPaths();
   }
   return result;
+}
+
+/**
+ * Reverts a single set save inside an open workout session (used by the 5-second Undo toast).
+ * Deletes the set when `restoreSet` is null, or restores the previous saved values.
+ */
+export async function undoOpenWorkoutSet(formData: FormData): Promise<WorkoutMutationResult> {
+  const user = await getOrCreateCurrentUser();
+  if (!user) return { error: "Not authenticated" };
+  const target = parseWorkoutSetTarget(formData);
+  if (!target.value) return { error: target.error };
+
+  const rawRestore = formData.get("restoreSet");
+  let restoreSet: SavedWorkoutSet | null = null;
+  if (typeof rawRestore === "string" && rawRestore.trim() && rawRestore !== "null") {
+    try {
+      const parsed = JSON.parse(rawRestore) as SavedWorkoutSet;
+      if (parsed && typeof parsed === "object") {
+        restoreSet = {
+          weightUsed: typeof parsed.weightUsed === "number" && Number.isFinite(parsed.weightUsed) ? parsed.weightUsed : null,
+          repsCompleted: typeof parsed.repsCompleted === "number" && Number.isInteger(parsed.repsCompleted) ? parsed.repsCompleted : null,
+          actualRPE: typeof parsed.actualRPE === "number" && Number.isInteger(parsed.actualRPE) ? parsed.actualRPE : null,
+          notes: typeof parsed.notes === "string" ? parsed.notes.slice(0, 240) : null,
+          ...(parsed.duration !== undefined
+            ? { duration: typeof parsed.duration === "number" && Number.isInteger(parsed.duration) ? parsed.duration : null }
+            : {}),
+        };
+      }
+    } catch {
+      return { error: "Could not parse previous set values." };
+    }
+  }
+
+  const { sessionId, exerciseName, setNumber } = target.value;
+  const result = await withWorkoutTransaction(prisma, user.id, async (tx): Promise<WorkoutMutationResult> => {
+    const session = await tx.workoutSession.findFirst({
+      where: { id: sessionId, userId: user.id },
+      include: { sets: true },
+    });
+    if (!session) return { error: "Session not found" };
+    if (session.completed) return { error: "This session is already complete." };
+
+    const existing = session.sets.find((s) => s.exerciseName === exerciseName && s.setNumber === setNumber);
+    if (!restoreSet) {
+      if (existing) {
+        await tx.sessionSet.delete({ where: { id: existing.id } });
+      }
+      return { savedSet: undefined };
+    }
+
+    const data = {
+      weightUsed: restoreSet.weightUsed,
+      repsCompleted: restoreSet.repsCompleted,
+      actualRPE: restoreSet.actualRPE,
+      duration: restoreSet.duration ?? null,
+      notes: restoreSet.notes,
+    };
+    if (existing) {
+      await tx.sessionSet.update({ where: { id: existing.id }, data });
+    } else {
+      await tx.sessionSet.create({
+        data: { workoutSessionId: session.id, exerciseName, setNumber, ...data },
+      });
+    }
+    return { savedSet: restoreSet };
+  });
+
+  if (!result.error) revalidateWorkoutSessionPaths();
+  return result;
+}
+
+/**
+ * Fetches most recent completed sets for an arbitrary list of exercises (used by one-off / catch-up sessions).
+ */
+export async function getPreviousSetsForExercises(
+  userId: string,
+  exerciseNames: string[]
+): Promise<
+  Array<{
+    exerciseName: string;
+    setNumber: number;
+    weightUsed: number | null;
+    repsCompleted: number | null;
+    actualRPE: number | null;
+    duration?: number | null;
+    notes?: string | null;
+  }>
+> {
+  const user = await getOrCreateCurrentUser();
+  if (!user || user.id !== userId || exerciseNames.length === 0) return [];
+
+  const wantedIdentities = new Set(exerciseNames.map(previousPerformanceIdentity));
+  const recentSessions = await prisma.workoutSession.findMany({
+    where: { userId, completed: true },
+    orderBy: { trainingDate: "desc" },
+    take: 24,
+    include: {
+      sets: { orderBy: [{ exerciseName: "asc" }, { setNumber: "asc" }] },
+    },
+  });
+
+  const seenIdentities = new Set<string>();
+  const collected: Array<{
+    exerciseName: string;
+    setNumber: number;
+    weightUsed: number | null;
+    repsCompleted: number | null;
+    actualRPE: number | null;
+    duration?: number | null;
+    notes?: string | null;
+  }> = [];
+
+  for (const session of recentSessions) {
+    const loadUnit = getWorkoutSessionLoadUnit(session.notes);
+    const addedThisSession = new Set<string>();
+    for (const set of session.sets) {
+      if (isAtHomePrimerExerciseName(set.exerciseName)) continue;
+      const hasRealPerformance =
+        (set.repsCompleted != null && set.repsCompleted > 0) ||
+        (set.duration != null && set.duration > 1);
+      if (!hasRealPerformance) continue;
+      const identity = previousPerformanceIdentity(set.exerciseName);
+      if (!wantedIdentities.has(identity) || seenIdentities.has(identity)) continue;
+      addedThisSession.add(identity);
+      collected.push({
+        exerciseName: set.exerciseName,
+        setNumber: set.setNumber,
+        weightUsed: workoutLoadToKg(set.weightUsed, loadUnit),
+        repsCompleted: set.repsCompleted,
+        actualRPE: set.actualRPE,
+        notes: set.notes,
+        ...(set.duration != null ? { duration: set.duration } : {}),
+      });
+    }
+    for (const id of addedThisSession) seenIdentities.add(id);
+    if (seenIdentities.size >= wantedIdentities.size) break;
+  }
+
+  return collected;
+}
+
+/**
+ * Computes the current Sun–Fri week's missed/under-volume mandatory sets for the Weekly Catch-Up Generator.
+ */
+export async function getWeeklyCatchUpReport(
+  userId: string,
+  timezone?: string
+): Promise<WeeklyCatchUpReport | null> {
+  const user = await getOrCreateCurrentUser();
+  if (!user || user.id !== userId) return null;
+
+  const effectiveTz = user.timezone ?? timezone;
+  const currentTrainingDate = getTrainingDate(new Date(), effectiveTz);
+  const todayDate = currentTrainingDate.toISOString().slice(0, 10);
+  const startOfWeek = new Date(currentTrainingDate);
+  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - startOfWeek.getUTCDay());
+  const endOfWeek = new Date(startOfWeek);
+  endOfWeek.setUTCDate(endOfWeek.getUTCDate() + 6);
+
+  const completedSessions = await prisma.workoutSession.findMany({
+    where: {
+      userId,
+      completed: true,
+      trainingDate: { gte: startOfWeek, lte: endOfWeek },
+    },
+    include: {
+      sets: { orderBy: { setNumber: "asc" } },
+      workoutPlan: { select: { dayOfWeek: true, sessionName: true } },
+    },
+    orderBy: { trainingDate: "asc" },
+  });
+
+  return computeWeeklyCatchUpReport({
+    todayDate,
+    completedSessions: completedSessions.map((session) => ({
+      id: session.id,
+      trainingDate: session.trainingDate.toISOString().slice(0, 10),
+      completed: session.completed,
+      notes: session.notes,
+      workoutPlan: session.workoutPlan,
+      sets: session.sets.map((s) => ({
+        exerciseName: s.exerciseName,
+        setNumber: s.setNumber,
+        weightUsed: s.weightUsed,
+        repsCompleted: s.repsCompleted,
+        duration: s.duration,
+      })),
+    })),
+  });
 }

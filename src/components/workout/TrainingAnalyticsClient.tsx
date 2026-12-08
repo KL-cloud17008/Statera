@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowUpRight, Award, CheckCircle2, Dumbbell, History } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, Award, CheckCircle2, Dumbbell, History, Pin, Search, X } from "lucide-react";
 import { dispatchOpenExerciseInsight } from "@/components/layout/command-events";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { Figure, Num, PageTitle, Row, Rows, Section, Sub } from "@/components/ui/ledger";
+import { getExerciseSetupNoteFromRaw, readSetupNotesSnapshot } from "@/lib/workout-convenience";
+import { subscribeWorkoutStorage } from "@/lib/workout-entry-state";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
 import type { TrainingAnalyticsReport } from "@/lib/training-analytics";
+import { cn } from "@/lib/utils";
 
 const WEEK_COLS = "minmax(0,1.2fr) minmax(0,1fr) minmax(0,0.8fr)";
 const WEEK_COLS_MD = "minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,0.8fr) minmax(0,1fr)";
@@ -18,6 +23,11 @@ const DAY_COLS = "minmax(0,1.4fr) auto auto";
 const SKIP_COLS = "minmax(0,1.5fr) auto auto";
 
 export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsReport }) {
+  const [activeTab, setActiveTab] = useState<"overview" | "prs">("overview");
+  const [prSearch, setPrSearch] = useState("");
+  const [selectedMuscle, setSelectedMuscle] = useState<string>("All");
+  const setupNotesRaw = useSyncExternalStore(subscribeWorkoutStorage, readSetupNotesSnapshot, () => "{}");
+
   const currentWeek = report.weeks.at(-1);
   const maxWeekSets = Math.max(
     report.plannedWeeklyWorkingSets,
@@ -25,6 +35,28 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
     1
   );
   const maxMuscleSets = Math.max(1, ...report.muscleGroups.map((m) => m.completedWorkingSets));
+
+  const directoryMuscleGroups = useMemo(() => {
+    const groups = new Set<string>();
+    for (const item of report.exerciseDirectory) {
+      groups.add(item.muscleGroup);
+    }
+    return ["All", ...[...groups].sort((a, b) => a.localeCompare(b))];
+  }, [report.exerciseDirectory]);
+
+  const filteredDirectory = useMemo(() => {
+    const q = prSearch.trim().toLowerCase();
+    return report.exerciseDirectory.filter((item) => {
+      if (selectedMuscle !== "All" && item.muscleGroup !== selectedMuscle) return false;
+      if (!q) return true;
+      const setupNote = getExerciseSetupNoteFromRaw(setupNotesRaw, item.exerciseName).toLowerCase();
+      return (
+        item.exerciseName.toLowerCase().includes(q) ||
+        item.muscleGroup.toLowerCase().includes(q) ||
+        setupNote.includes(q)
+      );
+    });
+  }, [report.exerciseDirectory, prSearch, selectedMuscle, setupNotesRaw]);
 
   return (
     <>
@@ -46,6 +78,182 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           </div>
         }
       />
+
+      <div
+        role="tablist"
+        aria-label="Analytics views"
+        className="mt-2 mb-6 inline-flex rounded-control border border-rule bg-sunken p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          onClick={() => setActiveTab("overview")}
+          className={cn(
+            "min-h-10 rounded-control px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            activeTab === "overview"
+              ? "bg-raised text-primary shadow-2xs"
+              : "text-secondary hover:text-primary"
+          )}
+        >
+          Volume &amp; Compliance
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "prs"}
+          onClick={() => setActiveTab("prs")}
+          className={cn(
+            "inline-flex min-h-10 items-center gap-1.5 rounded-control px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            activeTab === "prs"
+              ? "bg-raised text-primary shadow-2xs"
+              : "text-secondary hover:text-primary"
+          )}
+        >
+          <Award className="size-3.5 text-accent" aria-hidden />
+          PR Wall &amp; Directory
+          <span className="num rounded-pill bg-sunken px-1.5 py-0.5 text-[11px] text-tertiary">
+            {report.exerciseDirectory.length}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "prs" ? (
+        <Section
+          id="pr-wall"
+          title="Personal records & exercise directory"
+          action={
+            <span className="num text-caption text-tertiary">
+              {filteredDirectory.length} of {report.exerciseDirectory.length} movements
+            </span>
+          }
+        >
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tertiary" aria-hidden />
+              <Input
+                value={prSearch}
+                onChange={(event) => setPrSearch(event.target.value)}
+                placeholder="Search exercise, muscle group, or pinned setup note…"
+                aria-label="Search exercises and personal records"
+                className="h-12 pr-10 pl-9"
+              />
+              {prSearch ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setPrSearch("")}
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-control text-tertiary hover:bg-sunken hover:text-primary"
+                >
+                  <X className="size-4" />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by muscle group">
+              {directoryMuscleGroups.map((group) => {
+                const active = selectedMuscle === group;
+                return (
+                  <button
+                    key={group}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedMuscle(group)}
+                    className={cn(
+                      "min-h-9 rounded-control border px-3 py-1 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                      active
+                        ? "border-accent bg-accent-subtle text-accent"
+                        : "border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
+                    )}
+                  >
+                    {group}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {filteredDirectory.length === 0 ? (
+            <EmptyState
+              icon={Dumbbell}
+              title="No matching movements"
+              description="Try clearing your filter or searching with a shorter keyword."
+              className="mt-4"
+            />
+          ) : (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredDirectory.map((entry) => {
+                const pinnedNote = getExerciseSetupNoteFromRaw(setupNotesRaw, entry.exerciseName);
+                return (
+                  <button
+                    key={entry.exerciseName}
+                    type="button"
+                    onClick={() => dispatchOpenExerciseInsight({ exerciseName: entry.exerciseName })}
+                    className="group flex flex-col justify-between rounded-panel border border-rule bg-raised p-4 text-left transition-colors hover:border-accent/55 hover:bg-row-hover/50 focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    <div className="w-full">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-row font-semibold leading-snug text-primary group-hover:text-accent">
+                          {entry.exerciseName}
+                        </h3>
+                        {entry.isRecentPR ? (
+                          <Badge variant="accent" className="shrink-0">
+                            <Award className="size-3" aria-hidden />
+                            PR
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-caption text-tertiary tabular-nums">
+                        <span>{entry.muscleGroup}</span>
+                        <span>·</span>
+                        <span>
+                          {entry.lastLoggedDate
+                            ? `Last ${entry.lastLoggedDate}`
+                            : entry.inCurrentPlan
+                              ? "In programme"
+                              : "No sessions"}
+                        </span>
+                      </p>
+
+                      <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-rule pt-3">
+                        <div>
+                          <dt className="text-[11px] text-tertiary">All-time best set</dt>
+                          <dd className="num mt-0.5 text-data-sm font-semibold text-primary">
+                            {entry.bestSetLabel}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] text-tertiary">Best est. 1RM</dt>
+                          <dd className="num mt-0.5 text-data-sm font-semibold text-accent">
+                            {entry.bestE1rmKg != null ? `${entry.bestE1rmKg} kg` : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {pinnedNote ? (
+                        <p className="mt-2.5 flex items-start gap-1.5 rounded-control border border-accent/25 bg-accent-subtle/40 px-2.5 py-1.5 text-[11px] text-secondary">
+                          <Pin className="mt-0.5 size-3 shrink-0 text-accent" aria-hidden />
+                          <span className="line-clamp-2">{pinnedNote}</span>
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-3 flex w-full items-center justify-between border-t border-rule pt-2.5 text-caption">
+                      <span className="num text-tertiary">
+                        {entry.sessionsCount} {entry.sessionsCount === 1 ? "session" : "sessions"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-medium text-accent">
+                        Insights <ArrowUpRight className="size-3.5" aria-hidden />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Section>
+      ) : (
+        <>
 
       <Section className="mt-2">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -271,7 +479,18 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         )}
       </Section>
 
-      <Section title="Key lift progression & personal records">
+      <Section
+        title="Key lift progression & personal records"
+        action={
+          <button
+            type="button"
+            onClick={() => setActiveTab("prs")}
+            className="text-caption font-medium text-accent hover:underline"
+          >
+            Search all {report.exerciseDirectory.length} movements →
+          </button>
+        }
+      >
         {report.keyLifts.length === 0 ? (
           <EmptyState
             icon={Dumbbell}
@@ -339,6 +558,8 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           </div>
         )}
       </Section>
+        </>
+      )}
     </>
   );
 }

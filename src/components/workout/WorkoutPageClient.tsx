@@ -9,9 +9,11 @@ import { DAY_NAMES, buildPlanDayStats, findNextTrainingDay } from "@/lib/plan-pr
 import { SessionLogger } from "./SessionLogger";
 import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
+import { WeeklyCatchUpBuilder } from "./WeeklyCatchUpBuilder";
 import { WorkoutPlanResetButton } from "./WorkoutPlanResetButton";
 import { OfflineWorkoutControls } from "./OfflineWorkout";
 import type { ActiveWorkout } from "@/lib/offline-workout";
+import type { WeeklyCatchUpReport } from "@/lib/weekly-catch-up";
 
 type Exercise = {
   id: string;
@@ -44,6 +46,7 @@ type DayGuidance = {
 export function WorkoutPageClient({
   todayPlan,
   activeSession,
+  catchUpReport = null,
   offlineAccountId,
   trainingDayOfWeek,
   todayBackPain = null,
@@ -51,6 +54,7 @@ export function WorkoutPageClient({
 }: {
   todayPlan: TodayPlan;
   activeSession: ActiveWorkout | null;
+  catchUpReport?: WeeklyCatchUpReport | null;
   offlineAccountId: string;
   trainingDayOfWeek: number;
   todayBackPain?: number | null;
@@ -60,6 +64,9 @@ export function WorkoutPageClient({
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
   const nextTrainingDay = dayGuidance ? findNextTrainingDay(trainingDayOfWeek) : null;
   const nextTrainingStats = nextTrainingDay ? buildPlanDayStats(nextTrainingDay.day) : null;
+  const hasCatchUpDeficits = Boolean(
+    catchUpReport && (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
+  );
 
   return (
     <>
@@ -145,6 +152,25 @@ export function WorkoutPageClient({
       ) : todayPlan ? (
         <>
           <WorkoutDayPreview plan={todayPlan} backPainGateActive={backPainGateActive} />
+          {hasCatchUpDeficits && catchUpReport ? (
+            <Section>
+              <details className="group">
+                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                  <span>
+                    Weekly catch-up generator{" "}
+                    <span className="num text-caption font-normal text-accent">
+                      ({catchUpReport.totalDeficitSets} missed {catchUpReport.totalDeficitSets === 1 ? "set" : "sets"})
+                    </span>
+                  </span>
+                  <span className="text-label uppercase text-tertiary group-open:hidden">Open</span>
+                  <span className="hidden text-label uppercase text-tertiary group-open:inline">Close</span>
+                </summary>
+                <div className="mt-4">
+                  <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} compact />
+                </div>
+              </details>
+            </Section>
+          ) : null}
           <Section>
             <details className="group">
               <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
@@ -160,6 +186,11 @@ export function WorkoutPageClient({
         </>
       ) : dayGuidance ? (
         <>
+          {hasCatchUpDeficits && catchUpReport ? (
+            <Section title="Optional weekly catch-up" className="mt-6">
+              <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} />
+            </Section>
+          ) : null}
           <Section className="mt-6">
             {dayGuidance.actionHref && dayGuidance.actionLabel ? (
               <Button asChild variant="secondary" className="mb-5 w-full sm:w-auto">

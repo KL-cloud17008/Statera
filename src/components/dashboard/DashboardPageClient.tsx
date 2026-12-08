@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, CheckCircle2, Dumbbell, Footprints } from "lucide-react";
+import { ArrowRight, BarChart3, CheckCircle2, Clock, Dumbbell, Footprints } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
 import { Button } from "@/components/ui/button";
 import { Figure, Notice, PageTitle, Section } from "@/components/ui/ledger";
@@ -9,16 +9,19 @@ import { Progress } from "@/components/ui/progress";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import type { DashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTodayDateString } from "@/lib/dates";
+import { isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { getMobilityProgram } from "@/lib/mobility";
 import { getPainGuidance } from "@/lib/movement-guidance";
-import { DAY_NAMES, buildPlanDayStats, getPlanDay } from "@/lib/plan-preview";
-import { isLoggableTrainingExercise } from "@/lib/training-session";
-import { formatSetPrescription } from "@/lib/workout-prescription";
+import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
+import { DAY_NAMES, buildPlanDayStats, getPlanDay, getPlanDayForDate } from "@/lib/plan-preview";
+import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
+import { getProtocolMuscleChips, type CatchUpDaySummary } from "@/lib/weekly-catch-up";
+import { formatSetPrescription, getIntroductorySets } from "@/lib/workout-prescription";
 import { cn } from "@/lib/utils";
 
 type WorkoutDayStatus = { planId: string; dayOfWeek: number; status: "start" | "resume" | "view"; sessionId?: string };
 
-const WEEK_DAYS = [0, 1, 2, 3, 4, 5] as const;
+const MON_TO_SUN_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function DashboardPageClient({
   workoutDayStatuses,
@@ -27,6 +30,8 @@ export function DashboardPageClient({
   trainingDayOfWeek,
   painCheckIn,
   ledgerBrief = null,
+  weekDayStatuses = null,
+  catchUpSlot = null,
   quickCheckInSlot = null,
 }: {
   workoutDayStatuses: WorkoutDayStatus[];
@@ -35,6 +40,8 @@ export function DashboardPageClient({
   trainingDayOfWeek: number;
   painCheckIn: SerializedPainCheckIn | null;
   ledgerBrief?: DashboardLedgerBrief | null;
+  weekDayStatuses?: CatchUpDaySummary[] | null;
+  catchUpSlot?: React.ReactNode;
   quickCheckInSlot?: React.ReactNode;
 }) {
   const today = getTodayDateString(timezone);
@@ -46,9 +53,18 @@ export function DashboardPageClient({
   const active = workoutDayStatuses.find((day) => day.status === "resume");
   const todayStatus = workoutDayStatuses.find((day) => day.dayOfWeek === trainingDayOfWeek);
   const focusDay = active?.dayOfWeek ?? trainingDayOfWeek;
-  const plan = getPlanDay(focusDay);
+  const plan = active
+    ? (getPlanDay(active.dayOfWeek) ?? (active.dayOfWeek === 6 ? getOneOffWorkoutDayForDate(today) : null))
+    : getPlanDayForDate(today, focusDay);
   const planStats = plan ? buildPlanDayStats(plan) : null;
   const exercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
+  const mandatorySets = exercises
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
+    .reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
+  const muscleChips = getProtocolMuscleChips(exercises, 4);
+  const openingLifts = exercises
+    .filter((ex) => !isOptionalPlanExercise(ex) && !isContinuousTrainingExercise(ex.exerciseName))
+    .slice(0, 3);
   const status = active?.status ?? todayStatus?.status ?? "start";
   const todayPain = painCheckIn?.date === today ? painCheckIn : null;
   const guidance = getPainGuidance(todayPain ? todayPain.footPain : null);
@@ -67,7 +83,7 @@ export function DashboardPageClient({
         title="Dashboard"
         action={
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-row text-tertiary">{dateLabel}</p>
+            <p className="text-row text-tertiary tabular-nums">{dateLabel}</p>
             <Button asChild variant="secondary" size="sm">
               <Link href="/workout/analytics">
                 <BarChart3 className="size-4" aria-hidden />
@@ -81,71 +97,137 @@ export function DashboardPageClient({
       <div className="dashboard-grid">
         <section className="dashboard-training min-w-0" aria-label="Today's training" data-tone="training">
           <div className="command-surface training-overview">
-            <div className="training-caption flex flex-wrap items-center justify-between gap-3 text-row text-tertiary">
-              <span className="flex items-center gap-2">
+            <div className="training-caption flex flex-wrap items-center justify-between gap-2 text-row text-tertiary">
+              <span className="flex items-center gap-2 font-semibold text-accent">
                 <Dumbbell className="size-4" aria-hidden />
                 {active ? "Session in progress" : "Today's training"}
               </span>
-              <span>
-                {active ? DAY_NAMES[focusDay] : status === "view" ? "Completed" : plan ? DAY_NAMES[focusDay] : "Rest day"}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {planStats ? (
+                  <>
+                    <span className="num inline-flex items-center gap-1 rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                      <Clock className="size-3 text-accent" aria-hidden />
+                      ~{planStats.estimatedMinutes} min
+                    </span>
+                    <span className="num rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                      {mandatorySets} sets
+                    </span>
+                  </>
+                ) : null}
+                <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
+                  {active ? DAY_NAMES[focusDay] : status === "view" ? "Completed" : plan ? DAY_NAMES[focusDay] : "Rest day"}
+                </span>
+              </div>
             </div>
-            <h2 className="mt-5 text-2xl font-semibold tracking-tight text-primary">
+
+            <h2 className="mt-4 text-2xl font-semibold tracking-tight text-primary">
               {plan?.sessionName.split(" — ")[0] ?? "Complete Rest"}
             </h2>
-            <p className="mt-2 text-body text-secondary">
+            <p className="mt-1.5 text-body text-secondary">
               {plan?.sessionName.split(" — ").slice(1).join(" — ") ?? "No strength session scheduled today."}
             </p>
-            {planStats ? (
-              <p className="mt-3 text-row text-tertiary tabular-nums">
-                {planStats.exerciseCount} exercises · About {planStats.estimatedMinutes} min
-              </p>
+
+            {muscleChips.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Muscle focus">
+                {muscleChips.map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-control border border-accent/25 bg-raised/90 px-2 py-0.5 text-[11px] font-medium text-secondary"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
             ) : null}
 
-            {workoutDayStatuses.length > 0 ? (
-              <div className="mt-5 grid grid-cols-6 gap-1.5 border-t border-command-line pt-4" aria-label="Weekly schedule rhythm">
-                {WEEK_DAYS.map((dayNum) => {
-                  const dayState = workoutDayStatuses.find((d) => d.dayOfWeek === dayNum);
-                  const done = dayState?.status === "view";
-                  const inProg = dayState?.status === "resume";
-                  const isFocus = dayNum === focusDay;
-                  return (
-                    <Link
-                      key={dayNum}
-                      href={`/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`}
-                      className={cn(
-                        "flex flex-col items-center rounded-control border px-1.5 py-1.5 text-center transition-colors",
-                        inProg
-                          ? "border-accent bg-raised text-accent"
-                          : done
-                            ? "border-accent/40 bg-raised/80 text-primary"
-                            : isFocus
-                              ? "border-control-border bg-raised text-primary"
-                              : "border-transparent bg-raised/45 text-tertiary hover:bg-raised"
-                      )}
-                    >
-                      <span className="text-[11px] font-semibold">{DAY_NAMES[dayNum].slice(0, 3)}</span>
-                      <span className="mt-0.5 text-[10px] tabular-nums">
-                        {done ? "Done" : inProg ? "Open" : isFocus ? "Today" : "—"}
-                      </span>
-                    </Link>
-                  );
-                })}
+            {openingLifts.length > 0 ? (
+              <div className="mt-4 border-t border-command-line pt-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">Opening lifts</p>
+                <ul className="mt-1.5 grid gap-1 sm:grid-cols-3">
+                  {openingLifts.map((lift, index) => (
+                    <li key={lift.exerciseName} className="truncate text-caption text-secondary">
+                      <span className="num mr-1 text-tertiary">{index + 1}.</span>
+                      <span className="font-medium text-primary">{lift.exerciseName}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
 
             {ledgerBrief ? (
-              <div className="mt-4 space-y-1.5 border-t border-command-line pt-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-caption text-secondary">
-                  <span>Programme working sets</span>
-                  <span className="num font-medium text-primary">
-                    {ledgerBrief.completedWorkingSets} / {ledgerBrief.plannedWorkingSets} sets
-                    {ledgerBrief.plannedFlows > 0
-                      ? ` · ${ledgerBrief.completedFlows}/${ledgerBrief.plannedFlows} flow`
-                      : ""}
-                  </span>
+              <div className="mt-5 space-y-3 border-t border-command-line pt-4">
+                <div className="grid grid-cols-7 gap-1" aria-label="Weekly schedule at a glance">
+                  {MON_TO_SUN_DAYS.map((dayNum) => {
+                    const dayState = workoutDayStatuses.find((d) => d.dayOfWeek === dayNum);
+                    const breakdown = weekDayStatuses?.find((d) => d.dayOfWeek === dayNum);
+                    const isSatRest = dayNum === 6 && !dayState;
+                    const inProg = dayState?.status === "resume";
+                    const completed =
+                      breakdown?.status === "completed" || (!breakdown && dayState?.status === "view");
+                    const partial = breakdown?.status === "partial" || inProg;
+                    const isToday = dayNum === trainingDayOfWeek;
+                    const href = dayNum === 6 ? "/workout" : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
+                    const statusLabel = isSatRest
+                      ? "Rest"
+                      : inProg
+                        ? "Open"
+                        : completed
+                          ? "Done"
+                          : partial
+                            ? "Partial"
+                            : isToday
+                              ? "Today"
+                              : "—";
+
+                    return (
+                      <Link
+                        key={dayNum}
+                        href={href}
+                        className={cn(
+                          "flex flex-col items-center rounded-control border px-1 py-1.5 text-center transition-colors",
+                          inProg
+                            ? "border-accent bg-raised text-accent"
+                            : completed
+                              ? "border-accent/40 bg-raised/90 text-primary"
+                              : isToday
+                                ? "border-control-border bg-raised text-primary"
+                                : "border-transparent bg-raised/50 text-tertiary hover:bg-raised"
+                        )}
+                      >
+                        <span className="text-[11px] font-semibold">{DAY_NAMES[dayNum].slice(0, 3)}</span>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "my-1 size-2 rounded-full",
+                            completed
+                              ? "bg-accent"
+                              : partial
+                                ? "border border-accent bg-accent/35"
+                                : isToday
+                                  ? "border border-primary bg-raised"
+                                  : isSatRest
+                                    ? "bg-rule-strong"
+                                    : "bg-rule"
+                          )}
+                        />
+                        <span className="text-[10px] tabular-nums leading-none">{statusLabel}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
-                <Progress value={setProgressPct} />
+
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-caption text-secondary">
+                    <span>Programme working sets</span>
+                    <span className="num font-medium text-primary">
+                      {ledgerBrief.completedWorkingSets} / {ledgerBrief.plannedWorkingSets} sets
+                      {ledgerBrief.plannedFlows > 0
+                        ? ` · ${ledgerBrief.completedFlows}/${ledgerBrief.plannedFlows} flow`
+                        : ""}
+                    </span>
+                  </div>
+                  <Progress value={setProgressPct} />
+                </div>
               </div>
             ) : null}
 
@@ -168,6 +250,8 @@ export function DashboardPageClient({
               </Button>
             </div>
           </div>
+
+          {catchUpSlot ? <div className="mt-4">{catchUpSlot}</div> : null}
 
           {exercises.length > 0 ? (
             <details className="mt-3 border-b border-rule">

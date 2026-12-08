@@ -5,27 +5,43 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  CloudUpload,
+  FastForward,
   History,
   Keyboard,
   Loader2,
+  Pin,
   Plus,
   SkipForward,
+  Sun,
   Timer,
   Trash2,
+  WifiOff,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { completeSession, discardWorkoutSession, logSet, updateOpenSessionFlexibility } from "@/actions/workout";
+import {
+  completeSession,
+  discardWorkoutSession,
+  logSet,
+  undoOpenWorkoutSet,
+  updateOpenSessionFlexibility,
+} from "@/actions/workout";
 import { dispatchOpenExerciseInsight } from "@/components/layout/command-events";
 import { ExerciseCard, type PlanExercise } from "./ExerciseCard";
 import { COPY_PREVIOUS_SHORTCUT_EVENT, SetInput } from "./SetInput";
 import { REST_AUTOSTART_SETTING, RestTimer } from "./RestTimer";
 import { ExerciseFormGuide } from "./ExerciseFormGuide";
 import { SessionPrepStrip } from "./SessionPrepStrip";
+import { SessionCompleteModal } from "./SessionCompleteModal";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
 import { Notice, Section } from "@/components/ui/ledger";
 import { Progress } from "@/components/ui/progress";
 import { useConfirmAction } from "@/lib/confirm-action";
@@ -70,6 +86,21 @@ import {
   hasProgressionHitAgainstPrevious,
   isMainStrengthLift,
 } from "@/lib/workout-intelligence";
+import {
+  buildSessionCompletionSummary,
+  deferExerciseName,
+  deferredExercisesStorageKey,
+  estimateRemainingSessionMinutes,
+  formatSessionPacing,
+  getExerciseSetupNoteFromRaw,
+  MAX_SETUP_NOTE_LENGTH,
+  parseDeferredExercises,
+  readSetupNotesSnapshot,
+  selectNextUnfinishedTarget,
+  setExerciseSetupNote,
+  undeferExerciseName,
+  type SessionCompletionSummary,
+} from "@/lib/workout-convenience";
 import { forgetOfflineWorkout, rememberOfflineSets } from "@/lib/offline-workout";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
 import { getIntroductorySets, formatSetPrescription, previousPerformanceIdentity } from "@/lib/workout-prescription";
@@ -78,6 +109,7 @@ import { cn } from "@/lib/utils";
 type SessionSet = SavedEntry & { exerciseName: string; setNumber: number };
 type PrevSet = Pick<SessionSet, "exerciseName" | "setNumber" | "weightUsed" | "repsCompleted" | "duration"> & {
   actualRPE?: number | null;
+  notes?: string | null;
 };
 type Target = { exerciseName: string; setNumber: number };
 
@@ -95,6 +127,7 @@ export function SessionLogger({
   footPainGateActive = false,
   offlineLogging = false,
   offlineMode = false,
+  showCompletionSummary,
 }: {
   sessionId: string;
   sessionName: string;
@@ -109,6 +142,7 @@ export function SessionLogger({
   footPainGateActive?: boolean;
   offlineLogging?: boolean;
   offlineMode?: boolean;
+  showCompletionSummary?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<"complete" | "discard" | null>(null);
@@ -129,6 +163,13 @@ export function SessionLogger({
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showFlexTools, setShowFlexTools] = useState(false);
+  const [editingSetupFor, setEditingSetupFor] = useState<string | null>(null);
+  const [setupNoteDraft, setSetupNoteDraft] = useState("");
+  const [wakeLockWanted, setWakeLockWanted] = useState(true);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [wakeLockSupported, setWakeLockSupported] = useState(false);
+  const wakeLockSentinelRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const [completionSummary, setCompletionSummary] = useState<SessionCompletionSummary | null>(null);
   const confirmCtrl = useConfirmAction();
   const editorRef = useRef<HTMLElement>(null);
 
@@ -140,10 +181,14 @@ export function SessionLogger({
   );
   const flexKey = sessionFlexibilityStorageKey(sessionId);
   const flexRaw = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(flexKey), () => null);
+  const deferredKey = deferredExercisesStorageKey(sessionId);
+  const deferredRaw = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(deferredKey), () => null);
+  const setupNotesRaw = useSyncExternalStore(subscribeWorkoutStorage, readSetupNotesSnapshot, () => "{}");
   const restKey = restStorageKey(sessionId);
   const restRaw = useSyncExternalStore(subscribeWorkoutStorage, () => readWorkoutStorage(restKey), () => null);
   const [restNow, setRestNow] = useState(() => Date.now());
   const online = useSyncExternalStore(subscribeNetwork, () => navigator.onLine !== false, () => true);
+  const deferredExercises = useMemo(() => parseDeferredExercises(deferredRaw), [deferredRaw]);
 
   const activeRestState = parseRestState(restRaw);
   const mobileRestRemaining =
@@ -283,8 +328,51 @@ export function SessionLogger({
   const progressPercent = effectiveTargets.length
     ? Math.min(100, Math.round((effectiveSavedCount / effectiveTargets.length) * 100))
     : 0;
+  const remainingMandatoryTargets = useMemo(
+    () => effectiveTargets.filter((t) => !isSaved(t)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveTargets, loggedSets]
+  );
+  const pacingEstimate = useMemo(
+    () =>
+      estimateRemainingSessionMinutes({
+        exercises: activeLoggableExercises,
+        remainingTargets: remainingMandatoryTargets,
+      }),
+    [activeLoggableExercises, remainingMandatoryTargets]
+  );
+  const pacingLabel = formatSessionPacing(elapsedMinutes, pacingEstimate.remainingMinutes, complete);
+  const currentExerciseSetupNote = currentExercise
+    ? getExerciseSetupNoteFromRaw(setupNotesRaw, currentExercise.exerciseName)
+    : "";
+  const isEditingCurrentSetup = Boolean(currentExercise && editingSetupFor === currentExercise.exerciseName);
+  const nextUnfinishedShortcut = useMemo(
+    () =>
+      selectNextUnfinishedTarget({
+        targets: effectiveTargets,
+        isSaved,
+        currentExerciseName: currentExercise?.exerciseName ?? null,
+        deferredExercises,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveTargets, loggedSets, currentExercise?.exerciseName, deferredExercises]
+  );
+  const canDeferCurrent = Boolean(
+    currentExercise &&
+      !currentExercise.skippedReason &&
+      remainingMandatoryTargets.some((t) => t.exerciseName === currentExercise.exerciseName) &&
+      remainingMandatoryTargets.some((t) => t.exerciseName !== currentExercise.exerciseName)
+  );
   const currentLogged =
     loggedSets.find((set) => set.exerciseName === target?.exerciseName && set.setNumber === target?.setNumber) ?? null;
+  const showNextUnfinishedShortcut = Boolean(
+    nextUnfinishedShortcut &&
+      (Boolean(currentLogged) ||
+        (currentExercise && deferredExercises.includes(currentExercise.exerciseName)) ||
+        (target &&
+          (nextUnfinishedShortcut.exerciseName !== target.exerciseName ||
+            nextUnfinishedShortcut.setNumber !== target.setNumber)))
+  );
   const previousSet = target
     ? (previousSets.find(
         (set) =>
@@ -332,6 +420,58 @@ export function SessionLogger({
       window.clearTimeout(initialTick);
     };
   }, [startTime]);
+
+  // Mobile PWA Screen Wake Lock: keep screen awake while session is active, gracefully degrading if unsupported
+  useEffect(() => {
+    if (typeof navigator === "undefined" || typeof document === "undefined" || !document.body) return;
+    const wakeLockApi = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void>; addEventListener?: (e: string, cb: () => void) => void }> } }).wakeLock;
+    if (!wakeLockApi) {
+      setWakeLockSupported(false);
+      return;
+    }
+    setWakeLockSupported(true);
+
+    let disposed = false;
+    async function acquire() {
+      if (!wakeLockWanted || disposed || document.visibilityState !== "visible") return;
+      try {
+        const sentinel = await wakeLockApi!.request("screen");
+        if (disposed) {
+          void sentinel.release().catch(() => {});
+          return;
+        }
+        wakeLockSentinelRef.current = sentinel;
+        setWakeLockActive(true);
+        sentinel.addEventListener?.("release", () => {
+          if (!disposed) setWakeLockActive(false);
+        });
+      } catch {
+        if (!disposed) setWakeLockActive(false);
+      }
+    }
+
+    if (wakeLockWanted) {
+      void acquire();
+    } else if (wakeLockSentinelRef.current) {
+      void wakeLockSentinelRef.current.release().catch(() => {});
+      wakeLockSentinelRef.current = null;
+      setWakeLockActive(false);
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && wakeLockWanted) void acquire();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (wakeLockSentinelRef.current) {
+        void wakeLockSentinelRef.current.release().catch(() => {});
+        wakeLockSentinelRef.current = null;
+      }
+    };
+  }, [wakeLockWanted]);
 
   useEffect(() => {
     if (draftKeys.length === queued.length) return;
@@ -556,8 +696,88 @@ export function SessionLogger({
     }
   }
 
-  function onSaved(_key: string, values: SavedEntry, advance = true, queuedLocally = false) {
+  function handleDeferCurrentExercise() {
+    if (!currentExercise) return;
+    const nextDeferred = deferExerciseName(deferredExercises, currentExercise.exerciseName);
+    writeWorkoutStorage(deferredKey, JSON.stringify(nextDeferred));
+    const jumpTarget = selectNextUnfinishedTarget({
+      targets: effectiveTargets,
+      isSaved,
+      currentExerciseName: currentExercise.exerciseName,
+      deferredExercises: nextDeferred,
+      skipCurrentExercise: true,
+    });
+    if (jumpTarget) {
+      setSelected(jumpTarget);
+      setAdvanceFocus(false);
+      toast.success(`Deferred ${currentExercise.exerciseName} — jumped to ${jumpTarget.exerciseName}`);
+    }
+  }
+
+  function handleJumpToNextUnfinished() {
+    if (!nextUnfinishedShortcut) return;
+    setSelected(nextUnfinishedShortcut);
+    setAdvanceFocus(false);
+    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+      editorRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
+
+  async function handleUndoSavedSet({
+    exerciseName,
+    setNumber,
+    previousLogged,
+    queuedLocally,
+  }: {
+    exerciseName: string;
+    setNumber: number;
+    previousLogged: SavedEntry | null;
+    queuedLocally: boolean;
+  }) {
+    if (queuedLocally) {
+      const draftKey = workoutDraftKey(sessionId, exerciseName, setNumber);
+      writeWorkoutStorage(draftKey, null);
+      setSelected({ exerciseName, setNumber });
+      toast.success(`Reverted queued Set ${setNumber}`);
+      return;
+    }
+    try {
+      const form = new FormData();
+      form.set("sessionId", sessionId);
+      form.set("exerciseName", exerciseName);
+      form.set("setNumber", String(setNumber));
+      form.set("restoreSet", previousLogged ? JSON.stringify(previousLogged) : "null");
+      const res = await undoOpenWorkoutSet(form);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      setLoggedSets((current) => {
+        const filtered = current.filter((s) => !(s.exerciseName === exerciseName && s.setNumber === setNumber));
+        return previousLogged ? [...filtered, { exerciseName, setNumber, ...previousLogged }] : filtered;
+      });
+      setSelected({ exerciseName, setNumber });
+      toast.success(`Set ${setNumber} undone`);
+    } catch {
+      toast.error("Could not undo set. Edit it directly instead.");
+    }
+  }
+
+  function onSaved(
+    _key: string,
+    values: SavedEntry,
+    advance = true,
+    queuedLocally = false,
+    previousLogged: SavedEntry | null = null
+  ) {
     if (!target || !currentExercise) return;
+    const savedTarget = { ...target };
+    const wasLogged = Boolean(currentLogged);
+    const prevSnapshot = previousLogged ?? currentLogged;
+    if (deferredExercises.includes(target.exerciseName)) {
+      const nextDeferred = undeferExerciseName(deferredExercises, target.exerciseName);
+      writeWorkoutStorage(deferredKey, nextDeferred.length ? JSON.stringify(nextDeferred) : null);
+    }
     const nextSets = [
       ...loggedSets.filter((set) => !(set.exerciseName === target.exerciseName && set.setNumber === target.setNumber)),
       { ...target, ...values },
@@ -571,11 +791,14 @@ export function SessionLogger({
       (candidate) => !nextSets.some((set) => set.exerciseName === candidate.exerciseName && set.setNumber === candidate.setNumber)
     );
     const pairedExercises = getPairedExercises(activeLoggableExercises, currentExercise);
+    const deferredSet = new Set(undeferExerciseName(deferredExercises, target.exerciseName));
     const next =
       (pairedExercises.length
         ? remaining.find((candidate) => pairedExercises.some((exercise) => exercise.exerciseName === candidate.exerciseName))
-        : remaining.find((candidate) => candidate.exerciseName === target.exerciseName)) ?? remaining[0];
-    if (!currentLogged && advance) {
+        : remaining.find((candidate) => candidate.exerciseName === target.exerciseName)) ??
+      remaining.find((candidate) => !deferredSet.has(candidate.exerciseName)) ??
+      remaining[0];
+    if (!wasLogged && advance) {
       if (next) {
         setSelected(next);
         setAdvanceFocus(true);
@@ -590,6 +813,32 @@ export function SessionLogger({
         startSessionRest(sessionId, restSeconds);
       }
     }
+    if (typeof document !== "undefined" && document.body) {
+      const perfSummary =
+        values.duration != null
+          ? `${values.weightUsed ?? 0} kg × ${values.duration}s`
+          : values.repsCompleted != null
+            ? `${values.weightUsed ?? 0} kg × ${values.repsCompleted}`
+            : values.weightUsed != null
+              ? `${values.weightUsed} kg`
+              : "logged";
+      const label = currentIsFlow
+        ? `Flow logged · ${perfSummary}`
+        : `Set ${savedTarget.setNumber} logged · ${perfSummary}`;
+      toast.success(label, {
+        duration: 5000,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void handleUndoSavedSet({
+              exerciseName: savedTarget.exerciseName,
+              setNumber: savedTarget.setNumber,
+              previousLogged: prevSnapshot,
+              queuedLocally,
+            }),
+        },
+      });
+    }
     setSessionError(null);
   }
 
@@ -603,10 +852,25 @@ export function SessionLogger({
       writeWorkoutStorage(restStorageKey(sessionId), null);
       writeWorkoutStorage(`${restStorageKey(sessionId)}:alerted`, null);
       writeWorkoutStorage(flexKey, null);
+      writeWorkoutStorage(deferredKey, null);
       forgetOfflineWorkout(sessionId);
-      toast.success("Session complete");
-      router.push(offlineLogging ? `/workout/history/${sessionId}#check-in` : "/workout/history");
-      router.refresh();
+      const shouldShowModal =
+        showCompletionSummary ?? (typeof document !== "undefined" && Boolean(document.body));
+      if (shouldShowModal) {
+        setCompletionSummary(
+          buildSessionCompletionSummary({
+            sessionName,
+            startTime,
+            exercises: loggableExercises,
+            loggedSets,
+            previousSets,
+          })
+        );
+      } else {
+        toast.success("Session complete");
+        router.push(offlineLogging ? `/workout/history/${sessionId}#check-in` : "/workout/history");
+        router.refresh();
+      }
     } catch (cause) {
       setSessionError(cause instanceof Error ? cause.message : "Could not finish the session. Your saved sets are safe; try again.");
     } finally {
@@ -643,6 +907,7 @@ export function SessionLogger({
       writeWorkoutStorage(restStorageKey(sessionId), null);
       writeWorkoutStorage(`${restStorageKey(sessionId)}:alerted`, null);
       writeWorkoutStorage(flexKey, null);
+      writeWorkoutStorage(deferredKey, null);
       forgetOfflineWorkout(sessionId);
       router.refresh();
     } catch (cause) {
@@ -667,23 +932,33 @@ export function SessionLogger({
   return (
     <div className="mt-5 pb-24 xl:pb-0">
       {offlineMode || !online || queued.length ? (
-        <Notice className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <span role="status">
-            {queued.length
-              ? `${queued.length} ${queued.length === 1 ? "set" : "sets"} on this device awaiting sync.`
-              : "Offline. Save workout sets on this device."}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-ember-line bg-ember-surface px-3.5 py-3 text-caption text-ember">
+          <span role="status" className="flex items-center gap-2 font-medium">
+            {!online || offlineMode ? (
+              <WifiOff className="size-4 shrink-0" aria-hidden />
+            ) : (
+              <CloudUpload className="size-4 shrink-0" aria-hidden />
+            )}
+            <span className="tabular-nums">
+              {queued.length
+                ? `${queued.length} ${queued.length === 1 ? "set" : "sets"} on this device awaiting sync.`
+                : "Offline. Save workout sets on this device."}
+            </span>
           </span>
           {queued.length > 0 && !offlineMode ? (
             <Button
               type="button"
-              variant="secondary"
+              variant={online ? "primary" : "secondary"}
+              size="sm"
+              className="min-h-10 shrink-0"
               disabled={!online || syncing || saving || pending !== null}
               onClick={() => void syncQueuedSets()}
             >
-              {syncing ? "Syncing…" : "Sync sets now"}
+              {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <CloudUpload className="size-3.5" />}
+              {syncing ? "Syncing…" : "Sync now"}
             </Button>
           ) : null}
-        </Notice>
+        </div>
       ) : null}
 
       {hasIntro ? (
@@ -742,17 +1017,58 @@ export function SessionLogger({
           offlineMode ? "top-0" : "top-[calc(3.5rem+env(safe-area-inset-top))]"
         )}
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-caption text-secondary">
-          <span>
-            <span className="font-medium text-primary tabular-nums">
-              {effectiveConfirmedCount}/{effectiveTargets.length}
-            </span>{" "}
-            {entryLabel} synced{optionalSavedCount > 0 ? ` · +${optionalSavedCount} optional` : ""}
-            {queued.length ? ` · ${queued.length} queued` : ""}
-            {unsavedKeys.length ? ` · ${unsavedKeys.length} draft${unsavedKeys.length === 1 ? "" : "s"}` : ""}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-secondary">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span>
+              <span className="font-medium text-primary tabular-nums">
+                {effectiveConfirmedCount}/{effectiveTargets.length}
+              </span>{" "}
+              {entryLabel} synced{optionalSavedCount > 0 ? ` · +${optionalSavedCount} optional` : ""}
+              {queued.length ? ` · ${queued.length} queued` : ""}
+              {unsavedKeys.length ? ` · ${unsavedKeys.length} draft${unsavedKeys.length === 1 ? "" : "s"}` : ""}
+            </span>
+            {queued.length > 0 && online && !offlineMode ? (
+              <button
+                type="button"
+                disabled={syncing || saving || pending !== null}
+                onClick={() => void syncQueuedSets()}
+                className="inline-flex min-h-7 items-center gap-1 rounded-pill border border-ember-line bg-ember-surface px-2 py-0.5 text-[11px] font-semibold text-ember hover:bg-raised disabled:opacity-60"
+              >
+                <CloudUpload className="size-3" aria-hidden />
+                {syncing ? "Syncing…" : "Sync now"}
+              </button>
+            ) : null}
           </span>
-          <div className="flex items-center gap-3">
-            <span className="tabular-nums">{elapsedMinutes} min</span>
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums text-primary">{pacingLabel}</span>
+            {wakeLockSupported ? (
+              <button
+                type="button"
+                aria-pressed={wakeLockWanted}
+                aria-label={wakeLockWanted ? "Screen wake lock active (tap to allow sleep)" : "Keep screen awake during workout"}
+                title={wakeLockActive ? "Screen stays awake" : "Keep screen awake"}
+                onClick={() => setWakeLockWanted((curr) => !curr)}
+                className={cn(
+                  "inline-flex min-h-8 items-center gap-1 rounded-control border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                  wakeLockWanted
+                    ? "border-accent/40 bg-accent-subtle text-accent"
+                    : "border-rule bg-raised text-tertiary hover:bg-sunken hover:text-primary"
+                )}
+              >
+                <Sun className="size-3" aria-hidden />
+                <span className="hidden sm:inline">{wakeLockWanted ? "Awake" : "Sleep"}</span>
+              </button>
+            ) : null}
+            {showNextUnfinishedShortcut ? (
+              <button
+                type="button"
+                onClick={handleJumpToNextUnfinished}
+                className="inline-flex min-h-8 items-center gap-1 rounded-control border border-accent/40 bg-accent-subtle px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <FastForward className="size-3" aria-hidden />
+                Next unfinished
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setShowShortcuts((curr) => !curr)}
@@ -807,6 +1123,72 @@ export function SessionLogger({
               {currentExercise.swappedFrom ? (
                 <p className="mt-1 text-caption text-tertiary">Substituted from {currentExercise.swappedFrom}</p>
               ) : null}
+              <div className="mt-2">
+                {isEditingCurrentSetup ? (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-control border border-accent/40 bg-sunken/70 p-2">
+                    <Pin className="size-3.5 shrink-0 text-accent" aria-hidden />
+                    <Input
+                      aria-label="Pinned equipment setup note"
+                      value={setupNoteDraft}
+                      maxLength={MAX_SETUP_NOTE_LENGTH}
+                      placeholder="e.g. Seat pin 4 · back pad 2 · 20 kg plate"
+                      onChange={(event) => setSetupNoteDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          setExerciseSetupNote(currentExercise.exerciseName, setupNoteDraft);
+                          setEditingSetupFor(null);
+                        } else if (event.key === "Escape") {
+                          setEditingSetupFor(null);
+                        }
+                      }}
+                      className="h-9 min-w-[12rem] flex-1 bg-raised text-caption"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="h-9 px-2.5 text-caption"
+                      onClick={() => {
+                        setExerciseSetupNote(currentExercise.exerciseName, setupNoteDraft);
+                        setEditingSetupFor(null);
+                      }}
+                    >
+                      <Check className="size-3.5" />
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Cancel setup note edit"
+                      className="h-9 px-2 text-caption"
+                      onClick={() => setEditingSetupFor(null)}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSetupNoteDraft(currentExerciseSetupNote);
+                      setEditingSetupFor(currentExercise.exerciseName);
+                    }}
+                    className={cn(
+                      "inline-flex max-w-full items-center gap-1.5 rounded-control border px-2.5 py-1 text-left text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                      currentExerciseSetupNote
+                        ? "border-accent/35 bg-accent-subtle/50 text-primary hover:bg-accent-subtle"
+                        : "border-dashed border-rule bg-transparent text-tertiary hover:border-control-border hover:bg-sunken hover:text-secondary"
+                    )}
+                  >
+                    <Pin className={cn("size-3.5 shrink-0", currentExerciseSetupNote ? "text-accent" : "text-tertiary")} aria-hidden />
+                    <span className="truncate">
+                      {currentExerciseSetupNote || "Pin machine / setup note (seat pin, pad, attachment)"}
+                    </span>
+                  </button>
+                )}
+              </div>
               <p className="mt-2 text-caption text-secondary">
                 {currentExercise.reps}
                 {currentExercise.targetRPE ? ` · RPE ${currentExercise.targetRPE}` : ""}
@@ -833,6 +1215,18 @@ export function SessionLogger({
                     >
                       <SkipForward className="size-3.5 text-tertiary" aria-hidden />
                       Skip optional
+                    </button>
+                  ) : null}
+                  {canDeferCurrent ? (
+                    <button
+                      type="button"
+                      disabled={saving || syncing || pending !== null}
+                      onClick={handleDeferCurrentExercise}
+                      title="Machine busy? Jump to the next unfinished exercise and come back later"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                    >
+                      <Clock className="size-3.5 text-ember" aria-hidden />
+                      Do later
                     </button>
                   ) : null}
                   <button
@@ -1035,6 +1429,8 @@ export function SessionLogger({
                   .map((candidate) => candidate.setNumber)}
                 queuedSetNumbers={queued.filter((set) => set.exerciseName === exercise.exerciseName).map((set) => set.setNumber)}
                 progressionHit={hasProgressionHitAgainstPrevious(exLogged, exPrev)}
+                deferred={deferredExercises.includes(exercise.exerciseName)}
+                setupNote={getExerciseSetupNoteFromRaw(setupNotesRaw, exercise.exerciseName)}
                 disabled={saving || syncing || pending !== null}
                 onSelect={(setNumber) => selectExercise(exercise, setNumber)}
               />
@@ -1191,6 +1587,24 @@ export function SessionLogger({
           </Button>
         </div>
       </aside>
+
+      {completionSummary ? (
+        <SessionCompleteModal
+          open
+          sessionId={sessionId}
+          summary={completionSummary}
+          onReturnDashboard={() => {
+            setCompletionSummary(null);
+            router.push("/");
+            router.refresh();
+          }}
+          onViewHistory={() => {
+            setCompletionSummary(null);
+            router.push(offlineLogging ? `/workout/history/${sessionId}#check-in` : "/workout/history");
+            router.refresh();
+          }}
+        />
+      ) : null}
 
       {confirmCtrl.request ? (
         <ConfirmDialog

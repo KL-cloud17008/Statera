@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ArrowUpRight, ExternalLink, History, Sparkles } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ArrowUpRight, Check, ExternalLink, History, Pin, Sparkles, X } from "lucide-react";
 import { getExerciseInsightSummary, type ExerciseInsightSummary } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Sheet,
@@ -15,6 +16,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { getExerciseFormGuide } from "@/lib/exercise-form-guides";
+import {
+  getExerciseSetupNoteFromRaw,
+  MAX_SETUP_NOTE_LENGTH,
+  readSetupNotesSnapshot,
+  setExerciseSetupNote,
+} from "@/lib/workout-convenience";
+import { subscribeWorkoutStorage } from "@/lib/workout-entry-state";
 import type { ProgressionSuggestion } from "@/lib/workout-intelligence";
 
 export function ExerciseInsightSheet({
@@ -34,6 +42,10 @@ export function ExerciseInsightSheet({
 }) {
   const [summary, setSummary] = useState<ExerciseInsightSummary | null>(null);
   const [loadedName, setLoadedName] = useState<string | null>(null);
+  const [editingSetup, setEditingSetup] = useState(false);
+  const [setupDraft, setSetupDraft] = useState("");
+  const setupNotesRaw = useSyncExternalStore(subscribeWorkoutStorage, readSetupNotesSnapshot, () => "{}");
+  const pinnedSetup = exerciseName ? getExerciseSetupNoteFromRaw(setupNotesRaw, exerciseName) : "";
 
   useEffect(() => {
     if (!open || !exerciseName || loadedName === exerciseName) return;
@@ -75,6 +87,76 @@ export function ExerciseInsightSheet({
         </SheetHeader>
 
         <div className="space-y-6 p-5">
+          {exerciseName ? (
+            <div className="rounded-control border border-rule bg-sunken/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-tertiary">
+                  <Pin className="size-3 text-accent" aria-hidden />
+                  Pinned machine setup
+                </span>
+                {!editingSetup ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSetupDraft(pinnedSetup);
+                      setEditingSetup(true);
+                    }}
+                    className="text-caption font-medium text-accent hover:underline"
+                  >
+                    {pinnedSetup ? "Edit" : "+ Pin setup"}
+                  </button>
+                ) : null}
+              </div>
+              {editingSetup ? (
+                <div className="mt-2 flex items-center gap-1.5">
+                  <Input
+                    aria-label="Pinned machine setup note"
+                    value={setupDraft}
+                    maxLength={MAX_SETUP_NOTE_LENGTH}
+                    placeholder="Seat pin, pad position, attachment…"
+                    onChange={(event) => setSetupDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        setExerciseSetupNote(exerciseName, setupDraft);
+                        setEditingSetup(false);
+                      } else if (event.key === "Escape") {
+                        setEditingSetup(false);
+                      }
+                    }}
+                    className="h-9 flex-1 bg-raised text-caption"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    className="h-9 px-2.5"
+                    onClick={() => {
+                      setExerciseSetupNote(exerciseName, setupDraft);
+                      setEditingSetup(false);
+                    }}
+                  >
+                    <Check className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Cancel setup note edit"
+                    className="h-9 px-2"
+                    onClick={() => setEditingSetup(false)}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-1 text-caption text-secondary">
+                  {pinnedSetup || "No setup cue pinned yet. Pin your seat pin, back pad, or handle choice for every session."}
+                </p>
+              )}
+            </div>
+          ) : null}
+
           {suggestion ? (
             <div className="rounded-control border border-accent/35 bg-accent-subtle/60 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">

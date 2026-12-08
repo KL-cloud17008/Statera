@@ -10,7 +10,7 @@ export type ActiveWorkout = {
   isStale: boolean;
   exercises: PlanExercise[];
   sets: (SavedEntry & { exerciseName: string; setNumber: number })[];
-  previousSets: { exerciseName: string; setNumber: number; weightUsed: number | null; repsCompleted: number | null; actualRPE?: number | null; duration?: number | null }[];
+  previousSets: { exerciseName: string; setNumber: number; weightUsed: number | null; repsCompleted: number | null; actualRPE?: number | null; duration?: number | null; notes?: string | null }[];
   initialFlexibility?: LocalSessionFlexibilityState | null;
 };
 

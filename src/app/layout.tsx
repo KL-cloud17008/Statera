@@ -52,9 +52,10 @@ export default function RootLayout({
     <html
       lang="en"
       className={`light ${archivo.variable} ${ibmPlexMono.variable}`}
+      suppressHydrationWarning
     >
       <head>
-        <meta name="color-scheme" content="light" />
+        <meta name="color-scheme" content="light dark" />
         <meta name="darkreader-lock" />
       </head>
       <body className="antialiased">

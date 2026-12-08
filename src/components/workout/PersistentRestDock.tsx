@@ -113,7 +113,7 @@ export function PersistentRestDock({ activeSession = null }: { activeSession?: O
       aria-label="Active rest timer"
       data-tone="training"
       className={cn(
-        "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center justify-between gap-2 rounded-panel border border-rule-strong bg-raised/95 px-3.5 py-2.5 shadow-overlay backdrop-blur-sm md:inset-x-auto md:right-6 md:bottom-6 md:gap-3"
+        "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center justify-between gap-2 rounded-panel border border-rule-strong bg-raised/95 px-3.5 py-2.5 shadow-overlay backdrop-blur-sm md:inset-x-auto md:right-6 md:bottom-6 md:gap-3"
       )}
     >
       <div className="flex items-center gap-2">

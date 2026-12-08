@@ -96,6 +96,20 @@ export type KeyLiftProgression = {
   isRecentPR: boolean;
 };
 
+export type ExerciseDirectoryEntry = {
+  exerciseName: string;
+  muscleGroup: string;
+  sessionsCount: number;
+  topWeightKg: number;
+  bestSetLabel: string;
+  bestE1rmKg: number | null;
+  latestE1rmKg: number | null;
+  e1rmDeltaKg: number | null;
+  lastLoggedDate: string | null;
+  isRecentPR: boolean;
+  inCurrentPlan: boolean;
+};
+
 export type TrainingAnalyticsReport = {
   plannedWeeklyWorkingSets: number;
   plannedWeeklyOptionalSets: number;
@@ -105,6 +119,7 @@ export type TrainingAnalyticsReport = {
   byDay: DayComplianceSummary[];
   skippedExercises: SkippedExerciseInsight[];
   keyLifts: KeyLiftProgression[];
+  exerciseDirectory: ExerciseDirectoryEntry[];
   totals: {
     sessionsCompleted: number;
     workingSetsCompleted: number;
@@ -430,31 +445,89 @@ export function buildTrainingAnalytics({
     }
   }
 
-  const keyLifts: KeyLiftProgression[] = [...byLift.values()]
-    .map(({ displayName, sessions: liftSessions }) => {
-      const latest = liftSessions.at(-1)!;
-      const first = liftSessions[0]!;
-      const allTimeTop = Math.max(...liftSessions.map((s) => s.topWeightKg));
-      const priorTop = liftSessions.length > 1 ? Math.max(...liftSessions.slice(0, -1).map((s) => s.topWeightKg)) : 0;
-      const bestOverall = liftSessions.reduce((best, curr) => (curr.topWeightKg >= best.topWeightKg ? curr : best), first);
-      const e1rmDelta =
-        latest.bestE1rmKg != null && first.bestE1rmKg != null && liftSessions.length > 1
-          ? Math.round((latest.bestE1rmKg - first.bestE1rmKg) * 10) / 10
-          : null;
+  const allLoggedLifts = [...byLift.entries()].map(([identity, { displayName, sessions: liftSessions }]) => {
+    const latest = liftSessions.at(-1)!;
+    const first = liftSessions[0]!;
+    const allTimeTop = Math.max(...liftSessions.map((s) => s.topWeightKg));
+    const priorTop = liftSessions.length > 1 ? Math.max(...liftSessions.slice(0, -1).map((s) => s.topWeightKg)) : 0;
+    const bestOverall = liftSessions.reduce((best, curr) => (curr.topWeightKg >= best.topWeightKg ? curr : best), first);
+    const bestE1rmKg = liftSessions.reduce<number | null>(
+      (best, curr) => (curr.bestE1rmKg != null && (best == null || curr.bestE1rmKg > best) ? curr.bestE1rmKg : best),
+      null
+    );
+    const e1rmDelta =
+      latest.bestE1rmKg != null && first.bestE1rmKg != null && liftSessions.length > 1
+        ? Math.round((latest.bestE1rmKg - first.bestE1rmKg) * 10) / 10
+        : null;
 
-      return {
-        exerciseName: displayName,
-        sessionsCount: liftSessions.length,
-        topWeightKg: allTimeTop,
-        bestSetLabel: bestOverall.bestSetLabel,
-        latestE1rmKg: latest.bestE1rmKg,
-        e1rmDeltaKg: e1rmDelta,
-        lastLoggedDate: latest.date,
-        isRecentPR: liftSessions.length > 1 && latest.topWeightKg > priorTop,
-      };
-    })
+    return {
+      identity,
+      exerciseName: displayName,
+      sessionsCount: liftSessions.length,
+      topWeightKg: allTimeTop,
+      bestSetLabel: bestOverall.bestSetLabel,
+      bestE1rmKg,
+      latestE1rmKg: latest.bestE1rmKg,
+      e1rmDeltaKg: e1rmDelta,
+      lastLoggedDate: latest.date,
+      isRecentPR: liftSessions.length > 1 && latest.topWeightKg > priorTop,
+    };
+  });
+
+  const keyLifts: KeyLiftProgression[] = [...allLoggedLifts]
     .sort((a, b) => b.sessionsCount - a.sessionsCount || b.topWeightKg - a.topWeightKg)
-    .slice(0, 12);
+    .slice(0, 12)
+    .map((lift) => ({
+      exerciseName: lift.exerciseName,
+      sessionsCount: lift.sessionsCount,
+      topWeightKg: lift.topWeightKg,
+      bestSetLabel: lift.bestSetLabel,
+      latestE1rmKg: lift.latestE1rmKg,
+      e1rmDeltaKg: lift.e1rmDeltaKg,
+      lastLoggedDate: lift.lastLoggedDate,
+      isRecentPR: lift.isRecentPR,
+    }));
+
+  // Full searchable PR Wall & Exercise Directory (all logged exercises + current programme exercises)
+  const planIdentities = new Map<string, string>();
+  for (const day of DEFAULT_WORKOUT_PLAN) {
+    for (const ex of day.exercises) {
+      if (!isLoggableTrainingExercise(ex) || isContinuousTrainingExercise(ex.exerciseName)) continue;
+      const id = previousPerformanceIdentity(ex.exerciseName);
+      if (!planIdentities.has(id)) planIdentities.set(id, ex.exerciseName);
+    }
+  }
+  const loggedIdentities = new Set(allLoggedLifts.map((l) => l.identity));
+  const exerciseDirectory: ExerciseDirectoryEntry[] = [
+    ...allLoggedLifts.map((lift) => ({
+      exerciseName: lift.exerciseName,
+      muscleGroup: classifyMuscleGroup(lift.exerciseName),
+      sessionsCount: lift.sessionsCount,
+      topWeightKg: lift.topWeightKg,
+      bestSetLabel: lift.bestSetLabel,
+      bestE1rmKg: lift.bestE1rmKg,
+      latestE1rmKg: lift.latestE1rmKg,
+      e1rmDeltaKg: lift.e1rmDeltaKg,
+      lastLoggedDate: lift.lastLoggedDate,
+      isRecentPR: lift.isRecentPR,
+      inCurrentPlan: planIdentities.has(lift.identity),
+    })),
+    ...[...planIdentities.entries()]
+      .filter(([id]) => !loggedIdentities.has(id))
+      .map(([, name]) => ({
+        exerciseName: name,
+        muscleGroup: classifyMuscleGroup(name),
+        sessionsCount: 0,
+        topWeightKg: 0,
+        bestSetLabel: "Not logged yet",
+        bestE1rmKg: null,
+        latestE1rmKg: null,
+        e1rmDeltaKg: null,
+        lastLoggedDate: null,
+        isRecentPR: false,
+        inCurrentPlan: true,
+      })),
+  ].sort((a, b) => b.sessionsCount - a.sessionsCount || b.topWeightKg - a.topWeightKg || a.exerciseName.localeCompare(b.exerciseName));
 
   const totalCompletedSets = weeks.reduce((sum, w) => sum + w.completedWorkingSets, 0);
   const totalCompletedFlows = weeks.reduce((sum, w) => sum + w.completedFlows, 0);
@@ -474,6 +547,7 @@ export function buildTrainingAnalytics({
     byDay,
     skippedExercises,
     keyLifts,
+    exerciseDirectory,
     totals: {
       sessionsCompleted: totalSessions,
       workingSetsCompleted: totalCompletedSets,

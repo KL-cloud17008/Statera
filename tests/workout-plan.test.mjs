@@ -544,6 +544,69 @@ test("custom exercise library stays available without changing active plan const
   }
 });
 
+test("2026-12-05 resolves to the one-off Saturday catch-up session while 2026-12-12 and Full Plan remain Rest", () => {
+  const oneOff = loadTypescriptModule("src/lib/one-off-workout-plans.ts");
+  const preview = loadTypescriptModule("src/lib/plan-preview.ts");
+  const { getExerciseFormGuide } = loadTypescriptModule("src/lib/exercise-form-guides.ts");
+
+  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 6), undefined);
+  assert.equal(preview.getPlanDay(6), null);
+  assert.equal(preview.getPlanDayForDate("2026-12-12"), null);
+  assert.equal(preview.getPlanDayForDate("2026-11-28"), null);
+  assert.equal(oneOff.getOneOffWorkoutDayForDate("2026-12-12"), null);
+
+  const dec5 = preview.getPlanDayForDate("2026-12-05");
+  assert.ok(dec5);
+  assert.equal(dec5.dayOfWeek, 6);
+  assert.match(dec5.sessionName, /Saturday catch-up/i);
+
+  assert.deepEqual(
+    Array.from(dec5.exercises, (e) => [e.exerciseName, e.sets, Boolean(workoutPlan.isOptionalPlanExercise(e))]),
+    [
+      ["C1 Pendulum Squat", 3, false],
+      ["High-to-Low Cable Chest Press", 2, false],
+      ["C2 Seated Leg Curl", 2, false],
+      ["Machine Glute Kickback", 2, false],
+      ["Kettlebell Farmer Walk", 2, true],
+      ["C1 Seated Leg Extension", 1, true],
+      ["Seated Straight-Leg Calf Machine", 1, true],
+      ["Hip Adduction Machine", 1, true],
+      ["Hip Abduction Machine", 1, true],
+      ["Cable Lateral Raise", 2, true],
+      ["E1 Seated Machine Preacher Curl", 2, true],
+      ["Triceps Pressdown", 2, true],
+      ["Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", 8, false],
+      ["Rotary Torso Machine", 9, false],
+      ["Back Extension Machine", 2, true],
+      [KETTLEBELL_FLOWS.fridayWarrior, 1, true],
+    ]
+  );
+
+  const nonFlow = dec5.exercises.filter((e) => !isContinuousTrainingExercise(e.exerciseName));
+  const mandatorySets = nonFlow
+    .filter((e) => !workoutPlan.isOptionalPlanExercise(e))
+    .reduce((sum, e) => sum + e.sets, 0);
+  const optionalSets = nonFlow
+    .filter((e) => workoutPlan.isOptionalPlanExercise(e))
+    .reduce((sum, e) => sum + e.sets, 0);
+  assert.equal(mandatorySets, 26);
+  assert.equal(optionalSets, 14);
+  assert.equal(mandatorySets + optionalSets, 40);
+  assert.equal(dec5.exercises.filter((e) => isContinuousTrainingExercise(e.exerciseName)).length, 1);
+
+  for (const ex of dec5.exercises) {
+    assert.ok(getExerciseFormGuide(ex.exerciseName), `Form guide missing for ${ex.exerciseName}`);
+    if (workoutPlan.isOptionalPlanExercise(ex)) {
+      // Ensure DB-hydrated rows (where optional field is absent) still resolve as optional
+      assert.equal(
+        workoutPlan.isOptionalPlanExercise({ exerciseName: ex.exerciseName, cues: ex.cues }),
+        true,
+        `${ex.exerciseName} must remain optional when hydrated from DB cues`
+      );
+    }
+  }
+});
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

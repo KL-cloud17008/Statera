@@ -11,6 +11,7 @@ export type WorkoutSessionMeta = {
   planContentHash?: string;
   generatedAt?: string;
   dayOfWeek?: number;
+  oneOffDate?: string;
   workoutPlanId?: string;
   retainedExerciseNames?: string[];
   swaps?: SessionExerciseSwap[];
@@ -42,6 +43,7 @@ export function parseWorkoutSessionMeta(notes: string | null | undefined): Worko
         typeof parsed.planContentHash === "string" ? parsed.planContentHash : undefined,
       generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : undefined,
       dayOfWeek: typeof parsed.dayOfWeek === "number" ? parsed.dayOfWeek : undefined,
+      oneOffDate: typeof parsed.oneOffDate === "string" ? parsed.oneOffDate : undefined,
       workoutPlanId: typeof parsed.workoutPlanId === "string" ? parsed.workoutPlanId : undefined,
     };
   } catch {

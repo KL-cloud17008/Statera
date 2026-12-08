@@ -1,0 +1,275 @@
+import {
+  FRIDAY_TRICEPS_EXERCISE,
+  type DefaultPlanExercise,
+  type DefaultWorkoutDay,
+} from "@/lib/default-workout-plan";
+import { KETTLEBELL_FLOWS } from "@/lib/training-session";
+
+export const SATURDAY_DEC_5_2026_DATE = "2026-12-05";
+export const SATURDAY_DEC_5_2026_PLAN_ID = "one-off-plan:2026-12-05";
+export const SATURDAY_DEC_5_2026_SESSION_NAME =
+  "Saturday catch-up — Missed week sets & carries (5 Dec)";
+
+function catchUpExercise(
+  exerciseName: string,
+  sets: number,
+  reps: string,
+  restSeconds: number,
+  targetRPE: string,
+  cues: string,
+  supersetGroup: string | null = null,
+  exerciseType = "WORKING",
+  optional?: boolean
+): DefaultPlanExercise {
+  return {
+    exerciseName,
+    sets,
+    reps,
+    tempo: "controlled",
+    restSeconds,
+    targetRPE,
+    cues,
+    supersetGroup,
+    exerciseType,
+    ...(optional ? { optional: true } : {}),
+  };
+}
+
+/**
+ * Date-scoped one-off catch-up session for Saturday, 5 December 2026 covering
+ * every missed and reduced-volume exercise from Sun 29 Nov – Fri 4 Dec 2026:
+ * - 26 mandatory priority compound, glute, and core sets
+ * - 14 optional overflow isolation, carry, and lower-back sets (`optional: true`)
+ * - 1 timed continuous kettlebell flow (`Kettlebell Warrior Flow`)
+ * Regular Saturdays (`2026-12-12` onward) and Full Plan remain Complete Rest.
+ */
+export const SATURDAY_DEC_5_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
+  dayOfWeek: 6,
+  sessionName: SATURDAY_DEC_5_2026_SESSION_NAME,
+  exercises: [
+    // 1. Priority compounds & glutes (mandatory)
+    catchUpExercise(
+      "C1 Pendulum Squat",
+      3,
+      "4-6",
+      120,
+      "6-7",
+      "Missed Monday main quad compound (3 sets). Ramp up with lighter sets first, set the safeties, and keep both feet flat. Swap to Goblet Squat or Leg Press in Adjust slot if busy.",
+      null,
+      "WORKING"
+    ),
+    catchUpExercise(
+      "High-to-Low Cable Chest Press",
+      2,
+      "8-12",
+      0,
+      "7",
+      "Missed Friday chest press (2 sets). Start with pulleys above shoulder height, press forwards and down with a steady stance, then move straight to seated leg curls.",
+      "Press & hamstrings",
+      "WORKING"
+    ),
+    catchUpExercise(
+      "C2 Seated Leg Curl",
+      2,
+      "8-12",
+      90,
+      "7",
+      "Missed Wednesday hamstring curls (2 sets). Align your knees with the pivot, keep your thighs down, lower under control, and rest 90 seconds after each pair.",
+      "Press & hamstrings",
+      "WORKING"
+    ),
+    catchUpExercise(
+      "Machine Glute Kickback",
+      2,
+      "8-12 per leg",
+      60,
+      "6-7",
+      "Missed Friday glute work (2 sets). Follow the machine's setup placard, keep your hips square, and train both legs before resting 60 seconds.",
+      null,
+      "ACCESSORY"
+    ),
+
+    // 2. Overflow carries & isolation accessories (optional: true so mandatory volume stays 26 sets)
+    catchUpExercise(
+      "Kettlebell Farmer Walk",
+      2,
+      "60 sec",
+      60,
+      "6-7",
+      "Optional overflow carry rounds from Sunday (3 of 5 completed; tomorrow's Sunday plan also has 4 rounds). Log load per hand in kg. Skip if sole or ankle pain reaches 3/10, gait changes, or symptoms increase.",
+      null,
+      "TIMED",
+      true
+    ),
+    catchUpExercise(
+      "C1 Seated Leg Extension",
+      1,
+      "8-12",
+      0,
+      "6-7",
+      "Optional overflow quad isolation missed Wednesday (1 set). Keep your hips on the pad, lift smoothly, and move straight into the seated calf set.",
+      "Quad & calf",
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      "Seated Straight-Leg Calf Machine",
+      1,
+      "8-12",
+      75,
+      "5-6",
+      "Optional overflow calf set from Wednesday (1 of 2 completed). Use a seated straight-leg or bent-knee calf machine with smooth reps. Skip if sole or ankle pain is 3/10 or higher, increasing, or worse afterwards.",
+      "Quad & calf",
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      "Hip Adduction Machine",
+      1,
+      "8-12",
+      0,
+      "5-6",
+      "Optional overflow light Friday hip set (1 set). Use a lighter load than on leg day and move smoothly into abduction.",
+      "Light hips",
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      "Hip Abduction Machine",
+      1,
+      "8-12",
+      45,
+      "5-6",
+      "Optional overflow light Friday hip set (1 set). Keep your pelvis still, leave at least four reps in reserve, and rest 45 seconds.",
+      "Light hips",
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      "Cable Lateral Raise",
+      2,
+      "10-12 per arm",
+      60,
+      "7",
+      "Optional overflow side-delt sets missed Tuesday (2 sets). Raise out and slightly forward with a steady torso; train both arms before resting 60 seconds.",
+      null,
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      "E1 Seated Machine Preacher Curl",
+      2,
+      "8-12",
+      0,
+      "7",
+      "Optional overflow biceps sets missed Wednesday (2 sets). Support your upper arms on the pad, curl smoothly, and alternate with triceps pressdowns.",
+      "Arms",
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      FRIDAY_TRICEPS_EXERCISE,
+      2,
+      "8-12",
+      60,
+      "7",
+      "Optional overflow triceps sets missed Friday (2 sets). Choose a straight bar or rope in the variation picker, keep elbows steady, and rest 60 seconds after each Arms pair.",
+      "Arms",
+      "ACCESSORY",
+      true
+    ),
+
+    // 3. Core (mandatory) & lower-back / continuous flow finishers last (back-pain gated)
+    catchUpExercise(
+      "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch",
+      8,
+      "8-12",
+      0,
+      "8",
+      "Catch-up for 8 missed crunch sets across Sunday (3), Tuesday (2) and Thursday (3). Use either the abdominal crunch machine or a plate-weighted decline bench crunch (20–25 kg plate if controlled; log plate weight in kg, or 0 kg for bodyweight) and alternate with rotary torso. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+      "Core",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Rotary Torso Machine",
+      9,
+      "10-12 per side",
+      60,
+      "7",
+      "Catch-up for 9 missed rotary torso sets across Sunday (3), Tuesday (3) and Thursday (3). Rotate under control with a steady pelvis and train both sides before resting 60 seconds after each Core pair. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+      "Core",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Back Extension Machine",
+      2,
+      "8-12",
+      75,
+      "6-7",
+      "Optional overflow back extension sets from Sunday (1) and Thursday (1) — tomorrow's Sunday session also includes 2 sets. Use a controlled load leaving 3–4 clean reps in reserve. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+      null,
+      "ACCESSORY",
+      true
+    ),
+    catchUpExercise(
+      KETTLEBELL_FLOWS.fridayWarrior,
+      1,
+      "Up to 5 min · self-paced",
+      0,
+      "5-6",
+      "Optional continuous finisher missed Friday: flow from two-hand swings to goblet squats to two-hand floor presses with one light bell (use kettlebell deadlifts if learning the swing). Pause as needed and log bell weight and total time once. Skip if lower-back pain is 3/10 or higher.",
+      null,
+      "TIMED",
+      true
+    ),
+  ],
+};
+
+const ONE_OFF_PLANS_BY_DATE: Record<string, { planId: string; day: DefaultWorkoutDay }> = {
+  [SATURDAY_DEC_5_2026_DATE]: {
+    planId: SATURDAY_DEC_5_2026_PLAN_ID,
+    day: SATURDAY_DEC_5_2026_CATCH_UP_PLAN,
+  },
+};
+
+export function getOneOffWorkoutDayForDate(dateStr: string): DefaultWorkoutDay | null {
+  return ONE_OFF_PLANS_BY_DATE[dateStr]?.day ?? null;
+}
+
+export function getOneOffPlanIdForDate(dateStr: string): string | null {
+  return ONE_OFF_PLANS_BY_DATE[dateStr]?.planId ?? null;
+}
+
+export function parseOneOffPlanDateFromId(planId: string): string | null {
+  for (const [dateStr, entry] of Object.entries(ONE_OFF_PLANS_BY_DATE)) {
+    if (entry.planId === planId) return dateStr;
+  }
+  return null;
+}
+
+export function buildOneOffPlanPreview(dateStr: string) {
+  const entry = ONE_OFF_PLANS_BY_DATE[dateStr];
+  if (!entry) return null;
+  return {
+    id: entry.planId,
+    dayOfWeek: entry.day.dayOfWeek,
+    sessionName: entry.day.sessionName,
+    weekNumber: 1,
+    isActive: false,
+    exercises: entry.day.exercises.map((exercise, index) => ({
+      id: `${entry.planId}:${index}`,
+      workoutPlanId: entry.planId,
+      exerciseName: exercise.exerciseName,
+      sets: exercise.sets,
+      reps: exercise.reps,
+      tempo: exercise.tempo,
+      restSeconds: exercise.restSeconds,
+      targetRPE: exercise.targetRPE,
+      cues: exercise.cues,
+      supersetGroup: exercise.supersetGroup,
+      exerciseType: exercise.exerciseType,
+      optional: exercise.optional,
+      sortOrder: index,
+    })),
+  };
+}

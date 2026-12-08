@@ -164,6 +164,7 @@ details[open] > summary.flex::after { content: "−"; }
 
   body {
     min-height: 100vh;
+    overflow-x: clip;
     background-color: var(--surface-canvas);
     color: var(--text-primary);
     font-family: var(--font-family-sans);
@@ -602,6 +603,11 @@ details[open] > summary.flex::after { content: "−"; }
   @media (max-width: 767px) {
     [data-slot=button] { min-height:var(--layout-touch-target); }
     [data-slot=input], [data-slot=select-trigger] { min-height:var(--layout-touch-target); font-size:1rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="button"]:not(:disabled):active {
+      transform: scale(0.985);
+    }
   }
   :where(input,textarea,select,button,a) { scroll-margin-block:6rem; }
 }

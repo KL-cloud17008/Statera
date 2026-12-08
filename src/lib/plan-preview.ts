@@ -1,5 +1,6 @@
 import { DEFAULT_WORKOUT_PLAN, isOptionalPlanExercise, type DefaultWorkoutDay } from "@/lib/default-workout-plan";
 import { parseDate } from "@/lib/dates";
+import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
 export type PlanDayStats = {
@@ -20,6 +21,10 @@ export const DAY_NAMES = [
 
 export function getPlanDay(dayOfWeek: number): DefaultWorkoutDay | null {
   return DEFAULT_WORKOUT_PLAN.find((day) => day.dayOfWeek === dayOfWeek) ?? null;
+}
+
+export function getPlanDayForDate(dateStr: string, dayOfWeek?: number): DefaultWorkoutDay | null {
+  return getOneOffWorkoutDayForDate(dateStr) ?? getPlanDay(dayOfWeek ?? parseDate(dateStr).getDay());
 }
 
 /**

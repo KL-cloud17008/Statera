@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, LogOut, Search } from "lucide-react";
+import { ArrowRight, LogOut, Moon, Search, Sun } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { NAV_ITEMS } from "@/components/layout/nav-items";
 import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/command-events";
+import { useTheme } from "@/components/layout/ThemeProvider";
 import { cn } from "@/lib/utils";
 import { routeTone } from "@/lib/presentation";
 import { bindOfflineWorkoutAccount } from "@/lib/offline-workout";
@@ -26,6 +27,7 @@ const SECTION_HEADINGS: Record<string, string> = {
 
 export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessionIndicator }) {
   const pathname = usePathname();
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-rule bg-raised md:flex">
@@ -116,6 +118,24 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
           </Link>
         </div>
       ) : null}
+
+      <div className="shrink-0 border-t border-rule">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          className="flex min-h-11 w-full items-center justify-between gap-3 px-5 text-row text-secondary transition-colors duration-(--duration-fast) ease-(--ease-out) hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+        >
+          <span className="flex items-center gap-3">
+            {resolvedTheme === "dark" ? (
+              <Sun className="size-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <Moon className="size-4 shrink-0 text-tertiary" strokeWidth={1.75} aria-hidden />
+            )}
+            <span>{resolvedTheme === "dark" ? "Light mode" : "Dark mode"}</span>
+          </span>
+        </button>
+      </div>
 
       <form action={signOut} onSubmit={() => bindOfflineWorkoutAccount(null)} className="shrink-0 border-t border-rule">
         <button
