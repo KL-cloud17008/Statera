@@ -19,16 +19,28 @@ export type DefaultWorkoutDay = {
   exercises: DefaultPlanExercise[];
 };
 
+export type RestDayGuidanceInfo = {
+  dayOfWeek: number;
+  eyebrow: string;
+  title: string;
+  shortLabel: string;
+  description: string;
+  details: readonly string[];
+};
+
 export const NEXT_WEEK_TAPER_TITLE = "Revised Training Programme";
-export const DEFAULT_WORKOUT_PLAN_VERSION = "six-day-sun-fri-v27";
+export const DEFAULT_WORKOUT_PLAN_VERSION = "five-day-mon-thu-sat-v28";
 export const ADJUSTED_WEEK_HEADER_COPY =
-  "Sunday through Friday, structured so every gym session finishes cleanly within a 30–45 minute window, with Saturday off. Work and commuting steps count towards total foot load.";
-export const SUNDAY_ACCESSORY_TITLE = "Sunday accessories — Farmer walks, glutes and abs";
-export const LOWER_A_TAPER_TITLE = "Lower A — Walking lunges, calves and triceps";
-export const UPPER_A_TITLE = "Upper A — Chest press, pulldowns, row and abs";
-export const LOWER_B_TAPER_TITLE = "Lower B — Bulgarian split squat, calves and biceps";
-export const UPPER_B_TITLE = "Upper B — Incline chest press, T-bar row, arms and abs";
-export const UPPER_ACCESSORY_TITLE = "Upper C — Chest, rear delts, triceps and hips";
+  "Monday through Thursday (35–42 min before 11:00 AM) plus a combined Saturday session (~45 min). Friday and Sunday are Rest & Recovery (optional sauna only, zero lifting).";
+export const LOWER_A_TAPER_TITLE = "Lower A — Walking lunges, squat and hamstrings";
+export const UPPER_A_TITLE = "Upper A — Chest press, back, delts and abs";
+export const LOWER_B_TAPER_TITLE = "Lower B — Bulgarian split squat, squat, glutes and biceps";
+export const UPPER_B_TITLE = "Upper B — Incline chest, T-bar row, arms, side delts and abs";
+export const SATURDAY_COMBINED_TITLE = "Combined Upper C — Glutes, carries, arms & abs";
+export const UPPER_ACCESSORY_TITLE = SATURDAY_COMBINED_TITLE;
+export const SUNDAY_ACCESSORY_TITLE = "Rest & Recovery — Sauna Only";
+export const REST_SAUNA_TITLE = "Rest & Recovery — Sauna Only";
+
 export const FRIDAY_TRICEPS_EXERCISE = "Triceps Pressdown";
 export const LEGACY_FRIDAY_TRICEPS_EXERCISE = "Triceps Pressdown or Overhead Extension";
 export const FRIDAY_TRICEPS_VARIATIONS = [
@@ -39,15 +51,82 @@ export const LEGACY_FRIDAY_TRICEPS_VARIATIONS = [
   ...FRIDAY_TRICEPS_VARIATIONS,
   "Straight-bar overhead cable extension",
 ] as const;
+
+export const SQUAT_COMPOUND_VARIATIONS = [
+  "Pendulum Squat",
+  "Goblet Squat",
+  "Hack Squat",
+  "Leg Press",
+  "Heels-Elevated Dumbbell Squat",
+] as const;
+
+export const SQUAT_COMPOUND_VARIATION_LABELS: Readonly<Record<(typeof SQUAT_COMPOUND_VARIATIONS)[number], string>> = {
+  "Pendulum Squat": "Pendulum Squat (default — full time · 4–6 reps)",
+  "Goblet Squat": "Goblet Squat (short on time · 8–12 reps)",
+  "Hack Squat": "Hack Squat",
+  "Leg Press": "Leg Press",
+  "Heels-Elevated Dumbbell Squat": "Heels-Elevated Dumbbell Squat",
+};
+
+export const GLUTE_KICKBACK_VARIATIONS = [
+  "Machine Glute Kickback",
+  "Hip Thrust Machine",
+] as const;
+
 export const LOWER_B_BACK_PAIN_READINESS_NOTE =
   "If lower-back pain is 3/10 or higher, skip overhead presses, loaded crunches, loaded torso rotations, kettlebell flows and machine back extensions. Stop any movement that makes symptoms worse.";
 export const BACK_PAIN_STOP_RULE =
   "Stop for symptoms travelling down a leg, new weakness, numbness or tingling. Seek medical evaluation for new bowel or bladder changes, fever or trauma-related pain.";
 
 export const LOWER_BODY_WARMUP =
-  "Start with 1–2 easy lying leg curl sets of 8–10. After the working curl and hip machines, do one easy round of 4 bodyweight walking lunge steps, 4 supported Bulgarian split squats and 4 reverse lunges per leg. Begin working sets once your gait and balance feel steady. Ramp up with one or two lighter feeler sets before your top working weight.";
+  "Do one easy round of 4 bodyweight walking lunge steps, 4 supported Bulgarian split squats and 4 reverse lunges per leg before your opening lower-body compounds. Begin working sets once your gait and balance feel steady, and ramp up with one or two lighter feeler sets before your top working weight.";
 export const PULLDOWN_GRIP_FALLBACK =
-  "Use a different close-grip handle and a load you can control for 8–12 reps. If that handle is unavailable, use a comfortable shoulder-width reverse grip and log it in notes. On a short day, keep the wide-grip work and abs and skip this second grip if needed.";
+  "Use a comfortable overhand grip slightly wider than shoulder width and pull smoothly towards your upper chest. If the wide bar is unavailable, use a comfortable neutral-grip handle and note it.";
+
+const REST_DAY_GUIDANCE: Record<number, RestDayGuidanceInfo> = {
+  5: {
+    dayOfWeek: 5,
+    eyebrow: "Rest & Recovery",
+    title: REST_SAUNA_TITLE,
+    shortLabel: "Sauna only",
+    description:
+      "No lifting today. Optional sauna 15–20 min only if time permits before your late shift.",
+    details: [
+      "Zero lifting scheduled — recover between Thursday Upper B and Saturday Combined Upper C.",
+      "Sauna (15–20 min) is strictly optional and only if time permits before work. Rehydrate with electrolytes afterwards.",
+      "Use gentle mobility only if it improves foot, ankle, hip, or lower-back comfort.",
+    ],
+  },
+  0: {
+    dayOfWeek: 0,
+    eyebrow: "Rest & Recovery",
+    title: REST_SAUNA_TITLE,
+    shortLabel: "Sauna only",
+    description:
+      "Sleep in and recover after Saturday. Optional sauna 15–20 min only if time permits before 12:30 PM work.",
+    details: [
+      "Zero lifting scheduled — prioritize sleep and recovery after Saturday's combined session before Monday Lower A.",
+      "Sauna (15–20 min) is strictly optional and only if time permits before your 12:30 PM shift.",
+      "Use gentle mobility only if it improves foot, ankle, hip, or lower-back comfort.",
+    ],
+  },
+};
+
+export function getRestDayInfo(dayOfWeek: number): RestDayGuidanceInfo {
+  return (
+    REST_DAY_GUIDANCE[dayOfWeek] ?? {
+      dayOfWeek,
+      eyebrow: "Rest & Recovery",
+      title: REST_SAUNA_TITLE,
+      shortLabel: "Rest",
+      description: "No lifting scheduled today. Optional sauna or gentle recovery mobility only if time permits.",
+      details: [
+        "No lifting scheduled today.",
+        "Optional sauna or gentle mobility only if it improves comfort.",
+      ],
+    }
+  );
+}
 
 function isOverheadPressExercise(exerciseName: string) {
   return /overhead press|shoulder press/i.test(exerciseName);
@@ -84,19 +163,19 @@ export function isOptionalPlanExercise(exercise: {
 }
 
 export const PROGRESSIVE_OVERLOAD_RULES = [
-  "Main lifts use 4–6 working reps with 105–120 seconds of rest so every session fits a 40-minute window without cutting main-lift sets. Use the smallest load increase once all sets reach 6 with at least two clean reps in reserve. For accessories, reach the top of the listed range on every set at the target effort before adding load.",
-  "RPE 7 is approximately three clean repetitions in reserve. Leave room in the tank on work days.",
-  "For crunches and rotary torso on Sunday, Tuesday and Thursday, alternate them in the Core superset and rest 60 seconds after each pair. On the decline bench, log the plate weight in kg, or 0 kg for bodyweight.",
-  "For Friday's kettlebell flow, move at a controlled pace with a light bell and log the total time once. Skip cleanly if short on time.",
-  "For farmer walks, keep the 60-second duration across 4 rounds with 60 seconds rest once your gait stays normal and symptoms are steady the following morning.",
-  "On Monday and Wednesday, Goblet Squat is an optional quad finisher paired with seated calves (90 seconds rest after calves). Log it when time and energy allow, or skip straight to calves on tight mornings.",
+  "Opening compounds stay at 3 full working sets with 105–120 seconds rest so weekday sessions finish cleanly in 35–42 minutes before 11:00 AM. Use the smallest load increase once all sets reach the top of the range with at least two clean reps in reserve.",
+  "RPE 7 is approximately three clean repetitions in reserve. Leave room in the tank on long shift days.",
+  "On Monday and Wednesday, C1 / B3 Pendulum Squat / Goblet Squat is a mandatory 3-set compound paired with seated calves (105s rest after calves). Use Pendulum Squat (4–6 reps) when you have time, Goblet Squat (8–12 reps) when short on time, or pick Hack Squat, Leg Press, or Heels-Elevated Dumbbell Squat.",
+  "For crunches and rotary torso on Tuesday, Thursday and Saturday, alternate them in the Core superset and rest 60 seconds after each pair (14 total weekly core sets). On the decline bench, log only the plate weight in kg (0 kg for bodyweight).",
+  "Back Extension Machine (2 sets) and Kettlebell Farmer Walk (3 × 60s rounds) live on Saturday only so your lower back and grip recover cleanly across Monday–Thursday shifts.",
+  "On Saturday, Kettlebell Warrior Flow is an optional self-paced finisher (up to 5 minutes with one light bell). Skip cleanly if short on time.",
 ] as const;
 
 export const FOOT_LOAD_RULES = [
   "Pain 0–2/10: acceptable only if stable.",
   "Pain 3/10: continue only if stable, gait and form stay normal, and symptoms settle, subject to the stricter calf and carry rule.",
   "Skip loaded carries and calves with sole or ankle pain at 3/10 or higher, increasing pain, altered gait, or symptoms worse afterwards or the following morning.",
-  "Keep calf work seated. Use controlled reps without bouncing or forcing the bottom stretch.",
+  "Keep calf work seated (4 sets/wk total given 11+ hrs/day on your feet). Use controlled reps without bouncing or forcing the bottom stretch.",
   "Stop for sharp pain, limping, swelling, warmth, numbness, tingling, weakness, or new persistent worsening or rest pain.",
 ] as const;
 
@@ -108,32 +187,31 @@ export const BACK_PAIN_RULES = [
 ] as const;
 
 export const WEEKLY_SET_SUMMARY = [
-  "Quads: 8 mandatory sets from walking lunges, supported Bulgarian split squats and leg extensions, plus 4 optional goblet squat sets.",
-  "Hamstrings: 6 curl sets. Calves: up to 4 seated sets.",
-  "Hips: 4 machine glute kickback sets per leg plus lunge and split-squat work. Adduction and abduction: 4 sets each, including a light Friday set each.",
-  "Chest: 11 sets. Vertical pulls: 3 wide-grip pulldown sets. Supported rows: 5 sets.",
-  "Side delts: 4 direct sets. Rear delts: 5 direct sets plus rows. Front delts work in the chest presses.",
-  "Biceps: 4 dedicated sets. Triceps: 6 dedicated sets. Forearms and grip: 2 reverse EZ curl sets plus 4 farmer walk rounds.",
-  "Core: 9 abdominal crunch sets (machine or plate-weighted decline bench) and 9 rotary torso machine sets across Sunday, Tuesday and Thursday in Core supersets.",
-  "Friday: Up to 5 minutes of kettlebell swings, goblet squats and floor presses as an optional continuous finisher. Use deadlifts if you are learning the swing.",
-  "Lower back: 6 direct back extension machine sets — 2 on Sunday, 2 on Tuesday and 2 on Thursday.",
+  "Quads: 12 mandatory sets across walking lunges (3), supported Bulgarian split squats (3) and Pendulum / Goblet Squat (3 Mon + 3 Wed).",
+  "Glutes & hips: 10 direct glute sets (6 machine glute kickback + 4 hip abduction) plus 6 compound lunge/split-squat sets (16 total) and 2 hip adduction sets.",
+  "Hamstrings & calves: 4 seated leg curl sets (2 Mon + 2 Wed) and 4 seated calf sets (2 Mon + 2 Wed) to respect 11+ hrs/day on your feet.",
+  "Chest & back: 9 chest sets (3 flat press, 3 incline press, 3 chest fly) and 8 back sets (3 wide-grip pulldown, 2 chest-supported row, 3 T-bar row).",
+  "Shoulders: 6 direct side-delt cable lateral raise sets (3 Tue + 3 Thu) and 5 rear-delt reverse pec deck sets (2 Tue + 3 Sat).",
+  "Arms & grip: 7 biceps/forearm sets (2 preacher curl, 3 Bayesian curl, 2 reverse EZ-bar curl), 4 direct triceps sets (2 overhead extension, 2 pressdown), and 3 Saturday farmer walk rounds.",
+  "Core: 14 supersetted sets across Tuesday (5), Thursday (5) and Saturday (4) — 8 abdominal crunch sets and 6 rotary torso sets.",
+  "Lower back & finisher: 2 Saturday-only back extension machine sets plus 1 optional Saturday Kettlebell Warrior Flow (up to 5 min).",
 ] as const;
 
 export const DEFAULT_WORKOUT_PLAN_NOTES = [
   ADJUSTED_WEEK_HEADER_COPY,
   "Training loads in kg; bodyweight remains canonical in lb.",
-  "Lower days: one working lying curl set follows the warm-up. Goblet squat is an optional quad superset with calves when time and energy allow.",
-  "Main opening lifts stay at 3 full working sets; accessory supersets keep sessions inside 30–45 minutes.",
+  "Monday–Thursday sessions target 35–42 minutes so you leave comfortably before 11:00 AM.",
+  "Friday and Sunday are Rest & Recovery — Sauna Only (optional 15–20 min sauna only if time permits; zero lifting).",
 ] as const;
 
 export const DEFAULT_WEEKLY_RHYTHM = [
-  `Sunday: ${SUNDAY_ACCESSORY_TITLE}`,
   `Monday: ${LOWER_A_TAPER_TITLE}`,
   `Tuesday: ${UPPER_A_TITLE}`,
   `Wednesday: ${LOWER_B_TAPER_TITLE}`,
   `Thursday: ${UPPER_B_TITLE}`,
-  `Friday: ${UPPER_ACCESSORY_TITLE}`,
-  "Saturday: Complete Rest",
+  `Friday: ${REST_SAUNA_TITLE}`,
+  `Saturday: ${SATURDAY_COMBINED_TITLE}`,
+  `Sunday: ${REST_SAUNA_TITLE}`,
 ] as const;
 
 function exercise(
@@ -161,69 +239,39 @@ function exercise(
   };
 }
 
-const lyingCurl = exercise(
-  "Lying Leg Curl",
-  1,
-  "8-12",
-  60,
-  "6-7",
-  "Ramp up with one or two easy sets first. Keep hips on the pad. Leave at least three reps in reserve and recover before the next movement."
-);
 const hipAdduction = exercise(
   "Hip Adduction Machine",
   2,
   "8-12",
   0,
   "5-6",
-  "Start with a comfortable width. Move smoothly into abduction and keep both movements easy enough for the rest of the session.",
+  "Start with a comfortable width. Move smoothly into abduction and keep both movements controlled to open the session.",
   "Hips"
 );
+
 const hipAbduction = exercise(
   "Hip Abduction Machine",
   2,
   "8-12",
   45,
   "5-6",
-  "Keep your pelvis still. Rest 45 seconds after each pair, then do your bodyweight lunge warm-up.",
+  "Keep your pelvis still and press smoothly through the outer hips. Rest 45 seconds after each pair.",
   "Hips"
 );
-const gobletSquat = exercise(
-  "Goblet Squat",
-  2,
-  "8-12",
-  0,
-  "6-7",
-  "Optional quad finisher supersetted with calves; skip cleanly if short on time or fatigued. Hold a dumbbell or kettlebell close to your chest, keep your whole foot planted, and sit smoothly between your hips.",
-  "Goblet & calves",
-  "ACCESSORY",
-  true
-);
-const calves = exercise(
-  "Seated Calf Raise",
-  2,
-  "8-12",
-  90,
-  "5-6",
-  "Use the seated bent-knee calf raise machine. Skip if sole or ankle pain is 3/10 or higher, increasing, or worse afterwards or the following morning. Keep reps smooth, then rest 90 seconds after each pair.",
-  "Goblet & calves"
-);
+
+const pendulumOrGobletSquatCues =
+  "Choose Pendulum Squat (default when you have time, 4–6 reps) or Goblet Squat (short on time, 8–12 reps) in the variation picker — Hack Squat, Leg Press, and Heels-Elevated Dumbbell Squat are also available. Keep both feet flat and move smoothly into seated calves.";
+
 const seatedCurl = exercise(
   "Seated Leg Curl",
   2,
   "8-12",
-  90,
+  75,
   "7",
   "Align your knees with the pivot, keep your thighs down, and lower the weight under control."
 );
-const legExtension = exercise(
-  "Seated Leg Extension",
-  1,
-  "8-12",
-  60,
-  "6-7",
-  "Keep your hips on the pad. Lift smoothly and control the return."
-);
-const coreCrunch = exercise(
+
+const coreCrunchThree = exercise(
   "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch",
   3,
   "8-12",
@@ -233,9 +281,10 @@ const coreCrunch = exercise(
   "Core",
   "ACCESSORY"
 );
-const coreRotaryTorso = exercise(
+
+const coreRotaryTwo = exercise(
   "Rotary Torso Machine",
-  3,
+  2,
   "10-12 per side",
   60,
   "7",
@@ -243,33 +292,25 @@ const coreRotaryTorso = exercise(
   "Core",
   "ACCESSORY"
 );
-const cableLateralRaise = exercise(
+
+const cableLateralRaiseThree = exercise(
   "Cable Lateral Raise",
-  2,
+  3,
   "10-12 per arm",
   60,
   "7",
-  "Raise out and slightly forward, with a steady torso. Train both arms before resting.",
+  "Raise out and slightly forward with a steady torso. Train both arms before resting.",
   null,
   "ACCESSORY"
 );
-const gluteKickback = exercise(
-  "Machine Glute Kickback",
-  2,
-  "8-12 per leg",
-  60,
-  "6-7",
-  "Follow the machine's setup placard. Use its handles or pads for support and keep your hips square. Train both legs before resting.",
-  null,
-  "ACCESSORY"
-);
+
 const backExtension = exercise(
   "Back Extension Machine",
   2,
   "8-12",
   75,
   "6-7",
-  "On your first session, start at the lightest machine setting or with no added plates. Use a load that leaves 3–4 clean reps in reserve and log the load in kg. Increase by one small increment once every set reaches 12 with that effort and your lower back feels normal the next day.",
+  "Saturday only so your lower back recovers cleanly across Mon–Thu shifts. Start at the lightest machine setting or no added plates, leave 3–4 clean reps in reserve, and log load in kg. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
   null,
   "ACCESSORY"
 );
@@ -279,7 +320,6 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
     dayOfWeek: 1,
     sessionName: LOWER_A_TAPER_TITLE,
     exercises: [
-      lyingCurl,
       { ...hipAdduction, exerciseName: "F2 Hip Adduction Machine" },
       { ...hipAbduction, exerciseName: "F1 Hip Abduction Machine" },
       exercise(
@@ -288,22 +328,29 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "6-10 steps per leg",
         120,
         "6-7",
-        "Do the bodyweight warm-up first. Use light dumbbells if your gait is normal and your foot and ankle feel steady. Stay at bodyweight or use support if needed."
+        "Do the bodyweight lunge warm-up first. Use light dumbbells if your gait is normal and your foot and ankle feel steady. Stay at bodyweight or use support if needed."
       ),
-      gobletSquat,
-      calves,
-      { ...seatedCurl, exerciseName: "E1 Seated Leg Curl — Working Sets" },
-      { ...legExtension, exerciseName: "D1 Seated Leg Extension" },
       exercise(
-        "Triceps Pressdown, bar",
+        "C1 Pendulum Squat / Goblet Squat",
+        3,
+        "4-6",
+        0,
+        "6-7",
+        pendulumOrGobletSquatCues,
+        "Squat & calves",
+        "WORKING"
+      ),
+      exercise(
+        "Seated Calf Raise",
         2,
         "8-12",
-        60,
-        "7",
-        "Keep elbows at your sides and use the same straight bar each week. This is Monday’s only arm isolation.",
-        null,
-        "ACCESSORY"
+        105,
+        "6",
+        "Use the seated bent-knee calf raise machine. Skip if sole or ankle pain is 3/10 or higher, increasing, or worse afterwards or the following morning. Keep reps smooth, then rest 105 seconds after each pair.",
+        "Squat & calves",
+        "WORKING"
       ),
+      { ...seatedCurl, exerciseName: "E1 Seated Leg Curl — Working Sets" },
     ],
   },
   {
@@ -316,15 +363,15 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "4-6",
         105,
         "6-7",
-        "Ramp up with lighter sets. Use the flat machine for a consistent baseline. A supported incline machine can fill this slot if needed. Note the angle and track its load separately."
+        "Ramp up with lighter sets. Use the flat machine for a consistent baseline. A supported incline machine can fill this slot if needed; note the angle and track its load separately."
       ),
       exercise(
         "Wide-Grip Lat Pulldown",
         3,
-        "4-6",
+        "6-8",
         105,
         "7",
-        "Use a comfortable overhand grip slightly wider than your shoulders. Pull towards your upper chest."
+        "Use a comfortable overhand grip slightly wider than your shoulders. Pull smoothly towards your upper chest."
       ),
       exercise(
         "A2 Seated Chest-Supported Machine Row",
@@ -332,11 +379,14 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "8-12",
         90,
         "7",
-        "Keep the chest on the pad. Pull towards your ribs and return under control. Use this session for controlled reps and save heavy rows for Thursday."
+        "Keep the chest on the pad. Pull towards your ribs and return under control. Use this session for controlled reps and save heavy T-bar rows for Thursday."
       ),
-      coreCrunch,
-      coreRotaryTorso,
-      { ...cableLateralRaise, restSeconds: 0, supersetGroup: "Delts" },
+      {
+        ...cableLateralRaiseThree,
+        restSeconds: 0,
+        supersetGroup: "Delts",
+        cues: "Raise out and slightly forward with a steady torso. Train both arms, then move straight to reverse pec deck.",
+      },
       exercise(
         "D2 Reverse Pec Deck / Seated Machine Reverse Fly",
         2,
@@ -347,16 +397,14 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "Delts",
         "ACCESSORY"
       ),
-      backExtension,
+      coreCrunchThree,
+      coreRotaryTwo,
     ],
   },
   {
     dayOfWeek: 3,
     sessionName: LOWER_B_TAPER_TITLE,
     exercises: [
-      lyingCurl,
-      { ...hipAdduction, exerciseName: "D1 Hip Adduction Machine", sets: 1 },
-      { ...hipAbduction, exerciseName: "D2 Hip Abduction Machine", sets: 1 },
       exercise(
         "B1 Supported Stationary Bulgarian Split Squat",
         3,
@@ -365,29 +413,44 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "6-7",
         "Keep the rear support low and use a handhold. Keep the whole front foot planted. Use bodyweight or light load within a steady range."
       ),
-      gobletSquat,
+      exercise(
+        "B3 Pendulum Squat / Goblet Squat",
+        3,
+        "4-6",
+        0,
+        "6-7",
+        pendulumOrGobletSquatCues,
+        "Squat & calves",
+        "WORKING"
+      ),
       exercise(
         "Seated Straight-Leg Calf Machine",
         2,
         "8-12",
-        90,
-        "5-6",
-        "Use a seated straight-leg calf machine if it is available and comfortable. The seated bent-knee machine also works here. Note which machine you used. Keep reps smooth. Skip if sole or ankle pain is 3/10 or higher, increasing, or worse afterwards or the following morning.",
-        "Goblet & calves"
+        105,
+        "6",
+        "Use a seated straight-leg calf machine if available and comfortable (seated bent-knee machine also works; note which you used). Skip if sole or ankle pain is 3/10 or higher, increasing, or worse afterwards or the following morning. Rest 105 seconds after each pair.",
+        "Squat & calves",
+        "WORKING"
+      ),
+      exercise(
+        "Machine Glute Kickback",
+        3,
+        "8-12 per leg",
+        60,
+        "7",
+        "Priority glute focus. Follow the machine's setup placard, keep your hips square, and train both legs before resting 60 seconds. Swap to Hip Thrust Machine in the variation picker or slot adjuster if preferred.",
+        null,
+        "ACCESSORY"
       ),
       { ...seatedCurl, exerciseName: "C2 Seated Leg Curl" },
-      {
-        ...legExtension,
-        exerciseName: "C1 Seated Leg Extension",
-        cues: `${legExtension.cues} Follow the foot rule for calves.`,
-      },
       exercise(
         "E1 Seated Machine Preacher Curl",
         2,
         "8-12",
         60,
         "7",
-        "Use the pad to support your upper arms. Curl and lower smoothly. This is Wednesday’s only arm isolation.",
+        "Use the pad to support your upper arms. Curl and lower smoothly.",
         null,
         "ACCESSORY"
       ),
@@ -425,7 +488,7 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
       ),
       exercise(
         "C3 Face-Away Bayesian Cable Curl",
-        2,
+        3,
         "8-12 per arm",
         60,
         "7",
@@ -433,15 +496,14 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "Arms",
         "ACCESSORY"
       ),
-      cableLateralRaise,
-      coreCrunch,
-      coreRotaryTorso,
-      backExtension,
+      cableLateralRaiseThree,
+      coreCrunchThree,
+      coreRotaryTwo,
     ],
   },
   {
-    dayOfWeek: 5,
-    sessionName: UPPER_ACCESSORY_TITLE,
+    dayOfWeek: 6,
+    sessionName: SATURDAY_COMBINED_TITLE,
     exercises: [
       exercise(
         "A1 Seated Machine Chest Fly",
@@ -449,8 +511,9 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "8-12",
         0,
         "6-7",
-        "Set a comfortable stretch. Keep the elbow angle steady. Switch to the reverse pec deck for the next half of the round.",
-        "Pec deck"
+        "Set a comfortable stretch and keep the elbow angle steady. Switch directly to the reverse pec deck for the second half of the round.",
+        "Pec deck",
+        "WORKING"
       ),
       exercise(
         "A2 Reverse Pec Deck / Seated Machine Reverse Fly",
@@ -458,48 +521,66 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "8-12",
         75,
         "7",
-        "Face the pad, keep elbows soft, and sweep out without shrugging. If the reverse pec deck is occupied, use a reverse cable crossover for these sets and log the substitution in notes. Rest 75 seconds after each round.",
-        "Pec deck"
+        "Face the pad, keep elbows soft, and sweep out without shrugging. If occupied, use a reverse cable crossover and log the substitution in notes. Rest 75 seconds after each round.",
+        "Pec deck",
+        "WORKING"
       ),
       exercise(
-        "High-to-Low Cable Chest Press",
-        2,
-        "8-12",
-        75,
-        "7",
-        "Start with the pulleys above shoulder height. Press forwards and down towards your lower chest with a steady stance or supported bench."
-      ),
-      gluteKickback,
-      exercise(
-        FRIDAY_TRICEPS_EXERCISE,
-        2,
-        "8-12",
-        60,
-        "7",
-        "Choose a straight bar or rope and use it for both sets. Use a comfortable elbow path and log the attachment.",
-        null,
-        "ACCESSORY"
-      ),
-      exercise(
-        "Hip Adduction Machine",
-        1,
-        "8-12",
+        "Machine Glute Kickback",
+        3,
+        "8-12 per leg",
         0,
-        "5-6",
-        "Use a lighter load than on leg day and a comfortable starting width. Move smoothly into abduction.",
-        "Light hips",
+        "7",
+        "Priority glute focus. Keep your hips square and train both legs, then move straight to hip abduction. Swap to Hip Thrust Machine if preferred.",
+        "Glutes",
         "ACCESSORY"
       ),
       exercise(
         "Hip Abduction Machine",
-        1,
-        "8-12",
-        45,
-        "5-6",
-        "Use a lighter load than on leg day. Keep your pelvis still and leave at least four reps in reserve.",
-        "Light hips",
+        2,
+        "10-12",
+        60,
+        "6-7",
+        "Keep your pelvis still and control the return. Rest 60 seconds after each Glutes pair.",
+        "Glutes",
         "ACCESSORY"
       ),
+      exercise(
+        FRIDAY_TRICEPS_EXERCISE,
+        2,
+        "8-12",
+        0,
+        "7",
+        "Choose a straight bar or rope in the variation picker and keep elbows steady. Move straight into reverse EZ-bar curls.",
+        "Arms & forearms",
+        "ACCESSORY"
+      ),
+      exercise(
+        "Reverse EZ-Bar Curl",
+        2,
+        "8-12",
+        60,
+        "7",
+        "Use an overhand grip with wrists straight and elbows beside you. Rest 60 seconds after each Arms & forearms pair.",
+        "Arms & forearms",
+        "ACCESSORY"
+      ),
+      {
+        ...coreCrunchThree,
+        sets: 2,
+      },
+      coreRotaryTwo,
+      exercise(
+        "Kettlebell Farmer Walk",
+        3,
+        "60 sec",
+        60,
+        "6-7",
+        "Use two matching kettlebells and log the load per hand. Walk for 60 seconds and rest 60 seconds across 3 rounds to protect grip and lower back. Skip if sole or ankle pain reaches 3/10, gait changes, or symptoms increase.",
+        null,
+        "TIMED"
+      ),
+      backExtension,
       exercise(
         KETTLEBELL_FLOWS.fridayWarrior,
         1,
@@ -511,36 +592,6 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "TIMED",
         true
       ),
-    ],
-  },
-  {
-    dayOfWeek: 0,
-    sessionName: SUNDAY_ACCESSORY_TITLE,
-    exercises: [
-      exercise(
-        "Kettlebell Farmer Walk",
-        4,
-        "60 sec",
-        60,
-        "6-7",
-        "Use two matching kettlebells and log the load per hand. Walk for 60 seconds and rest 60 seconds across 4 rounds. Start with three rounds if foot tolerance is uncertain. Skip if sole or ankle pain reaches 3/10, gait changes, or symptoms increase.",
-        null,
-        "TIMED"
-      ),
-      gluteKickback,
-      coreCrunch,
-      coreRotaryTorso,
-      exercise(
-        "Reverse EZ-Bar Curl",
-        2,
-        "8-12",
-        60,
-        "7",
-        "Use an overhand grip with wrists straight and elbows beside you. Keep the load light enough to avoid wrist bending or swinging.",
-        null,
-        "ACCESSORY"
-      ),
-      backExtension,
     ],
   },
 ];

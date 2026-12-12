@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, ClipboardList, History } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardList, Flame, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
-import { LOWER_B_BACK_PAIN_READINESS_NOTE } from "@/lib/default-workout-plan";
-import { DAY_NAMES, buildPlanDayStats, findNextTrainingDay } from "@/lib/plan-preview";
+import { LOWER_B_BACK_PAIN_READINESS_NOTE, getRestDayInfo } from "@/lib/default-workout-plan";
+import { DAY_NAMES, buildPlanDayStats, findNextTrainingDay, getPlanDay } from "@/lib/plan-preview";
 import { SessionLogger } from "./SessionLogger";
 import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
+import { RestSaunaCheckInButton } from "./RestSaunaCheckInButton";
 import { WeeklyCatchUpBuilder } from "./WeeklyCatchUpBuilder";
 import { WorkoutPlanResetButton } from "./WorkoutPlanResetButton";
 import { OfflineWorkoutControls } from "./OfflineWorkout";
@@ -51,6 +52,7 @@ export function WorkoutPageClient({
   trainingDayOfWeek,
   todayBackPain = null,
   footPainGateActive = false,
+  saunaRecoveryLogged = false,
 }: {
   todayPlan: TodayPlan;
   activeSession: ActiveWorkout | null;
@@ -59,6 +61,7 @@ export function WorkoutPageClient({
   trainingDayOfWeek: number;
   todayBackPain?: number | null;
   footPainGateActive?: boolean;
+  saunaRecoveryLogged?: boolean;
 }) {
   const dayGuidance = !todayPlan ? getDayGuidance(trainingDayOfWeek) : null;
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
@@ -186,29 +189,41 @@ export function WorkoutPageClient({
         </>
       ) : dayGuidance ? (
         <>
-          {hasCatchUpDeficits && catchUpReport ? (
-            <Section title="Optional weekly catch-up" className="mt-6">
-              <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} />
-            </Section>
-          ) : null}
-          <Section className="mt-6">
-            {dayGuidance.actionHref && dayGuidance.actionLabel ? (
-              <Button asChild variant="secondary" className="mb-5 w-full sm:w-auto">
-                <Link href={dayGuidance.actionHref}>
-                  {dayGuidance.actionLabel}
+          <section
+            aria-label="Rest and recovery summary"
+            data-tone="recovery"
+            className="command-surface mt-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-tertiary">
+              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-accent">
+                <Flame className="size-3.5" aria-hidden />
+                {dayGuidance.eyebrow}
+              </span>
+              <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
+                Zero lifting · Optional sauna
+              </span>
+            </div>
+            <h2 className="mt-3 text-xl font-semibold tracking-tight text-primary">{dayGuidance.title}</h2>
+            <p className="mt-1.5 text-body text-secondary">{dayGuidance.description}</p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />
+              <Button asChild variant="secondary" className="min-h-11">
+                <Link href="/mobility#session">
+                  Optional gentle mobility
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-            ) : null}
+            </div>
 
-            <div className="ledger-rows border-t border-rule">
+            <div className="ledger-rows mt-5 border-t border-command-line">
               {dayGuidance.details.map((detail) => (
                 <p key={detail} className="py-3 text-row text-secondary">
                   {detail}
                 </p>
               ))}
             </div>
-          </Section>
+          </section>
 
           {nextTrainingDay && nextTrainingStats ? (
             <Section
@@ -229,6 +244,39 @@ export function WorkoutPageClient({
               </div>
             </Section>
           ) : null}
+
+          {hasCatchUpDeficits && catchUpReport ? (
+            <Section>
+              <details className="group">
+                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                  <span>
+                    Optional weekly catch-up builder{" "}
+                    <span className="num text-caption font-normal text-secondary">
+                      ({catchUpReport.totalDeficitSets} unlogged {catchUpReport.totalDeficitSets === 1 ? "set" : "sets"} from earlier training days)
+                    </span>
+                  </span>
+                  <span className="text-label uppercase text-tertiary group-open:hidden">Open</span>
+                  <span className="hidden text-label uppercase text-tertiary group-open:inline">Close</span>
+                </summary>
+                <div className="mt-4">
+                  <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} compact />
+                </div>
+              </details>
+            </Section>
+          ) : null}
+
+          <Section>
+            <details className="group">
+              <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                <span>Custom session builder</span>
+                <span className="text-label uppercase text-tertiary group-open:hidden">Open</span>
+                <span className="hidden text-label uppercase text-tertiary group-open:inline">Close</span>
+              </summary>
+              <div className="mt-4">
+                <CustomWorkoutBuilder hasActiveSession={false} compact />
+              </div>
+            </details>
+          </Section>
         </>
       ) : (
         <Section className="mt-6">
@@ -245,15 +293,13 @@ export function WorkoutPageClient({
 }
 
 function getDayGuidance(dayOfWeek: number): DayGuidance | null {
-  if (dayOfWeek === 6) {
+  if (getPlanDay(dayOfWeek) == null) {
+    const rest = getRestDayInfo(dayOfWeek);
     return {
-      eyebrow: "Full Rest",
-      title: "Complete Rest",
-      description: "Rest at home. Use mobility only if it improves foot, ankle, hip, or lower-back comfort.",
-      details: [
-        "Optional recovery only if helpful: supported breathing, ankle pumps, ankle circles, and gentle calf stretches.",
-        "No gym. No make-up sets. No step chasing.",
-      ],
+      eyebrow: rest.eyebrow,
+      title: rest.title,
+      description: rest.description,
+      details: [...rest.details],
     };
   }
 

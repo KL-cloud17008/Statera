@@ -57,6 +57,7 @@ const EQUIPMENT_SWAP_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
   ],
   [
     "Machine Glute Kickback",
+    "Hip Thrust Machine",
     "Cable Glute Kickback",
     "Machine Hip Thrust",
   ],
@@ -75,9 +76,13 @@ const EQUIPMENT_SWAP_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
     "Abdominal Crunch Machine",
   ],
   [
-    "Goblet Squat",
-    "Leg Press",
+    "C1 Pendulum Squat / Goblet Squat",
+    "B3 Pendulum Squat / Goblet Squat",
     "Pendulum Squat",
+    "Goblet Squat",
+    "Hack Squat",
+    "Leg Press",
+    "Heels-Elevated Dumbbell Squat",
   ],
 ];
 

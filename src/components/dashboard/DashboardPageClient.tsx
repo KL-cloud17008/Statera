@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, CheckCircle2, Clock, Dumbbell, Footprints } from "lucide-react";
+import { ArrowRight, BarChart3, CheckCircle2, Clock, Dumbbell, Flame, Footprints } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
 import { Button } from "@/components/ui/button";
 import { Figure, Notice, PageTitle, Section } from "@/components/ui/ledger";
@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import type { DashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTodayDateString } from "@/lib/dates";
-import { isOptionalPlanExercise } from "@/lib/default-workout-plan";
+import { getRestDayInfo, isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { getMobilityProgram } from "@/lib/mobility";
 import { getPainGuidance } from "@/lib/movement-guidance";
 import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
@@ -32,6 +32,7 @@ export function DashboardPageClient({
   ledgerBrief = null,
   weekDayStatuses = null,
   catchUpSlot = null,
+  restCheckInSlot = null,
   quickCheckInSlot = null,
 }: {
   workoutDayStatuses: WorkoutDayStatus[];
@@ -42,6 +43,7 @@ export function DashboardPageClient({
   ledgerBrief?: DashboardLedgerBrief | null;
   weekDayStatuses?: CatchUpDaySummary[] | null;
   catchUpSlot?: React.ReactNode;
+  restCheckInSlot?: React.ReactNode;
   quickCheckInSlot?: React.ReactNode;
 }) {
   const today = getTodayDateString(timezone);
@@ -56,6 +58,7 @@ export function DashboardPageClient({
   const plan = active
     ? (getPlanDay(active.dayOfWeek) ?? (active.dayOfWeek === 6 ? getOneOffWorkoutDayForDate(today) : null))
     : getPlanDayForDate(today, focusDay);
+  const restInfo = !plan ? getRestDayInfo(focusDay) : null;
   const planStats = plan ? buildPlanDayStats(plan) : null;
   const exercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
   const mandatorySets = exercises
@@ -99,8 +102,12 @@ export function DashboardPageClient({
           <div className="command-surface training-overview">
             <div className="training-caption flex flex-wrap items-center justify-between gap-2 text-row text-tertiary">
               <span className="flex items-center gap-2 font-semibold text-accent">
-                <Dumbbell className="size-4" aria-hidden />
-                {active ? "Session in progress" : "Today's training"}
+                {plan || active ? (
+                  <Dumbbell className="size-4" aria-hidden />
+                ) : (
+                  <Flame className="size-4" aria-hidden />
+                )}
+                {active ? "Session in progress" : plan ? "Today's training" : "Rest & Recovery"}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {planStats ? (
@@ -113,7 +120,11 @@ export function DashboardPageClient({
                       {mandatorySets} sets
                     </span>
                   </>
-                ) : null}
+                ) : (
+                  <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
+                    Zero lifting · Optional sauna
+                  </span>
+                )}
                 <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
                   {active ? DAY_NAMES[focusDay] : status === "view" ? "Completed" : plan ? DAY_NAMES[focusDay] : "Rest day"}
                 </span>
@@ -121,10 +132,12 @@ export function DashboardPageClient({
             </div>
 
             <h2 className="mt-4 text-2xl font-semibold tracking-tight text-primary">
-              {plan?.sessionName.split(" — ")[0] ?? "Complete Rest"}
+              {plan?.sessionName.split(" — ")[0] ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
             </h2>
             <p className="mt-1.5 text-body text-secondary">
-              {plan?.sessionName.split(" — ").slice(1).join(" — ") ?? "No strength session scheduled today."}
+              {plan?.sessionName.split(" — ").slice(1).join(" — ") ??
+                restInfo?.description ??
+                "No strength session scheduled today."}
             </p>
 
             {muscleChips.length > 0 ? (
@@ -160,14 +173,14 @@ export function DashboardPageClient({
                   {MON_TO_SUN_DAYS.map((dayNum) => {
                     const dayState = workoutDayStatuses.find((d) => d.dayOfWeek === dayNum);
                     const breakdown = weekDayStatuses?.find((d) => d.dayOfWeek === dayNum);
-                    const isSatRest = dayNum === 6 && !dayState;
+                    const isRestDay = getPlanDay(dayNum) == null && !dayState;
                     const inProg = dayState?.status === "resume";
                     const completed =
                       breakdown?.status === "completed" || (!breakdown && dayState?.status === "view");
                     const partial = breakdown?.status === "partial" || inProg;
                     const isToday = dayNum === trainingDayOfWeek;
-                    const href = dayNum === 6 ? "/workout" : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
-                    const statusLabel = isSatRest
+                    const href = `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
+                    const statusLabel = isRestDay
                       ? "Rest"
                       : inProg
                         ? "Open"
@@ -205,7 +218,7 @@ export function DashboardPageClient({
                                 ? "border border-accent bg-accent/35"
                                 : isToday
                                   ? "border border-primary bg-raised"
-                                  : isSatRest
+                                  : isRestDay
                                     ? "bg-rule-strong"
                                     : "bg-rule"
                           )}
@@ -241,9 +254,11 @@ export function DashboardPageClient({
                   className="min-h-touch px-5 text-body"
                 />
               ) : (
-                <Button asChild variant="secondary">
-                  <Link href="/workout/plan">View training plan</Link>
-                </Button>
+                restCheckInSlot ?? (
+                  <Button asChild variant="secondary">
+                    <Link href="/workout/plan">View training plan</Link>
+                  </Button>
+                )
               )}
               <Button asChild variant="secondary">
                 <Link href="/workout/plan">Full plan</Link>

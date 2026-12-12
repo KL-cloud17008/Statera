@@ -7,7 +7,7 @@ import {
 import { DAY_NAMES } from "@/lib/plan-preview";
 import { classifyMuscleGroup } from "@/lib/training-analytics";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
-import { previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
 import { parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
 import type { LibraryExercise, WorkoutTemplateExercise } from "@/lib/exercise-library";
 
@@ -68,6 +68,7 @@ export type WeeklyCatchUpReport = {
   weekEnd: string;
   todayDate: string;
   isSaturday: boolean;
+  isRestDay: boolean;
   evaluatedDaysCount: number;
   totalPlannedSoFar: number;
   totalLoggedWorkingSets: number;
@@ -77,9 +78,10 @@ export type WeeklyCatchUpReport = {
   dayBreakdown: CatchUpDaySummary[];
 };
 
-function sundayWeekStartUtc(dateStr: string): string {
+function mondayWeekStartUtc(dateStr: string): string {
   const date = new Date(`${dateStr}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  const offset = (date.getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  date.setUTCDate(date.getUTCDate() - offset);
   return date.toISOString().slice(0, 10);
 }
 
@@ -113,9 +115,10 @@ function priorityScore(exercise: CatchUpDeficitExercise): number {
 }
 
 /**
- * Compares the current Sun–Fri week's dated plans against completed working sets
- * (accounting for exercise variations/swaps, excluding unlogged optional exercises,
- * and listing missed timed flows separately).
+ * Compares the current Mon–Sun week's planned training days against completed
+ * working sets (accounting for exercise variations/swaps, treating unprogrammed
+ * days as Rest, excluding unlogged optional exercises, and listing missed timed
+ * flows separately).
  */
 export function computeWeeklyCatchUpReport({
   todayDate,
@@ -128,10 +131,11 @@ export function computeWeeklyCatchUpReport({
   planDays?: readonly DefaultWorkoutDay[];
   includeTodayUncompleted?: boolean;
 }): WeeklyCatchUpReport {
-  const weekStart = sundayWeekStartUtc(todayDate);
+  const weekStart = mondayWeekStartUtc(todayDate);
   const weekEnd = addDaysUtc(weekStart, 6);
   const todayDow = getDayOfWeekUtc(todayDate);
   const isSaturday = todayDow === 6;
+  const isRestDay = !planDays.some((d) => d.dayOfWeek === todayDow);
 
   const weekCompleted = completedSessions.filter(
     (s) => s.completed && s.trainingDate >= weekStart && s.trainingDate <= weekEnd
@@ -201,7 +205,7 @@ export function computeWeeklyCatchUpReport({
 
   for (let offset = 0; offset <= 6; offset++) {
     const date = addDaysUtc(weekStart, offset);
-    const dayOfWeek = offset; // Sun=0..Sat=6
+    const dayOfWeek = getDayOfWeekUtc(date); // Mon=1..Sat=6, Sun=0
     const dayName = DAY_NAMES[dayOfWeek];
     const planDay = planDays.find((d) => d.dayOfWeek === dayOfWeek) ?? null;
 
@@ -288,7 +292,8 @@ export function computeWeeklyCatchUpReport({
 
   const deficitExercises: CatchUpDeficitExercise[] = [];
   for (const [identity, bucket] of plannedByIdentity) {
-    const loggedSets = loggedSetsByIdentity.get(identity) ?? 0;
+    const aliases = previousPerformanceAliases(bucket.exercise.exerciseName);
+    const loggedSets = aliases.reduce((sum, alias) => sum + (loggedSetsByIdentity.get(alias) ?? 0), 0);
     const remainingSets = Math.max(0, bucket.plannedSets - loggedSets);
     if (remainingSets <= 0) continue;
 
@@ -332,6 +337,7 @@ export function computeWeeklyCatchUpReport({
     weekEnd,
     todayDate,
     isSaturday,
+    isRestDay,
     evaluatedDaysCount,
     totalPlannedSoFar,
     totalLoggedWorkingSets,

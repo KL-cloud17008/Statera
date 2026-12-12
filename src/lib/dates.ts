@@ -123,8 +123,8 @@ export function getTrainingDayLabel(
   userTimezone: string = TRAINING_TIMEZONE
 ): string {
   const dayNum = getTrainingDayNumber(timestamp, userTimezone);
-  if (dayNum === 0) return "Sunday accessories";
-  return dayNum === null ? "Rest Day" : `Day ${dayNum}`;
+  if (dayNum === 6) return "Combined Upper C";
+  return dayNum === null ? "Rest & Recovery" : `Day ${dayNum}`;
 }
 
 export function isTrainingDay(date: Date, trainingDays: number[]): boolean {

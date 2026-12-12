@@ -50,12 +50,16 @@ const workoutPlan = loadTypescriptModule("src/lib/default-workout-plan.ts");
 const workoutPlanVersion = loadTypescriptModule("src/lib/workout-plan-version.ts");
 const { isContinuousTrainingExercise, isTimedTrainingExercise, KETTLEBELL_FLOWS } = loadTypescriptModule("src/lib/training-session.ts");
 
-test("the reviewed six-day programme uses the approved order, sets, and rep ranges", () => {
+test("the reviewed five-day programme uses the approved order, sets, and rep ranges", () => {
   const days = workoutPlan.DEFAULT_WORKOUT_PLAN;
   const day = (number) => days.find((entry) => entry.dayOfWeek === number);
   const exerciseNames = (number) => Array.from(day(number).exercises, (exercise) => exercise.exerciseName);
-  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN_VERSION, "six-day-sun-fri-v27");
-  assert.deepEqual(Array.from(days, (entry) => entry.dayOfWeek), [1, 2, 3, 4, 5, 0]);
+  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN_VERSION, "five-day-mon-thu-sat-v28");
+  assert.deepEqual(Array.from(days, (entry) => entry.dayOfWeek), [1, 2, 3, 4, 6]);
+  assert.equal(day(5), undefined, "Friday is Rest & Recovery — Sauna Only");
+  assert.equal(day(0), undefined, "Sunday is Rest & Recovery — Sauna Only");
+  assert.equal(workoutPlan.getRestDayInfo(5).title, "Rest & Recovery — Sauna Only");
+  assert.equal(workoutPlan.getRestDayInfo(0).title, "Rest & Recovery — Sauna Only");
 
   const mandatoryTotals = Array.from(days, (entry) => entry.exercises
     .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && !workoutPlan.isOptionalPlanExercise(exercise))
@@ -63,94 +67,91 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   const optionalTotals = Array.from(days, (entry) => entry.exercises
     .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && workoutPlan.isOptionalPlanExercise(exercise))
     .reduce((sets, exercise) => sets + exercise.sets, 0));
-  assert.deepEqual(mandatoryTotals, [15, 20, 13, 20, 14, 16]);
-  assert.equal(mandatoryTotals.reduce((sum, sets) => sum + sets, 0), 98);
-  assert.deepEqual(optionalTotals, [2, 0, 2, 0, 0, 0]);
-  assert.equal(optionalTotals.reduce((sum, sets) => sum + sets, 0), 4);
+  assert.deepEqual(mandatoryTotals, [14, 18, 15, 19, 24]);
+  assert.equal(mandatoryTotals.reduce((sum, sets) => sum + sets, 0), 90);
+  assert.deepEqual(optionalTotals, [0, 0, 0, 0, 0]);
+  assert.equal(optionalTotals.reduce((sum, sets) => sum + sets, 0), 0);
 
   const exercises = days.flatMap((entry) => entry.exercises);
-  assert.ok(!exercises.some((exercise) => /Pendulum Squat|Close-Grip Lat Pulldown/i.test(exercise.exerciseName)));
+  assert.ok(!exercises.some((exercise) => /Close-Grip Lat Pulldown|Lying Leg Curl|Leg Extension/i.test(exercise.exerciseName)));
 
-  const mainLifts = new Set([
-    "Machine Chest Press", "Incline Machine Chest Press", "Wide-Grip Lat Pulldown",
-    "Chest-Supported T-Bar Row",
+  const mainLifts4to6 = new Set([
+    "Machine Chest Press", "Incline Machine Chest Press", "Chest-Supported T-Bar Row",
+    "Pendulum Squat / Goblet Squat",
   ]);
   for (const movement of exercises) {
     if (isTimedTrainingExercise(movement) || movement.exerciseName.endsWith("Walking Lunges")) continue;
     const name = movement.exerciseName.replace(/^[A-Z]\d+ /, "");
-    const expectedRange = mainLifts.has(name)
+    const expectedRange = mainLifts4to6.has(name)
       ? /^4-6$/
-      : name === "Cable Lateral Raise"
-        ? /^10-12 per arm$/
-        : name === "Rotary Torso Machine"
-          ? /^10-12 per side$/
-          : /^8-12(?: per (?:leg|arm|side))?$/;
+      : name === "Wide-Grip Lat Pulldown"
+        ? /^6-8$/
+        : name === "Cable Lateral Raise"
+          ? /^10-12 per arm$/
+          : name === "Rotary Torso Machine"
+            ? /^10-12 per side$/
+            : /^(8-12|10-12)(?: per (?:leg|arm|side))?$/;
     assert.match(movement.reps, expectedRange, name);
   }
 
-  const mandatoryQuadSets = exercises
-    .filter((exercise) => /Lunges|Bulgarian|Leg Extension/.test(exercise.exerciseName))
+  const quadSets = exercises
+    .filter((exercise) => /Lunges|Bulgarian|Pendulum Squat/i.test(exercise.exerciseName))
     .reduce((sets, exercise) => sets + exercise.sets, 0);
-  const optionalQuadSets = exercises
-    .filter((exercise) => exercise.exerciseName === "Goblet Squat")
-    .reduce((sets, exercise) => sets + exercise.sets, 0);
-  assert.equal(mandatoryQuadSets, 8);
-  assert.equal(optionalQuadSets, 4);
+  assert.equal(quadSets, 12);
 
   assert.deepEqual(exerciseNames(1), [
-    "Lying Leg Curl", "F2 Hip Adduction Machine", "F1 Hip Abduction Machine",
-    "B1 Walking Lunges", "Goblet Squat", "Seated Calf Raise", "E1 Seated Leg Curl — Working Sets",
-    "D1 Seated Leg Extension", "Triceps Pressdown, bar",
+    "F2 Hip Adduction Machine", "F1 Hip Abduction Machine", "B1 Walking Lunges",
+    "C1 Pendulum Squat / Goblet Squat", "Seated Calf Raise", "E1 Seated Leg Curl — Working Sets",
   ]);
   assert.deepEqual(exerciseNames(3), [
-    "Lying Leg Curl", "D1 Hip Adduction Machine", "D2 Hip Abduction Machine",
-    "B1 Supported Stationary Bulgarian Split Squat", "Goblet Squat",
-    "Seated Straight-Leg Calf Machine", "C2 Seated Leg Curl", "C1 Seated Leg Extension", "E1 Seated Machine Preacher Curl",
+    "B1 Supported Stationary Bulgarian Split Squat", "B3 Pendulum Squat / Goblet Squat",
+    "Seated Straight-Leg Calf Machine", "Machine Glute Kickback", "C2 Seated Leg Curl",
+    "E1 Seated Machine Preacher Curl",
   ]);
   const monday = day(1).exercises;
   const wednesday = day(3).exercises;
-  assert.deepEqual(Array.from(monday, (exercise) => exercise.sets), [1, 2, 2, 3, 2, 2, 2, 1, 2]);
-  assert.deepEqual(Array.from(wednesday, (exercise) => exercise.sets), [1, 1, 1, 3, 2, 2, 2, 1, 2]);
-  assert.equal(monday[3].reps, "6-10 steps per leg");
-  assert.equal(monday[3].sets, 3);
-  assert.equal(wednesday[3].sets, 3);
-  for (const lower of [monday, wednesday]) {
-    const goblet = lower[4];
-    const calf = lower[5];
-    assert.equal(goblet.exerciseName, "Goblet Squat");
-    assert.equal(goblet.optional, true);
-    assert.equal(workoutPlan.isOptionalPlanExercise(goblet), true);
-    assert.equal(workoutPlan.isOptionalPlanExercise({ exerciseName: goblet.exerciseName, cues: goblet.cues }), true);
-    assert.equal(goblet.supersetGroup, "Goblet & calves");
-    assert.equal(calf.supersetGroup, "Goblet & calves");
-    assert.equal(goblet.restSeconds, 0);
-    assert.equal(goblet.targetRPE, "6-7");
+  assert.deepEqual(Array.from(monday, (exercise) => exercise.sets), [2, 2, 3, 3, 2, 2]);
+  assert.deepEqual(Array.from(wednesday, (exercise) => exercise.sets), [3, 3, 2, 3, 2, 2]);
+  assert.equal(monday[2].reps, "6-10 steps per leg");
+  assert.equal(monday[2].sets, 3);
+  assert.equal(wednesday[0].sets, 3);
+  for (const [squat, calf] of [[monday[3], monday[4]], [wednesday[1], wednesday[2]]]) {
+    assert.match(squat.exerciseName, /Pendulum Squat \/ Goblet Squat$/);
+    assert.equal(squat.sets, 3);
+    assert.equal(squat.reps, "4-6");
+    assert.equal(workoutPlan.isOptionalPlanExercise(squat), false);
+    assert.equal(workoutPlan.isOptionalPlanExercise({ exerciseName: squat.exerciseName, cues: squat.cues }), false);
+    assert.equal(squat.supersetGroup, "Squat & calves");
+    assert.equal(calf.supersetGroup, "Squat & calves");
+    assert.equal(squat.restSeconds, 0);
+    assert.equal(squat.targetRPE, "6-7");
     assert.equal(calf.sets, 2);
-    assert.equal(calf.restSeconds, 90);
+    assert.equal(calf.restSeconds, 105);
+    assert.equal(calf.targetRPE, "6");
   }
   assert.match(workoutPlan.LOWER_BODY_WARMUP, /bodyweight walking lunge.*Bulgarian split squats.*reverse lunges/);
 
   assert.deepEqual(exerciseNames(2), [
     "A1 Machine Chest Press", "Wide-Grip Lat Pulldown", "A2 Seated Chest-Supported Machine Row",
+    "Cable Lateral Raise", "D2 Reverse Pec Deck / Seated Machine Reverse Fly",
     "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine",
-    "Cable Lateral Raise", "D2 Reverse Pec Deck / Seated Machine Reverse Fly", "Back Extension Machine",
   ]);
   const tuesday = day(2).exercises;
-  assert.deepEqual(Array.from(tuesday, (exercise) => exercise.sets), [3, 3, 2, 3, 3, 2, 2, 2]);
-  assert.deepEqual(Array.from(tuesday.slice(0, 3), (exercise) => exercise.reps), ["4-6", "4-6", "8-12"]);
+  assert.deepEqual(Array.from(tuesday, (exercise) => exercise.sets), [3, 3, 2, 3, 2, 3, 2]);
+  assert.deepEqual(Array.from(tuesday.slice(0, 3), (exercise) => exercise.reps), ["4-6", "6-8", "8-12"]);
   assert.equal(tuesday[1].supersetGroup, null);
   assert.equal(tuesday[2].supersetGroup, null);
-  assert.equal(tuesday[5].supersetGroup, "Delts");
-  assert.equal(tuesday[6].supersetGroup, "Delts");
-  assert.equal(tuesday[5].restSeconds, 0);
-  assert.equal(tuesday[6].restSeconds, 60);
+  assert.equal(tuesday[3].supersetGroup, "Delts");
+  assert.equal(tuesday[4].supersetGroup, "Delts");
+  assert.equal(tuesday[3].restSeconds, 0);
+  assert.equal(tuesday[4].restSeconds, 60);
 
   assert.deepEqual(exerciseNames(4), [
     "A1 Incline Machine Chest Press", "Chest-Supported T-Bar Row", "C1 Overhead Cable Triceps Extension",
     "C3 Face-Away Bayesian Cable Curl", "Cable Lateral Raise",
-    "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine", "Back Extension Machine",
+    "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine",
   ]);
-  assert.deepEqual(Array.from(day(4).exercises, (exercise) => exercise.sets), [3, 3, 2, 2, 2, 3, 3, 2]);
+  assert.deepEqual(Array.from(day(4).exercises, (exercise) => exercise.sets), [3, 3, 2, 3, 3, 3, 2]);
   assert.equal(day(4).exercises[0].reps, "4-6");
   assert.equal(day(4).exercises[0].sets, 3);
   assert.equal(day(4).exercises[1].sets, 3);
@@ -161,49 +162,47 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   assert.equal(day(4).exercises[3].restSeconds, 60);
   assert.match(day(4).exercises[2].cues, /straight-bar attachment/);
 
-  assert.deepEqual(exerciseNames(0), [
-    "Kettlebell Farmer Walk", "Machine Glute Kickback", "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch",
-    "Rotary Torso Machine", "Reverse EZ-Bar Curl", "Back Extension Machine",
-  ]);
-  const [carry, kickback] = day(0).exercises;
-  assert.equal(kickback.sets, 2);
-  assert.equal(kickback.reps, "8-12 per leg");
-  assert.deepEqual([carry.sets, carry.reps, carry.restSeconds, carry.exerciseType], [4, "60 sec", 60, "TIMED"]);
-  for (const [number, crunchIndex] of [[0, 2], [2, 3], [4, 5]]) {
+  for (const [number, crunchIndex, crunchSets] of [[2, 5, 3], [4, 5, 3], [6, 6, 2]]) {
     const [crunch, torso] = day(number).exercises.slice(crunchIndex, crunchIndex + 2);
-    const extension = day(number).exercises.at(-1);
     assert.deepEqual(
       [crunch.exerciseName, crunch.sets, crunch.reps, crunch.restSeconds, crunch.targetRPE, crunch.supersetGroup, crunch.exerciseType],
-      ["Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", 3, "8-12", 0, "8", "Core", "ACCESSORY"],
+      ["Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", crunchSets, "8-12", 0, "8", "Core", "ACCESSORY"],
     );
     assert.match(crunch.cues, /20[–-]25 kg plate/);
     assert.match(crunch.cues, /3\/10/);
     assert.deepEqual(
       [torso.exerciseName, torso.sets, torso.reps, torso.restSeconds, torso.targetRPE, torso.supersetGroup, torso.exerciseType],
-      ["Rotary Torso Machine", 3, "10-12 per side", 60, "7", "Core", "ACCESSORY"],
+      ["Rotary Torso Machine", 2, "10-12 per side", 60, "7", "Core", "ACCESSORY"],
     );
     assert.match(torso.cues, /both sides before resting/i);
     assert.match(torso.cues, /3\/10/);
-    assert.deepEqual([extension.exerciseName, extension.sets, extension.reps, extension.targetRPE, extension.restSeconds, extension.supersetGroup],
-      ["Back Extension Machine", 2, "8-12", "6-7", 75, null]);
-    assert.match(extension.cues, /lightest machine setting/);
   }
-  assert.deepEqual(Array.from(days.filter(entry => entry.exercises.some(exercise => exercise.exerciseName === "Back Extension Machine")), entry => entry.dayOfWeek), [2, 4, 0]);
-  const friday = day(5).exercises;
-  assert.deepEqual(exerciseNames(5), [
+  assert.deepEqual(
+    Array.from(days.filter(entry => entry.exercises.some(exercise => exercise.exerciseName === "Back Extension Machine")), entry => entry.dayOfWeek),
+    [6]
+  );
+
+  const saturday = day(6).exercises;
+  assert.deepEqual(exerciseNames(6), [
     "A1 Seated Machine Chest Fly", "A2 Reverse Pec Deck / Seated Machine Reverse Fly",
-    "High-to-Low Cable Chest Press", "Machine Glute Kickback", workoutPlan.FRIDAY_TRICEPS_EXERCISE,
-    "Hip Adduction Machine", "Hip Abduction Machine", KETTLEBELL_FLOWS.fridayWarrior,
+    "Machine Glute Kickback", "Hip Abduction Machine",
+    workoutPlan.FRIDAY_TRICEPS_EXERCISE, "Reverse EZ-Bar Curl",
+    "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine",
+    "Kettlebell Farmer Walk", "Back Extension Machine", KETTLEBELL_FLOWS.fridayWarrior,
   ]);
-  assert.equal(friday[0].supersetGroup, friday[1].supersetGroup);
-  assert.ok(friday[0].supersetGroup);
-  assert.deepEqual(Array.from(friday.slice(0, 2), (exercise) => [exercise.sets, exercise.restSeconds]), [[3, 0], [3, 75]]);
-  assert.match(friday[1].cues, /reverse cable crossover/);
-  assert.deepEqual([friday[3].sets, friday[3].reps, friday[4].sets], [2, "8-12 per leg", 2]);
-  assert.ok(friday.slice(-3, -1).every((exercise) => exercise.sets === 1 && exercise.targetRPE === "5-6"));
-  assert.equal(friday.at(-1).reps, "Up to 5 min · self-paced");
-  assert.equal(workoutPlan.isOptionalPlanExercise(friday.at(-1)), true);
-  assert.match(friday.at(-1).cues, /swings to goblet squats to two-hand floor presses/);
+  assert.deepEqual(Array.from(saturday, (exercise) => exercise.sets), [3, 3, 3, 2, 2, 2, 2, 2, 3, 2, 1]);
+  assert.equal(saturday[0].supersetGroup, "Pec deck");
+  assert.equal(saturday[1].supersetGroup, "Pec deck");
+  assert.deepEqual(Array.from(saturday.slice(0, 2), (exercise) => [exercise.sets, exercise.restSeconds]), [[3, 0], [3, 75]]);
+  assert.equal(saturday[2].supersetGroup, "Glutes");
+  assert.equal(saturday[3].supersetGroup, "Glutes");
+  assert.equal(saturday[4].supersetGroup, "Arms & forearms");
+  assert.equal(saturday[5].supersetGroup, "Arms & forearms");
+  assert.deepEqual([saturday[8].sets, saturday[8].reps, saturday[8].restSeconds, saturday[8].exerciseType], [3, "60 sec", 60, "TIMED"]);
+  assert.deepEqual([saturday[9].exerciseName, saturday[9].sets, saturday[9].reps, saturday[9].targetRPE, saturday[9].restSeconds], ["Back Extension Machine", 2, "8-12", "6-7", 75]);
+  assert.equal(saturday.at(-1).reps, "Up to 5 min · self-paced");
+  assert.equal(workoutPlan.isOptionalPlanExercise(saturday.at(-1)), true);
+  assert.match(saturday.at(-1).cues, /swings to goblet squats to two-hand floor presses/);
   const flows = exercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
   const { formatExerciseDose } = loadTypescriptModule("src/lib/workout-prescription.ts");
   assert.equal(flows.length, 1);
@@ -213,6 +212,13 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
     assert.equal(formatExerciseDose(flow), flow.reps);
   }
   assert.deepEqual(Array.from(workoutPlan.FRIDAY_TRICEPS_VARIATIONS), ["Straight-bar cable pressdown", "Rope cable pressdown"]);
+  assert.deepEqual(Array.from(workoutPlan.SQUAT_COMPOUND_VARIATIONS), [
+    "Pendulum Squat",
+    "Goblet Squat",
+    "Hack Squat",
+    "Leg Press",
+    "Heels-Elevated Dumbbell Squat",
+  ]);
 });
 
 test("the load rules and form guides cover the new accessories", () => {
@@ -225,7 +231,7 @@ test("the load rules and form guides cover the new accessories", () => {
     assert.match(exercise.cues, /3\/10/);
     assert.ok(workoutPlan.isFootPainGatedExercise(exercise.exerciseName));
   }
-  for (const name of ["Goblet Squat", "Pendulum Squat", "C1 Pendulum Squat", "Kettlebell Farmer Walk", "Reverse EZ-Bar Curl", "Wide-Grip Lat Pulldown", "Chest-Supported T-Bar Row", "Abdominal Crunch Machine", "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine", "Machine Hip Thrust", "Cable Glute Kickback", "Incline Machine Chest Press", "High-to-Low Cable Chest Press"]) {
+  for (const name of ["Goblet Squat", "Pendulum Squat", "C1 Pendulum Squat", "C1 Pendulum Squat / Goblet Squat", "B3 Pendulum Squat / Goblet Squat", "Hack Squat", "Heels-Elevated Dumbbell Squat", "Hip Thrust Machine", "Kettlebell Farmer Walk", "Reverse EZ-Bar Curl", "Wide-Grip Lat Pulldown", "Chest-Supported T-Bar Row", "Abdominal Crunch Machine", "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine", "Machine Hip Thrust", "Cable Glute Kickback", "Incline Machine Chest Press", "High-to-Low Cable Chest Press"]) {
     assert.ok(getExerciseFormGuide(name), name);
   }
   for (const name of ["Seated Machine Shoulder Press", "Abdominal Crunch Machine", "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine", "Back Extension Machine"]) {
@@ -248,7 +254,7 @@ test("the load rules and form guides cover the new accessories", () => {
   const declineGuide = getExerciseFormGuide("Plate-Weighted Decline Bench Crunch");
   assert.match(declineGuide.setup, /plate flat against your chest/);
   assert.match(declineGuide.video.url, /^https:\/\/www\.youtube\.com\/watch\?v=/);
-  assert.match(workoutPlan.WEEKLY_SET_SUMMARY.join(" "), /9 abdominal crunch sets.*9 rotary torso machine sets/);
+  assert.match(workoutPlan.WEEKLY_SET_SUMMARY.join(" "), /14 supersetted sets.*8 abdominal crunch sets.*6 rotary torso sets/);
 });
 
 test("session actions remain prominent and stateful", () => {
@@ -281,22 +287,25 @@ test("mobility later recovery and rest routines match the next-week block", () =
   assert.equal(mobility.getMobilityProgram(3).logType, "PRE_WORKOUT");
   assert.equal(mobility.getMobilityProgram(3).sessionTitle, "Lower B primer");
   assert.equal(mobility.getMobilityProgram(4).sessionTitle, "Upper B primer");
-  assert.equal(mobility.getMobilityProgram(5).sessionTitle, "Upper C primer");
-  assert.equal(mobility.getTrainingSessionKeyForPlanDay(5), "UPPER_ACCESSORY");
+  assert.equal(mobility.getMobilityProgram(5).sessionTitle, "Rest & Recovery — Sauna Only");
+  assert.equal(mobility.getMobilityProgram(5).logType, "POST_WORKOUT");
+  assert.equal(mobility.getTrainingSessionKeyForPlanDay(5), "REST");
+  assert.equal(mobility.getTrainingSessionKeyForPlanDay(6), "UPPER_ACCESSORY");
   assert.equal(
-    mobility.getTrainingSessionKey("Upper C — Chest Isolation + Upper Back / Arms + Core"),
+    mobility.getTrainingSessionKey("Combined Upper C — Glutes, carries, arms & abs"),
     "UPPER_ACCESSORY"
   );
-  assert.equal(mobility.getMobilityProgram(6).sessionTitle, "Complete Rest");
-  assert.equal(mobility.getMobilityProgram(6).totalDuration, "0-8 min if stiff");
-  assert.equal(mobility.getMobilityProgram(0).sessionTitle, "Carry and core primer");
-  assert.equal(mobility.getMobilityProgram(0).logType, "PRE_WORKOUT");
-  assert.equal(mobility.getTrainingSessionKeyForPlanDay(0), "SUNDAY_ACCESSORY");
-  assert.equal(mobility.getMobilityProgramForSession("REST", 0).dayOfWeek, 6);
-  assert.equal(mobility.getRequiredLaterRecoveryTitle("standard", 0), "Carry and foot reset");
-  assert.ok(mobility.getMobilityProgram(0).blocks.length > 0);
+  assert.equal(mobility.getMobilityProgram(6).sessionTitle, "Upper C & carries primer");
+  assert.equal(mobility.getMobilityProgram(6).logType, "PRE_WORKOUT");
+  assert.equal(mobility.getMobilityProgram(0).sessionTitle, "Rest & Recovery — Sauna Only");
+  assert.equal(mobility.getMobilityProgram(0).totalDuration, "0-8 min if stiff");
+  assert.equal(mobility.getMobilityProgram(0).logType, "POST_WORKOUT");
+  assert.equal(mobility.getTrainingSessionKeyForPlanDay(0), "REST");
+  assert.equal(mobility.getMobilityProgramForSession("REST", 5).dayOfWeek, 5);
+  assert.equal(mobility.getMobilityProgramForSession("REST", 0).dayOfWeek, 0);
+  assert.ok(mobility.getMobilityProgram(6).blocks.length > 0);
   assert.deepEqual(
-    [1, 2, 3, 4, 5].map((day) => mobility.getRequiredLaterRecoveryTitle("standard", day)),
+    [1, 2, 3, 4, 6].map((day) => mobility.getRequiredLaterRecoveryTitle("standard", day)),
     [
       "Lower-Body Flush + Sole Care",
       "Upper-Body Downshift + Foot/Ankle Base",
@@ -306,11 +315,11 @@ test("mobility later recovery and rest routines match the next-week block", () =
     ]
   );
 
-  const saturdayExercises = Array.from(
-    mobility.getMobilityProgram(6).blocks[0].exercises,
+  const sundayExercises = Array.from(
+    mobility.getMobilityProgram(0).blocks[0].exercises,
     (exercise) => exercise.name
   );
-  assert.deepEqual(saturdayExercises, [
+  assert.deepEqual(sundayExercises, [
     "Supported Breathing Reset",
     "Seated Ankle Pumps",
     "Ankle Circles",
@@ -544,15 +553,19 @@ test("custom exercise library stays available without changing active plan const
   }
 });
 
-test("2026-12-05 resolves to the one-off Saturday catch-up session while 2026-12-12 and Full Plan remain Rest", () => {
+test("2026-12-05 resolves to the one-off Saturday catch-up while regular Saturdays run Combined Upper C and Fridays/Sundays are Rest & Sauna", () => {
   const oneOff = loadTypescriptModule("src/lib/one-off-workout-plans.ts");
   const preview = loadTypescriptModule("src/lib/plan-preview.ts");
   const { getExerciseFormGuide } = loadTypescriptModule("src/lib/exercise-form-guides.ts");
 
-  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 6), undefined);
-  assert.equal(preview.getPlanDay(6), null);
-  assert.equal(preview.getPlanDayForDate("2026-12-12"), null);
-  assert.equal(preview.getPlanDayForDate("2026-11-28"), null);
+  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 5), undefined);
+  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 0), undefined);
+  assert.equal(preview.getPlanDay(5), null);
+  assert.equal(preview.getPlanDay(0), null);
+  assert.equal(preview.getPlanDayForDate("2026-12-11"), null); // Friday rest
+  assert.equal(preview.getPlanDayForDate("2026-12-13"), null); // Sunday rest
+  assert.equal(preview.getPlanDay(6)?.dayOfWeek, 6);
+  assert.match(preview.getPlanDayForDate("2026-12-12")?.sessionName ?? "", /Combined Upper C/i);
   assert.equal(oneOff.getOneOffWorkoutDayForDate("2026-12-12"), null);
 
   const dec5 = preview.getPlanDayForDate("2026-12-05");

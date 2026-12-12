@@ -29,12 +29,12 @@ export function getPlanDayForDate(dateStr: string, dayOfWeek?: number): DefaultW
 
 /**
  * The plan-day arm of `stepGoalSuspended`, resolved for an arbitrary date
- * rather than only today. The Sunday carry session leaves the step goal
- * suspended so walking for work and carrying don't add a target to chase.
+ * rather than only today. Rest & Recovery days (no programmed strength plan)
+ * suspend the step goal so recovery days never chase extra steps.
  */
 export function isStepGoalSuspendedByPlan(date: string): boolean {
   const dayOfWeek = parseDate(date).getDay();
-  return dayOfWeek === 0 || getPlanDay(dayOfWeek) == null;
+  return getPlanDay(dayOfWeek) == null;
 }
 
 export function buildPlanDayStats(day: DefaultWorkoutDay): PlanDayStats {

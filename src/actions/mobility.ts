@@ -55,6 +55,7 @@ export async function logMobility(
 
   revalidatePath("/mobility");
   revalidatePath("/");
+  revalidatePath("/workout");
   return {};
 }
 

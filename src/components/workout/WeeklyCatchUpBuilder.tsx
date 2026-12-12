@@ -95,8 +95,8 @@ export function WeeklyCatchUpBuilder({
         form.set("source", "free");
         form.set(
           "label",
-          report.isSaturday
-            ? "Saturday Catch-Up — Weekly Deficits"
+          report.isRestDay
+            ? "Rest-Day Catch-Up — Missed Sets"
             : "Weekly Catch-Up — Missed Sets"
         );
         form.set("exercises", JSON.stringify(payload));
@@ -133,11 +133,11 @@ export function WeeklyCatchUpBuilder({
           </p>
           <h3 className="mt-1 text-body-lg font-semibold text-primary">
             {report.totalDeficitSets > 0
-              ? `${report.totalDeficitSets} missed mandatory ${report.totalDeficitSets === 1 ? "set" : "sets"} this Sun–Fri week`
+              ? `${report.totalDeficitSets} missed mandatory ${report.totalDeficitSets === 1 ? "set" : "sets"} this week`
               : "All mandatory sets complete — optional flow available"}
           </h3>
           <p className="mt-1 text-caption text-secondary">
-            Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or future Saturdays.
+            Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or rest days.
           </p>
         </div>
         <button

@@ -4,11 +4,11 @@ import { getLatestPainCheckIn } from "@/actions/pain";
 import { getWeeklyCatchUpReport, getWorkoutPlanDayStatuses } from "@/actions/workout";
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient";
 import { DashboardQuickCheckIn } from "@/components/dashboard/DashboardQuickCheckIn";
-import { WeeklyCatchUpBuilder } from "@/components/workout/WeeklyCatchUpBuilder";
+import { RestSaunaCheckInButton } from "@/components/workout/RestSaunaCheckInButton";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getDashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTrainingDayOfWeek } from "@/lib/dates";
-import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
+import { getPlanDayForDate } from "@/lib/plan-preview";
 
 export const metadata: Metadata = {
   title: "Dashboard | Athanor",
@@ -32,14 +32,8 @@ export default async function DashboardPage() {
 
   const todayPain = painCheckIn?.date === ledgerBrief.todayDate ? painCheckIn : null;
   const hasOpenSession = workoutDayStatuses.some((d) => d.status === "resume");
-  const hasFixedOneOffToday = Boolean(getOneOffWorkoutDayForDate(ledgerBrief.todayDate));
-  const showSaturdayCatchUp = Boolean(
-    trainingDayOfWeek === 6 &&
-      !hasFixedOneOffToday &&
-      !hasOpenSession &&
-      catchUpReport &&
-      (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
-  );
+  const isRestDayToday = getPlanDayForDate(ledgerBrief.todayDate, trainingDayOfWeek) == null;
+  const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
 
   return (
     <DashboardPageClient
@@ -50,9 +44,9 @@ export default async function DashboardPage() {
       painCheckIn={painCheckIn}
       ledgerBrief={ledgerBrief}
       weekDayStatuses={catchUpReport?.dayBreakdown ?? null}
-      catchUpSlot={
-        showSaturdayCatchUp && catchUpReport ? (
-          <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+      restCheckInSlot={
+        isRestDayToday && !hasOpenSession ? (
+          <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />
         ) : null
       }
       quickCheckInSlot={

@@ -108,7 +108,9 @@ export function SetInput({
   const rememberedVariation =
     hasVariationPicker && saveMode === "live"
       ? getLastExerciseVariationFromRaw(rawLastVariations, exerciseName, variations) ||
-        (previous?.notes ? splitVariationAndNote(previous.notes, variations).variation : "")
+        (previous?.notes ? splitVariationAndNote(previous.notes, variations).variation : "") ||
+        variationConfig?.defaultOption ||
+        ""
       : "";
   const isFlow = isContinuousTrainingExercise(exerciseName);
   const baseFields =
@@ -492,7 +494,9 @@ export function SetInput({
           >
             <option value="">Choose an attachment or movement</option>
             {variations.map((option) => (
-              <option key={option}>{option}</option>
+              <option key={option} value={option}>
+                {variationConfig.optionLabels?.[option] ?? option}
+              </option>
             ))}
           </select>
         </label>

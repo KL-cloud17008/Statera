@@ -150,7 +150,10 @@ async function refreshOpenPlanSessions(
   let refreshed = false;
   for (const session of sessions) {
     if (session.completed) continue;
-    const dayOfWeek = session.workoutPlan?.dayOfWeek ?? parseWorkoutSessionMeta(session.notes)?.dayOfWeek;
+    const meta = parseWorkoutSessionMeta(session.notes);
+    // Date-scoped one-off sessions stay pinned to their exact one-off plan.
+    if (meta?.oneOffDate) continue;
+    const dayOfWeek = session.workoutPlan?.dayOfWeek ?? meta?.dayOfWeek;
     const plan = plans.find((candidate) => candidate.dayOfWeek === dayOfWeek);
     // An unmatched session is retained for recovery, never deleted on a read.
     if (!plan) continue;

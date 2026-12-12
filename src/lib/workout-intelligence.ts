@@ -338,7 +338,7 @@ export function getWeightStepperIncrement(
     /lateral raise|curl|triceps|pressdown|extension|fly|rear delt|face pull|calf|rotary|crunch|kettlebell|goblet|walk|carry|halo/i.test(
       lower
     ) &&
-    !/back extension/i.test(lower)
+    !/back extension|pendulum squat/i.test(lower)
   ) {
     return 1;
   }

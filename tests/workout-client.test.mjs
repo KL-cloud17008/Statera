@@ -858,6 +858,17 @@ test("pinned setup notes, remembered crunch variation, Do later deferral, and el
   const crunchNextSession = fixture(env.storage).mount("SetInput", entryProps({ sessionId: "session-2", exerciseName: crunchName }));
   assert.equal(crunchNextSession.nodes("select")[0].props.value, "Plate-Weighted Decline Bench Crunch");
 
+  // 1b. Squat variation picker defaults to Pendulum Squat and remembers chosen variation across C1 and B3
+  const squatFirst = fixture(env.storage).mount("SetInput", entryProps({ sessionId: "session-3", exerciseName: "C1 Pendulum Squat / Goblet Squat" }));
+  assert.equal(squatFirst.nodes("select")[0].props.value, "Pendulum Squat");
+  squatFirst.nodes("select")[0].props.onChange({ target: { value: "Goblet Squat" } });
+  squatFirst.render().change("weight", "24").change("reps", "10");
+  squatFirst.submit();
+  await flush();
+
+  const squatWed = fixture(env.storage).mount("SetInput", entryProps({ sessionId: "session-4", exerciseName: "B3 Pendulum Squat / Goblet Squat" }));
+  assert.equal(squatWed.nodes("select")[0].props.value, "Goblet Squat");
+
   // 2. SessionLogger shows elapsed/remaining pacing, supports Do later deferral without skipping, and persists pinned setup notes
   const sessionEnv = fixture();
   const logger = sessionEnv.mount("SessionLogger", loggerProps({

@@ -26,5 +26,20 @@ export function formatExerciseDose(exercise: Prescription & { reps: string }, se
 export function previousPerformanceIdentity(name: string) {
   return name.replace(/^[A-Z]\d+\s+/, "")
     .replace(/^Leg Extension$/, "Seated Leg Extension")
-    .replace(/^Lying Leg Curl — Easy Primer$/, "Lying Leg Curl");
+    .replace(/^Lying Leg Curl — Easy Primer$/, "Lying Leg Curl")
+    .replace(/^Pendulum Squat\s*\/\s*Goblet Squat$/i, "Pendulum Squat");
+}
+
+/**
+ * Returns canonical performance identities that can satisfy historical lookback
+ * for an exercise (e.g. `Pendulum Squat / Goblet Squat` looks back across prior
+ * Pendulum Squat logs first and falls back to prior Goblet Squat logs).
+ */
+export function previousPerformanceAliases(name: string): string[] {
+  const primary = previousPerformanceIdentity(name);
+  const stripped = name.trim().replace(/^[A-Z]\d+\s+/i, "").toLowerCase();
+  if (stripped === "pendulum squat / goblet squat") {
+    return [primary, "Goblet Squat"];
+  }
+  return [primary];
 }

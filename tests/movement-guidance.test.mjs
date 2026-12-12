@@ -61,15 +61,16 @@ test('reported pain protections distinguish stable 3 from above 3',()=>{
   assert.match(html,/continue only if stable/);assert.doesNotMatch(html,/Recovery only|Required foot-flare/);
 });
 
-test('dashboard shows rest and optional mobility when no training is scheduled',()=>{
-  for (const restSaturday of ['2026-09-12', '2026-12-12']) {
-    today=restSaturday;
+test('dashboard shows rest and sauna recovery when no training is scheduled on Friday or Sunday',()=>{
+  for (const [restDate, dow] of [['2026-12-11', 5], ['2026-12-13', 0]]) {
+    today=restDate;
     try {
-      const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
+      const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:dow}));
       assert.match(html,/Rest day/);
-      assert.match(html,/No strength session scheduled today/);
+      assert.match(html,/Rest &amp; Recovery — Sauna Only/);
+      assert.match(html,/Optional sauna 15–20 min/i);
       assert.match(html,/Logged today/);
-      assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000/);
+      assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
     } finally { today='2026-09-09'; }
   }
   today='2026-12-05';
@@ -80,12 +81,12 @@ test('dashboard shows rest and optional mobility when no training is scheduled',
     assert.doesNotMatch(html,/No strength session scheduled today/);
   } finally { today='2026-09-09'; }
 });
-test("Sunday dashboard shows training and its matching primer", () => {
-  today = "2026-09-13";
+test("Saturday dashboard shows Combined Upper C and its matching primer", () => {
+  today = "2026-12-12";
   try {
-    const html = renderToStaticMarkup(React.createElement(DashboardPageClient, { ...dashboardProps(), workoutDayStatuses: [], trainingDayOfWeek: 0 }));
-    assert.match(html, /Sunday accessories/);
-    assert.match(html, /Carry and core primer/);
+    const html = renderToStaticMarkup(React.createElement(DashboardPageClient, { ...dashboardProps(), workoutDayStatuses: [], trainingDayOfWeek: 6 }));
+    assert.match(html, /Combined Upper C/);
+    assert.match(html, /Upper C &amp; carries primer/);
     assert.doesNotMatch(html, /No strength session scheduled today/);
   } finally { today = "2026-09-09"; }
 });

@@ -73,7 +73,7 @@ export async function getDashboardLedgerBrief(
   const todayStr = getTodayDateString(timezone);
   const currentTrainingDate = getTrainingDate(new Date(), timezone);
   const startOfWeek = new Date(currentTrainingDate);
-  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - startOfWeek.getUTCDay());
+  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - ((startOfWeek.getUTCDay() + 6) % 7));
 
   const sevenDaysAgo = measurementDate(addDaysToDateString(todayStr, -6));
   const thirtyDaysAgo = measurementDate(addDaysToDateString(todayStr, -29));

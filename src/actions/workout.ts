@@ -32,7 +32,7 @@ import { withWorkoutTransaction } from "@/lib/workout-transaction";
 import { parseWorkoutSetBaseline, parseWorkoutSetInput, parseWorkoutSetTarget, sameSavedWorkoutSet, type SavedWorkoutSet } from "@/lib/workout-set-input";
 import { estimateOneRepMax } from "@/lib/workout-intelligence";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
-import { previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
 import { calculateSetVolume } from "@/lib/workout-stats";
 
 type WorkoutSessionActionResult = {
@@ -171,7 +171,7 @@ export async function getWorkoutPlanDayStatuses(
 
   const currentTrainingDate = getTrainingDate(new Date(), user.timezone ?? timezone);
   const startOfWeek = new Date(currentTrainingDate);
-  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - startOfWeek.getUTCDay());
+  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - ((startOfWeek.getUTCDay() + 6) % 7));
 
   const [openSessions, completedSessions] = await Promise.all([
     prisma.workoutSession.findMany({
@@ -253,26 +253,30 @@ export async function getWorkoutPlanDayStatuses(
     };
     const openOneOff = todaySessions.find((s) => !s.completed && matchesOneOff(s));
     const completedOneOff = todaySessions.find((s) => s.completed && matchesOneOff(s));
-    if (openOneOff) {
-      statuses.push({
-        planId: openOneOff.workoutPlanId ?? oneOffSentinelId,
-        dayOfWeek: oneOffDay.dayOfWeek,
-        status: "resume",
-        sessionId: openOneOff.id,
-      });
-    } else if (completedOneOff) {
-      statuses.push({
-        planId: completedOneOff.workoutPlanId ?? oneOffSentinelId,
-        dayOfWeek: oneOffDay.dayOfWeek,
-        status: "view",
-        sessionId: completedOneOff.id,
-      });
+    const oneOffEntry: WorkoutPlanDaySessionStatus = openOneOff
+      ? {
+          planId: openOneOff.workoutPlanId ?? oneOffSentinelId,
+          dayOfWeek: oneOffDay.dayOfWeek,
+          status: "resume",
+          sessionId: openOneOff.id,
+        }
+      : completedOneOff
+        ? {
+            planId: completedOneOff.workoutPlanId ?? oneOffSentinelId,
+            dayOfWeek: oneOffDay.dayOfWeek,
+            status: "view",
+            sessionId: completedOneOff.id,
+          }
+        : {
+            planId: oneOffSentinelId,
+            dayOfWeek: oneOffDay.dayOfWeek,
+            status: "start",
+          };
+    const existingIdx = statuses.findIndex((s) => s.dayOfWeek === oneOffDay.dayOfWeek);
+    if (existingIdx >= 0) {
+      statuses[existingIdx] = oneOffEntry;
     } else {
-      statuses.push({
-        planId: oneOffSentinelId,
-        dayOfWeek: oneOffDay.dayOfWeek,
-        status: "start",
-      });
+      statuses.push(oneOffEntry);
     }
   }
 
@@ -318,9 +322,14 @@ export async function getTodaysPlan(userId: string, timezone?: string) {
   await ensureDefaultWorkoutPlans(prisma, userId);
 
   const effectiveTz = user.timezone ?? timezone;
+  const oneOff = await getTodaysOneOffPlan(userId, effectiveTz);
+  if (oneOff) {
+    return oneOff;
+  }
+
   const dayNum = getTrainingDayNumber(new Date(), effectiveTz);
   if (dayNum === null) {
-    return getTodaysOneOffPlan(userId, effectiveTz);
+    return null;
   }
 
   const plan = await prisma.workoutPlan.findFirst({
@@ -763,7 +772,10 @@ export async function getPreviousSessionSets(
 > {
   const user = await getOrCreateCurrentUser();
   if (!user || user.id !== userId) return [];
-  const plan = await prisma.workoutPlan.findFirst({ where: { id: planId, userId } });
+  const plan = await prisma.workoutPlan.findFirst({
+    where: { id: planId, userId },
+    include: { exercises: { orderBy: { sortOrder: "asc" } } },
+  });
   if (!plan) return [];
 
   if (plan.dayOfWeek === 6) {
@@ -825,22 +837,42 @@ export async function getPreviousSessionSets(
     },
   });
 
-  if (!prevSession) {
-    return [];
+  const sameDaySets = prevSession
+    ? prevSession.sets
+        .filter((set) => {
+          if (isAtHomePrimerExerciseName(set.exerciseName)) return false;
+          return (
+            (set.repsCompleted != null && set.repsCompleted > 0) ||
+            (set.duration != null && set.duration > 1)
+          );
+        })
+        .map((set) => ({
+          exerciseName: set.exerciseName,
+          setNumber: set.setNumber,
+          weightUsed: workoutLoadToKg(set.weightUsed, getWorkoutSessionLoadUnit(prevSession.notes)),
+          repsCompleted: set.repsCompleted,
+          actualRPE: set.actualRPE,
+          notes: set.notes,
+          ...(set.duration != null ? { duration: set.duration } : {}),
+        }))
+    : [];
+
+  const planExercises = Array.isArray(plan.exercises) ? plan.exercises.filter(isLoggableTrainingExercise) : [];
+  if (planExercises.length === 0) {
+    return sameDaySets;
   }
 
-  const loadUnit = getWorkoutSessionLoadUnit(prevSession.notes);
-  return prevSession.sets
-    .filter((set) => !isAtHomePrimerExerciseName(set.exerciseName))
-    .map((set) => ({
-      exerciseName: set.exerciseName,
-      setNumber: set.setNumber,
-      weightUsed: workoutLoadToKg(set.weightUsed, loadUnit),
-      repsCompleted: set.repsCompleted,
-      actualRPE: set.actualRPE,
-      notes: set.notes,
-      ...(set.duration != null ? { duration: set.duration } : {}),
-    }));
+  const sameDayIdentities = new Set(sameDaySets.map((set) => previousPerformanceIdentity(set.exerciseName)));
+  const missingExerciseNames = planExercises
+    .filter((exercise) => !previousPerformanceAliases(exercise.exerciseName).some((id) => sameDayIdentities.has(id)))
+    .map((exercise) => exercise.exerciseName);
+
+  if (missingExerciseNames.length === 0) {
+    return sameDaySets;
+  }
+
+  const supplemental = await getPreviousSetsForExercises(userId, missingExerciseNames);
+  return [...sameDaySets, ...supplemental];
 }
 
 export async function getExerciseHistory(userId: string, exerciseName: string) {
@@ -891,7 +923,7 @@ export async function getExerciseInsightSummary(exerciseName: string): Promise<E
   const user = await getOrCreateCurrentUser();
   if (!user || !exerciseName?.trim()) return null;
 
-  const targetIdentity = previousPerformanceIdentity(exerciseName.trim());
+  const targetIdentities = new Set(previousPerformanceAliases(exerciseName.trim()));
   const completedSessions = await prisma.workoutSession.findMany({
     where: { userId: user.id, completed: true },
     include: {
@@ -912,7 +944,7 @@ export async function getExerciseInsightSummary(exerciseName: string): Promise<E
     const matchingSets = session.sets.filter(
       (set) =>
         set.exerciseName === exerciseName.trim() ||
-        previousPerformanceIdentity(set.exerciseName) === targetIdentity
+        targetIdentities.has(previousPerformanceIdentity(set.exerciseName))
     );
     if (!matchingSets.length) continue;
 
@@ -1141,7 +1173,7 @@ export async function getPreviousSetsForExercises(
   const user = await getOrCreateCurrentUser();
   if (!user || user.id !== userId || exerciseNames.length === 0) return [];
 
-  const wantedIdentities = new Set(exerciseNames.map(previousPerformanceIdentity));
+  const wantedIdentities = new Set(exerciseNames.flatMap(previousPerformanceAliases));
   const recentSessions = await prisma.workoutSession.findMany({
     where: { userId, completed: true },
     orderBy: { trainingDate: "desc" },
@@ -1192,7 +1224,7 @@ export async function getPreviousSetsForExercises(
 }
 
 /**
- * Computes the current Sun–Fri week's missed/under-volume mandatory sets for the Weekly Catch-Up Generator.
+ * Computes the current Mon–Sun week's missed/under-volume mandatory sets for the Weekly Catch-Up Generator.
  */
 export async function getWeeklyCatchUpReport(
   userId: string,
@@ -1205,7 +1237,7 @@ export async function getWeeklyCatchUpReport(
   const currentTrainingDate = getTrainingDate(new Date(), effectiveTz);
   const todayDate = currentTrainingDate.toISOString().slice(0, 10);
   const startOfWeek = new Date(currentTrainingDate);
-  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - startOfWeek.getUTCDay());
+  startOfWeek.setUTCDate(startOfWeek.getUTCDate() - ((startOfWeek.getUTCDay() + 6) % 7));
   const endOfWeek = new Date(startOfWeek);
   endOfWeek.setUTCDate(endOfWeek.getUTCDate() + 6);
 

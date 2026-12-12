@@ -1,4 +1,5 @@
 ﻿import type { Metadata } from "next";
+import { getTodayMobilityLogs } from "@/actions/mobility";
 import { getLatestPainCheckIn } from "@/actions/pain";
 import { prisma } from "@/lib/db";
 import { getTodayDateString, getTrainingDate, getTrainingDayNumber, getTrainingDayOfWeek } from "@/lib/dates";
@@ -28,19 +29,21 @@ export default async function WorkoutPage() {
     return null;
   }
 
-  const [plans, painCheckIn, catchUpReport] = await Promise.all([
+  const [plans, painCheckIn, catchUpReport, todayMobilityLogs] = await Promise.all([
     getWorkoutPlans(user.id),
     getLatestPainCheckIn(user.id),
     getWeeklyCatchUpReport(user.id, user.timezone),
+    getTodayMobilityLogs(user.id, user.timezone),
   ]);
   const todaysPain = painCheckIn?.date === getTodayDateString(user.timezone) ? painCheckIn : null;
+  const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
   const now = new Date();
   const currentTrainingDate = getTrainingDate(now, user.timezone);
   const trainingDayOfWeek = getTrainingDayOfWeek(now, user.timezone);
   const trainingDayNum = getTrainingDayNumber(now, user.timezone);
   const todayPlan =
-    (trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null) ??
-    (await getTodaysOneOffPlan(user.id, user.timezone));
+    (await getTodaysOneOffPlan(user.id, user.timezone)) ??
+    (trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null);
 
   const openSessions = await prisma.workoutSession.findMany({
     where: {
@@ -127,6 +130,7 @@ export default async function WorkoutPage() {
       trainingDayOfWeek={trainingDayOfWeek}
       todayBackPain={todaysPain?.lowerBackPain}
       footPainGateActive={(todaysPain?.footPain ?? 0) >= 3}
+      saunaRecoveryLogged={saunaRecoveryLogged}
     />
   );
 }

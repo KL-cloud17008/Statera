@@ -1,8 +1,11 @@
 import {
   FRIDAY_TRICEPS_EXERCISE,
   FRIDAY_TRICEPS_VARIATIONS,
+  GLUTE_KICKBACK_VARIATIONS,
   LEGACY_FRIDAY_TRICEPS_EXERCISE,
   LEGACY_FRIDAY_TRICEPS_VARIATIONS,
+  SQUAT_COMPOUND_VARIATIONS,
+  SQUAT_COMPOUND_VARIATION_LABELS,
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
 import { isContinuousTrainingExercise } from "@/lib/training-session";
@@ -28,6 +31,8 @@ export const REVERSE_FLY_VARIATIONS = [
 export type ExerciseVariationConfig = {
   label: string;
   options: readonly string[];
+  optionLabels?: Readonly<Record<string, string>>;
+  defaultOption?: string;
 };
 
 export function getExerciseVariationConfig(exerciseName: string): ExerciseVariationConfig | null {
@@ -36,6 +41,22 @@ export function getExerciseVariationConfig(exerciseName: string): ExerciseVariat
   }
   if (exerciseName === LEGACY_FRIDAY_TRICEPS_EXERCISE) {
     return { label: "Triceps variation", options: LEGACY_FRIDAY_TRICEPS_VARIATIONS };
+  }
+  const stripped = exerciseName.trim().replace(/^[A-Z]\d+\s+/i, "").toLowerCase();
+  if (stripped === "pendulum squat / goblet squat") {
+    return {
+      label: "Squat variation",
+      options: SQUAT_COMPOUND_VARIATIONS,
+      optionLabels: SQUAT_COMPOUND_VARIATION_LABELS,
+      defaultOption: "Pendulum Squat",
+    };
+  }
+  if (stripped === "machine glute kickback") {
+    return {
+      label: "Glute variation",
+      options: GLUTE_KICKBACK_VARIATIONS,
+      defaultOption: "Machine Glute Kickback",
+    };
   }
   const normalized = previousPerformanceIdentity(exerciseName).toLowerCase();
   if (normalized === "abdominal crunch machine / plate-weighted decline bench crunch") {

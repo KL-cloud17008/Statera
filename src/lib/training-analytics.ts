@@ -132,7 +132,7 @@ export type TrainingAnalyticsReport = {
 export function classifyMuscleGroup(exerciseName: string): string {
   const normalized = exerciseName.replace(/^[A-Z]\d+\s+/, "").toLowerCase();
   if (isContinuousTrainingExercise(exerciseName)) return "Continuous Flows";
-  if (/pendulum|goblet|lunge|split squat|leg extension|leg press/.test(normalized)) return "Quads";
+  if (/pendulum|goblet|hack squat|dumbbell squat|lunge|split squat|leg extension|leg press/.test(normalized)) return "Quads";
   if (/leg curl/.test(normalized)) return "Hamstrings";
   if (/glute|hip abduction|hip adduction|hip thrust/.test(normalized)) return "Glutes & Hips";
   if (/calf/.test(normalized)) return "Calves";
@@ -145,9 +145,10 @@ export function classifyMuscleGroup(exerciseName: string): string {
   return "Accessories";
 }
 
-function sundayWeekStart(dateStr: string): string {
+function mondayWeekStart(dateStr: string): string {
   const date = new Date(`${dateStr}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  const offset = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - offset);
   return date.toISOString().slice(0, 10);
 }
 
@@ -184,9 +185,9 @@ export function buildTrainingAnalytics({
     .filter(isLoggableTrainingExercise)
     .filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
 
-  const currentWeekSunday = sundayWeekStart(todayDate);
+  const currentWeekMonday = mondayWeekStart(todayDate);
   const weekStarts = Array.from({ length: weekCount }, (_, idx) =>
-    addDaysUtc(currentWeekSunday, -(weekCount - 1 - idx) * 7)
+    addDaysUtc(currentWeekMonday, -(weekCount - 1 - idx) * 7)
   );
   const earliestDate = weekStarts[0];
 
@@ -262,8 +263,10 @@ export function buildTrainingAnalytics({
     }))
     .sort((a, b) => b.completedWorkingSets - a.completedWorkingSets);
 
-  // 3. Per-day volume & compliance (Sun..Fri)
-  const orderedPlanDays = [0, 1, 2, 3, 4, 5];
+  // 3. Per-day volume & compliance (dynamically derived from DEFAULT_WORKOUT_PLAN in Mon..Sun order)
+  const orderedPlanDays = [1, 2, 3, 4, 5, 6, 0].filter((dayOfWeek) =>
+    DEFAULT_WORKOUT_PLAN.some((d) => d.dayOfWeek === dayOfWeek)
+  );
   const byDay: DayComplianceSummary[] = orderedPlanDays.map((dayOfWeek) => {
     const template = DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === dayOfWeek)!;
     const loggable = template.exercises.filter(isLoggableTrainingExercise);

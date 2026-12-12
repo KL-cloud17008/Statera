@@ -390,7 +390,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           )}
         </Section>
 
-        <Section title="Programme day breakdown (Sun–Fri)" className="lg:col-span-6">
+        <Section title="Programme day breakdown (Mon–Thu + Sat)" className="lg:col-span-6">
           <Rows
             columns={DAY_COLS}
             head={

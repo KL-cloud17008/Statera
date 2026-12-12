@@ -103,7 +103,7 @@ import {
 } from "@/lib/workout-convenience";
 import { forgetOfflineWorkout, rememberOfflineSets } from "@/lib/offline-workout";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
-import { getIntroductorySets, formatSetPrescription, previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { getIntroductorySets, formatSetPrescription, previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
 import { cn } from "@/lib/utils";
 
 type SessionSet = SavedEntry & { exerciseName: string; setNumber: number };
@@ -246,8 +246,8 @@ export function SessionLogger({
         ...exercise,
         sets: targetConfirmed ? exercise.sets : getIntroductorySets(exercise),
         restSeconds:
-          footPainGateActive && exercise.supersetGroup === "Squat and calves"
-            ? 165
+          footPainGateActive && (exercise.supersetGroup === "Squat & calves" || exercise.supersetGroup === "Squat and calves")
+            ? 120
             : footPainGateActive && exercise.supersetGroup === "Goblet & calves"
               ? 90
               : exercise.restSeconds,
@@ -374,11 +374,15 @@ export function SessionLogger({
             nextUnfinishedShortcut.setNumber !== target.setNumber)))
   );
   const previousSet = target
-    ? (previousSets.find(
-        (set) =>
-          previousPerformanceIdentity(set.exerciseName) === previousPerformanceIdentity(target.exerciseName) &&
-          set.setNumber === target.setNumber
-      ) ?? null)
+    ? (() => {
+        for (const alias of previousPerformanceAliases(target.exerciseName)) {
+          const match = previousSets.find(
+            (set) => previousPerformanceIdentity(set.exerciseName) === alias && set.setNumber === target.setNumber
+          );
+          if (match) return match;
+        }
+        return null;
+      })()
     : null;
   const prefill =
     target && !currentLogged
@@ -387,8 +391,15 @@ export function SessionLogger({
 
   const currentSuggestion = useMemo(() => {
     if (!currentExercise) return null;
-    const identity = previousPerformanceIdentity(currentExercise.exerciseName);
-    const matchingPrevSets = previousSets.filter((s) => previousPerformanceIdentity(s.exerciseName) === identity);
+    const aliases = previousPerformanceAliases(currentExercise.exerciseName);
+    let matchingPrevSets: PrevSet[] = [];
+    for (const alias of aliases) {
+      const found = previousSets.filter((s) => previousPerformanceIdentity(s.exerciseName) === alias);
+      if (found.length > 0) {
+        matchingPrevSets = found;
+        break;
+      }
+    }
     const painGated =
       (backPainGateActive && isBackPainGatedExercise(currentExercise.exerciseName)) ||
       (footPainGateActive && isFootPainGatedExercise(currentExercise.exerciseName));
@@ -1461,7 +1472,7 @@ export function SessionLogger({
             {pending === "complete" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
             Finish session
           </Button>
-          {isStale && !offlineMode ? (
+          {!offlineMode ? (
             <Button
               type="button"
               variant="secondary"
@@ -1470,7 +1481,7 @@ export function SessionLogger({
               disabled={pending !== null || saving || syncing || !online}
             >
               {pending === "discard" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-              Discard old session
+              {isStale ? "Discard old session" : "Discard session"}
             </Button>
           ) : null}
         </div>

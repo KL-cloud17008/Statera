@@ -22,6 +22,7 @@ import {
   LOWER_B_BACK_PAIN_READINESS_NOTE,
   PROGRESSIVE_OVERLOAD_RULES,
   WEEKLY_SET_SUMMARY,
+  getRestDayInfo,
   isBackPainGatedExercise,
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
@@ -30,7 +31,7 @@ import { DAY_NAMES, getPlanDay } from "@/lib/plan-preview";
 import { formatExerciseDose } from "@/lib/workout-prescription";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
-const PLAN_DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
+const PLAN_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export const metadata: Metadata = {
   title: "Training Plan | Athanor",
@@ -74,13 +75,22 @@ export default async function WorkoutPlanPage() {
     .flatMap((p) => p.exercises)
     .filter(isLoggableTrainingExercise)
     .filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+  const trainingDayNames = PLAN_DAYS.filter((dayOfWeek) => plansByDay.has(dayOfWeek)).map((dayOfWeek) =>
+    DAY_NAMES[dayOfWeek].slice(0, 3)
+  );
+  const restDayNames = PLAN_DAYS.filter((dayOfWeek) => !plansByDay.has(dayOfWeek)).map((dayOfWeek) =>
+    DAY_NAMES[dayOfWeek].slice(0, 3)
+  );
+  const trainingDaySummary =
+    trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat" ? "Mon–Thu + Sat" : trainingDayNames.join(", ");
+  const restDaySummary = restDayNames.join(" & ") || "None";
 
   return (
     <>
       <PageTitle
         eyebrow="Training"
         title="Full plan"
-        lead="Train Sunday through Friday. Build reps before adding weight."
+        lead="Train Monday through Thursday (35–42 min before 11:00 AM) plus Saturday (~45 min). Rest & Recovery — Sauna Only on Friday and Sunday."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono text-[11px]">
@@ -105,9 +115,9 @@ export default async function WorkoutPlanPage() {
             size="md"
             detail={weeklyOptionalSets > 0 ? `+ ${weeklyOptionalSets} optional · carries included` : "Carry rounds included"}
           />
-          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Friday Warrior Flow (optional)" />
-          <Figure label="Training days" value="6 / wk" size="md" detail="Sunday – Friday" />
-          <Figure label="Full rest" value="Saturday" size="md" detail="Optional easy mobility" />
+          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Saturday Warrior Flow (optional)" />
+          <Figure label="Training days" value={`${plans.length} / wk`} size="md" detail={trainingDaySummary} />
+          <Figure label="Rest & sauna" value={restDaySummary} size="md" detail="Optional sauna only" />
         </div>
       ) : null}
 
@@ -197,16 +207,17 @@ export default async function WorkoutPlanPage() {
             .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && isOptionalPlanExercise(exercise))
             .reduce((sum, exercise) => sum + exercise.sets, 0);
           const showBackReadiness = loggableExercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName));
+          const restInfo = !plan ? getRestDayInfo(dayOfWeek) : null;
 
           return (
             <Section
               key={day}
               id={day.toLowerCase()}
               title={day}
-              action={<Badge variant={plan ? "accent" : "outline"}>{plan ? "Strength Protocol" : "Full Rest"}</Badge>}
+              action={<Badge variant={plan ? "accent" : "outline"}>{plan ? "Strength Protocol" : "Rest & Sauna"}</Badge>}
             >
               <p className="mt-2 text-body font-medium text-primary">
-                {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? "Complete Rest"}
+                {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
               </p>
 
               {plan ? (
@@ -282,8 +293,8 @@ export default async function WorkoutPlanPage() {
                     })}
                   </Rows>
                 ) : (
-                  <p className="mt-5 border-t border-rule pt-4 text-row text-tertiary">
-                    Keep the day deliberately empty. Use only gentle recovery mobility if needed.
+                  <p className="mt-5 border-t border-rule pt-4 text-row text-secondary">
+                    {restInfo?.description ?? "No lifting today. Optional sauna or gentle recovery mobility only if time permits."}
                   </p>
                 )}
               </details>
