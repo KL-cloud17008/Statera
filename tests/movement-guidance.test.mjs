@@ -61,13 +61,13 @@ test('reported pain protections distinguish stable 3 from above 3',()=>{
   assert.match(html,/continue only if stable/);assert.doesNotMatch(html,/Recovery only|Required foot-flare/);
 });
 
-test('dashboard shows rest and sauna recovery on Friday and weak-point pump on Sunday',()=>{
-  today='2026-12-11';
+test('dashboard shows rest and sauna recovery on Saturday, Upper C on Friday, and weak-point pump on Sunday',()=>{
+  today='2026-12-12';
   try {
-    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:5}));
+    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
     assert.match(html,/Rest day/);
     assert.match(html,/Rest &amp; Recovery — Sauna Only/);
-    assert.match(html,/Optional sauna 15–20 min/i);
+    assert.match(html,/Optional 15–20 min sauna/i);
     assert.match(html,/Logged today/);
     assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
   } finally { today='2026-09-09'; }
@@ -75,7 +75,6 @@ test('dashboard shows rest and sauna recovery on Friday and weak-point pump on S
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:0}));
     assert.match(html,/Weak-point pump: glutes, abs and forearms/);
-    assert.match(html,/Optional 15–20 min sauna after lifting/i);
     assert.match(html,/Weak-point pump primer/);
     assert.match(html,/View today&#x27;s exercises/);
     assert.doesNotMatch(html,/No strength session scheduled today/);
@@ -88,13 +87,35 @@ test('dashboard shows rest and sauna recovery on Friday and weak-point pump on S
     assert.doesNotMatch(html,/No strength session scheduled today/);
   } finally { today='2026-09-09'; }
 });
-test("Saturday dashboard shows Combined Upper C and its matching primer", () => {
-  today = "2026-12-12";
+test("Friday dashboard shows Upper C and its matching primer", () => {
+  today = "2026-12-11";
   try {
-    const html = renderToStaticMarkup(React.createElement(DashboardPageClient, { ...dashboardProps(), workoutDayStatuses: [], trainingDayOfWeek: 6 }));
-    assert.match(html, /Combined Upper C/);
+    const html = renderToStaticMarkup(React.createElement(DashboardPageClient, { ...dashboardProps(), workoutDayStatuses: [], trainingDayOfWeek: 5 }));
+    assert.match(html, /Upper C/);
     assert.match(html, /Upper C &amp; carries primer/);
     assert.doesNotMatch(html, /No strength session scheduled today/);
+  } finally { today = "2026-09-09"; }
+});
+test("Saturday dashboard surfaces optional Weekly Catch-Up Generator without turning rest into a missed workout", () => {
+  const pageSource = readFileSync("src/app/(app)/page.tsx", "utf8");
+  assert.match(pageSource, /showSaturdayCatchUp/);
+  assert.match(pageSource, /WeeklyCatchUpBuilder/);
+  const catchUpSource = readFileSync("src/components/workout/WeeklyCatchUpBuilder.tsx", "utf8");
+  assert.match(catchUpSource, /Optional Weekly Catch-Up Generator/);
+  assert.match(catchUpSource, /guilt-free Rest & Recovery \(Sauna Only\) by default/);
+  today = "2026-12-12";
+  try {
+    const html = renderToStaticMarkup(
+      React.createElement(DashboardPageClient, {
+        ...dashboardProps(),
+        workoutDayStatuses: [],
+        trainingDayOfWeek: 6,
+        catchUpSlot: React.createElement("div", null, "Optional Weekly Catch-Up Generator"),
+      })
+    );
+    assert.match(html, /Rest &amp; Recovery — Sauna Only/);
+    assert.match(html, /Optional Weekly Catch-Up Generator/);
+    assert.doesNotMatch(html, /missed workout/i);
   } finally { today = "2026-09-09"; }
 });
 test('logged step totals no longer trigger a mobility query or automatic mode',()=>{

@@ -5,6 +5,7 @@ import { getWeeklyCatchUpReport, getWorkoutPlanDayStatuses } from "@/actions/wor
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient";
 import { DashboardQuickCheckIn } from "@/components/dashboard/DashboardQuickCheckIn";
 import { RestSaunaCheckInButton } from "@/components/workout/RestSaunaCheckInButton";
+import { WeeklyCatchUpBuilder } from "@/components/workout/WeeklyCatchUpBuilder";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getDashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTrainingDayOfWeek } from "@/lib/dates";
@@ -34,6 +35,13 @@ export default async function DashboardPage() {
   const hasOpenSession = workoutDayStatuses.some((d) => d.status === "resume");
   const isRestDayToday = getPlanDayForDate(ledgerBrief.todayDate, trainingDayOfWeek) == null;
   const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
+  const showSaturdayCatchUp = Boolean(
+    trainingDayOfWeek === 6 &&
+      isRestDayToday &&
+      !hasOpenSession &&
+      catchUpReport &&
+      (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
+  );
 
   return (
     <DashboardPageClient
@@ -44,6 +52,11 @@ export default async function DashboardPage() {
       painCheckIn={painCheckIn}
       ledgerBrief={ledgerBrief}
       weekDayStatuses={catchUpReport?.dayBreakdown ?? null}
+      catchUpSlot={
+        showSaturdayCatchUp && catchUpReport ? (
+          <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+        ) : null
+      }
       restCheckInSlot={
         isRestDayToday && !hasOpenSession ? (
           <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />

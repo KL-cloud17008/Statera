@@ -181,11 +181,11 @@ test("training analytics counts timed continuous flows separately from working s
         ],
       },
       {
-        // Saturday session on 2026-11-28 with working sets + optional Kettlebell Warrior Flow
-        id: "sat-1",
-        trainingDate: "2026-11-28",
+        // Friday session on 2026-11-27 with working sets + optional Kettlebell Warrior Flow
+        id: "fri-1",
+        trainingDate: "2026-11-27",
         completed: true,
-        notes: JSON.stringify({ label: "Combined Upper C", source: "plan", loadUnit: "kg", dayOfWeek: 6 }),
+        notes: JSON.stringify({ label: "Upper C", source: "plan", loadUnit: "kg", dayOfWeek: 5 }),
         workoutPlan: null,
         sets: [
           { exerciseName: "A1 Seated Machine Chest Fly", setNumber: 1, weightUsed: 45, repsCompleted: 12, actualRPE: 7 },
@@ -195,11 +195,11 @@ test("training analytics counts timed continuous flows separately from working s
     ],
   });
 
-  assert.equal(report.plannedWeeklyWorkingSets, 108);
+  assert.equal(report.plannedWeeklyWorkingSets, 127);
   assert.equal(report.plannedWeeklyOptionalSets, 0);
   assert.equal(report.plannedWeeklyFlows, 1);
-  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 6, 0]);
-  assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [14, 18, 15, 19, 24, 18]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 5, 0]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [20, 23, 21, 24, 18, 21]);
 
   const currentWeek = report.weeks.at(-1);
   assert.equal(currentWeek.completedWorkingSets, 4, "Warrior Flow must not inflate working-set count");
@@ -208,7 +208,7 @@ test("training analytics counts timed continuous flows separately from working s
 
   const rotarySkip = report.skippedExercises.find((s) => s.exerciseName === "Rotary Torso Machine");
   assert.ok(rotarySkip);
-  assert.equal(rotarySkip.skippedCount, 2, "Skipped on both Thursday and Saturday");
+  assert.equal(rotarySkip.skippedCount, 1, "Skipped on Thursday");
   assert.equal(rotarySkip.painCorrelatedCount, 1);
   assert.equal(rotarySkip.painType, "back");
   assert.ok(rotarySkip.reasons.includes("pain_gate"));
@@ -221,7 +221,7 @@ test("training analytics counts timed continuous flows separately from working s
 
   assert.ok(
     !report.skippedExercises.some((s) => s.exerciseName === KETTLEBELL_FLOWS.fridayWarrior),
-    "Optional Saturday Warrior Flow is never flagged as a skipped mandatory exercise"
+    "Optional Friday Warrior Flow is never flagged as a skipped mandatory exercise"
   );
 });
 

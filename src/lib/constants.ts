@@ -12,18 +12,18 @@ export const DEFAULT_CARB_TARGET = 207;
 export const DEFAULT_FAT_TARGET = 83;
 
 // dayOfWeek values stored in the DB follow the local calendar (0 = Sunday).
-export const DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 6, 0];
-export const DEFAULT_REST_DAYS = [5];
+export const DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 5, 0];
+export const DEFAULT_REST_DAYS = [6];
 export const DEFAULT_RECOVERY_DAYS: number[] = [];
 
 /** Labels for training days, keyed by dayOfWeek. */
 export const TRAINING_DAY_LABELS: Record<number, string> = {
   0: "Sunday • Weak-point pump: glutes, abs and forearms",
-  1: "Monday • Lower A — Walking lunges, squat and hamstrings",
-  2: "Tuesday • Upper A — Chest press, back, delts and abs",
+  1: "Monday • Lower A — Walking lunges, pendulum/goblet squat and triceps",
+  2: "Tuesday • Upper A — Chest press, pulldowns, row, delts and abs",
   3: "Wednesday • Lower B — Bulgarian split squat, squat, glutes and biceps",
-  4: "Thursday • Upper B — Incline chest, T-bar row, arms, side delts and abs",
-  6: "Saturday • Combined Upper C — Glutes, carries, arms & abs",
+  4: "Thursday • Upper B — Incline chest press, T-bar row, arms, side delts and abs",
+  5: "Friday • Upper C — Chest, rear delts, glutes, carries and warrior flow",
 };
 
 // Navigation items

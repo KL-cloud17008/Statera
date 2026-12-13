@@ -903,15 +903,15 @@ test("Sunday Weak-Point Pump session retains a saved set and unsaved draft acros
   void planMod;
   const sundayExercises = [
     { id: "sun-1", exerciseName: "Machine Glute Kickback", sets: 3, reps: "12-15 per leg", restSeconds: 0, targetRPE: "7", supersetGroup: "Glute pump", exerciseType: "ACCESSORY" },
-    { id: "sun-2", exerciseName: "Hip Abduction Machine", sets: 2, reps: "12-15", restSeconds: 60, targetRPE: "7", supersetGroup: "Glute pump", exerciseType: "ACCESSORY" },
+    { id: "sun-2", exerciseName: "Hip Abduction Machine", sets: 3, reps: "12-15", restSeconds: 60, targetRPE: "7", supersetGroup: "Glute pump", exerciseType: "ACCESSORY" },
     { id: "sun-3", exerciseName: "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", sets: 3, reps: "10-15", restSeconds: 0, targetRPE: "8", supersetGroup: "Core", exerciseType: "ACCESSORY" },
     { id: "sun-4", exerciseName: "Rotary Torso Machine", sets: 3, reps: "10-12 per side", restSeconds: 60, targetRPE: "7", supersetGroup: "Core", exerciseType: "ACCESSORY" },
-    { id: "sun-5", exerciseName: "Captain's Chair / Hanging Leg Raise", sets: 2, reps: "10-15", restSeconds: 60, targetRPE: "7-8", supersetGroup: null, exerciseType: "ACCESSORY" },
+    { id: "sun-5", exerciseName: "Captain's Chair / Hanging Leg Raise", sets: 3, reps: "10-15", restSeconds: 60, targetRPE: "7-8", supersetGroup: null, exerciseType: "ACCESSORY" },
     { id: "sun-6", exerciseName: "Reverse EZ-Bar Curl", sets: 3, reps: "10-12", restSeconds: 0, targetRPE: "7-8", supersetGroup: "Forearms & brachialis", exerciseType: "ACCESSORY" },
-    { id: "sun-7", exerciseName: "Hammer Curl (Rope or Dumbbell)", sets: 2, reps: "10-12", restSeconds: 60, targetRPE: "7-8", supersetGroup: "Forearms & brachialis", exerciseType: "ACCESSORY" },
+    { id: "sun-7", exerciseName: "Hammer Curl (Rope or Dumbbell)", sets: 3, reps: "10-12", restSeconds: 60, targetRPE: "7-8", supersetGroup: "Forearms & brachialis", exerciseType: "ACCESSORY" },
   ];
   const sundayProps = loggerProps({
-    sessionId: "sunday-v29",
+    sessionId: "sunday-v30",
     sessionName: "Sunday — Weak-point pump: glutes, abs and forearms",
     exercises: sundayExercises,
   });
@@ -928,7 +928,7 @@ test("Sunday Weak-Point Pump session retains a saved set and unsaved draft acros
   assert.equal(host.nodes("SetInput")[0].props.setNumber, 1);
 
   // 2. Write an unsaved draft on Hip Abduction Machine Set 1, then simulate full page refresh
-  const draftKey = env.lib.workoutDraftKey("sunday-v29", "Hip Abduction Machine", 1);
+  const draftKey = env.lib.workoutDraftKey("sunday-v30", "Hip Abduction Machine", 1);
   env.lib.writeWorkoutStorage(
     draftKey,
     JSON.stringify({ version: 1, fields: { weight: "35", reps: "14", rpe: "7", notes: "" }, baseline: null, revision: "sun-draft", status: "draft" })
@@ -944,7 +944,7 @@ test("Sunday Weak-Point Pump session retains a saved set and unsaved draft acros
   assert.equal(refreshed.nodes("SetInput")[0].props.setNumber, 1);
   assert.equal(refreshedEnv.lib.parseWorkoutDraft(refreshedEnv.lib.readWorkoutStorage(draftKey)).fields.weight, "35");
   assert.equal(refreshedEnv.lib.parseWorkoutDraft(refreshedEnv.lib.readWorkoutStorage(draftKey)).fields.reps, "14");
-  assert.match(text(refreshed.tree), /1\/18 sets synced/);
+  assert.match(text(refreshed.tree), /1\/21 sets synced/);
 
   // 3. With lower-back pain >= 3/10, Crunch, Rotary Torso, and Captain's Chair / Hanging Leg Raise are gated out
   const gatedEnv = fixture();

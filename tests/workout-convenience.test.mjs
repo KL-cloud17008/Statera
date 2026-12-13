@@ -89,14 +89,14 @@ function createEnv(sharedStorage = new Map()) {
   };
 }
 
-test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treats Friday as sole Rest, credits swaps/variations, and separates timed flows", () => {
+test("weekly catch-up compares Sun–Fri plans vs logged sets, treats Saturday as sole Rest, credits swaps/variations, and separates timed flows", () => {
   const env = createEnv();
   const { computeWeeklyCatchUpReport, buildCatchUpWorkoutExercises } = env.catchUp;
   const { DEFAULT_WORKOUT_PLAN } = env.plan;
   const { serializeWorkoutSessionMeta } = env.meta;
   const { KETTLEBELL_FLOWS } = env.session;
 
-  // Sunday 2026-12-13 evaluates Mon 2026-12-07 .. Sun 2026-12-13 (Mon–Thu + Sat + Sun training, Fri sole Rest)
+  // Saturday 2026-12-12 evaluates Mon 2026-12-07 .. Fri 2026-12-11 (Sun–Fri training, Sat sole Rest)
   const mondayNotes = serializeWorkoutSessionMeta({
     label: "Lower A",
     source: "plan",
@@ -110,8 +110,9 @@ test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treat
       },
     ],
   });
-  // Monday: swapped Dumbbell Lunges (3), Pendulum Squat / Goblet Squat logged as Goblet Squat (3), 1 of 2 calves, full hips + curls = 13 logged of 14
+  // Monday: swapped Dumbbell Lunges (3), Pendulum Squat / Goblet Squat logged as Goblet Squat (3), 2 of 3 calves, full rest of Lower A = 19 logged of 20
   const mondaySets = [
+    { exerciseName: "Lying Leg Curl", setNumber: 1, weightUsed: 35, repsCompleted: 12 },
     { exerciseName: "F2 Hip Adduction Machine", setNumber: 1, weightUsed: 45, repsCompleted: 12 },
     { exerciseName: "F2 Hip Adduction Machine", setNumber: 2, weightUsed: 45, repsCompleted: 12 },
     { exerciseName: "F1 Hip Abduction Machine", setNumber: 1, weightUsed: 45, repsCompleted: 12 },
@@ -123,13 +124,18 @@ test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treat
     { exerciseName: "Goblet Squat", setNumber: 2, weightUsed: 24, repsCompleted: 10 },
     { exerciseName: "Goblet Squat", setNumber: 3, weightUsed: 24, repsCompleted: 10 },
     { exerciseName: "Seated Calf Raise", setNumber: 1, weightUsed: 30, repsCompleted: 12 },
+    { exerciseName: "Seated Calf Raise", setNumber: 2, weightUsed: 30, repsCompleted: 12 },
     { exerciseName: "E1 Seated Leg Curl — Working Sets", setNumber: 1, weightUsed: 40, repsCompleted: 10 },
     { exerciseName: "E1 Seated Leg Curl — Working Sets", setNumber: 2, weightUsed: 40, repsCompleted: 10 },
+    { exerciseName: "E1 Seated Leg Curl — Working Sets", setNumber: 3, weightUsed: 40, repsCompleted: 10 },
+    { exerciseName: "D1 Seated Leg Extension", setNumber: 1, weightUsed: 45, repsCompleted: 12 },
+    { exerciseName: "Triceps Pressdown, bar", setNumber: 1, weightUsed: 25, repsCompleted: 12 },
+    { exerciseName: "Triceps Pressdown, bar", setNumber: 2, weightUsed: 25, repsCompleted: 12 },
   ];
 
-  // Saturday: full 24 mandatory sets (without optional Kettlebell Warrior Flow)
-  const saturdayDay = DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 6);
-  const saturdaySets = saturdayDay.exercises
+  // Friday: full 18 mandatory sets (without optional Kettlebell Warrior Flow)
+  const fridayDay = DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 5);
+  const fridaySets = fridayDay.exercises
     .filter((ex) => ex.exerciseName !== KETTLEBELL_FLOWS.fridayWarrior)
     .flatMap((ex) =>
       Array.from({ length: ex.sets }, (_, i) => ({
@@ -142,26 +148,27 @@ test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treat
     );
 
   const report = computeWeeklyCatchUpReport({
-    todayDate: "2026-12-13",
+    todayDate: "2026-12-12",
     completedSessions: [
       { id: "mon", trainingDate: "2026-12-07", completed: true, notes: mondayNotes, workoutPlan: { dayOfWeek: 1, sessionName: "Lower A" }, sets: mondaySets },
-      { id: "sat", trainingDate: "2026-12-12", completed: true, notes: null, workoutPlan: { dayOfWeek: 6, sessionName: "Combined Upper C" }, sets: saturdaySets },
+      { id: "fri", trainingDate: "2026-12-11", completed: true, notes: null, workoutPlan: { dayOfWeek: 5, sessionName: "Upper C" }, sets: fridaySets },
     ],
     planDays: DEFAULT_WORKOUT_PLAN,
   });
 
-  assert.equal(report.isSaturday, false);
-  assert.equal(report.isRestDay, false);
+  assert.equal(report.isSaturday, true);
+  assert.equal(report.isRestDay, true);
   assert.equal(report.weekStart, "2026-12-07");
   assert.equal(report.weekEnd, "2026-12-13");
   assert.equal(report.evaluatedDaysCount, 5);
-  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 5).status, "rest");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 6).status, "rest");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 6).plannedSets, 0);
   assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 0).status, "upcoming");
-  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 0).plannedSets, 18);
-  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 6).status, "completed");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 0).plannedSets, 21);
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 5).status, "completed");
   // Swapped B1 Walking Lunges was fully credited (3/3) so it must NOT appear as a deficit
   assert.equal(report.deficitExercises.some((e) => /Walking Lunges/i.test(e.exerciseName)), false);
-  // Seated Calf Raise had 1 of 2 logged -> 1 set remaining
+  // Seated Calf Raise had 2 of 3 logged -> 1 set remaining
   const calf = report.deficitExercises.find((e) => e.exerciseName === "Seated Calf Raise");
   assert.ok(calf);
   assert.equal(calf.remainingSets, 1);
@@ -172,24 +179,24 @@ test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treat
   assert.equal(report.missedFlows[0].exerciseName, KETTLEBELL_FLOWS.fridayWarrior);
   assert.equal(report.missedFlows[0].optional, true);
 
-  // Total mandatory planned across Mon–Thu + Sat is 90; logged = 13 (Mon) + 24 (Sat) = 37 -> 53 deficit sets
-  assert.equal(report.totalPlannedSoFar, 90);
+  // Total mandatory planned across Mon–Fri is 106 (20+23+21+24+18); logged = 19 (Mon) + 18 (Fri) = 37 -> 69 deficit sets
+  assert.equal(report.totalPlannedSoFar, 106);
   assert.equal(report.totalLoggedWorkingSets, 37);
-  assert.equal(report.totalDeficitSets, 53);
+  assert.equal(report.totalDeficitSets, 69);
 
-  // When Sunday itself is also evaluated (includeTodayUncompleted), full 6-day week = 108 mandatory sets
+  // When Sunday itself is also evaluated (includeTodayUncompleted), full 6-day week = 127 mandatory sets
   const fullWeekReport = computeWeeklyCatchUpReport({
     todayDate: "2026-12-13",
     includeTodayUncompleted: true,
     completedSessions: [
       { id: "mon", trainingDate: "2026-12-07", completed: true, notes: mondayNotes, workoutPlan: { dayOfWeek: 1, sessionName: "Lower A" }, sets: mondaySets },
-      { id: "sat", trainingDate: "2026-12-12", completed: true, notes: null, workoutPlan: { dayOfWeek: 6, sessionName: "Combined Upper C" }, sets: saturdaySets },
+      { id: "fri", trainingDate: "2026-12-11", completed: true, notes: null, workoutPlan: { dayOfWeek: 5, sessionName: "Upper C" }, sets: fridaySets },
     ],
     planDays: DEFAULT_WORKOUT_PLAN,
   });
   assert.equal(fullWeekReport.evaluatedDaysCount, 6);
-  assert.equal(fullWeekReport.totalPlannedSoFar, 108);
-  assert.equal(fullWeekReport.totalDeficitSets, 71);
+  assert.equal(fullWeekReport.totalPlannedSoFar, 127);
+  assert.equal(fullWeekReport.totalDeficitSets, 90);
 
   // Trimming and building one-off catch-up exercises works cleanly
   const trimmed = buildCatchUpWorkoutExercises(
@@ -203,11 +210,11 @@ test("weekly catch-up compares Mon–Thu + Sat + Sun plans vs logged sets, treat
   assert.equal(trimmed[1].sets, 1);
 });
 
-test("mid-week catch-up only evaluates past training days, treats Friday as rest, and ignores upcoming days", () => {
+test("mid-week catch-up only evaluates past training days, treats Saturday as rest, and ignores upcoming days", () => {
   const env = createEnv();
   const { computeWeeklyCatchUpReport } = env.catchUp;
 
-  // Wednesday 2026-12-09 with Monday missed (14 sets), Tuesday completed (18 sets), Wednesday not started yet
+  // Wednesday 2026-12-09 with Monday missed (20 sets), Tuesday completed (23 sets), Wednesday not started yet
   const tuesdayDay = env.plan.DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === 2);
   const makeFullSets = (day) =>
     day.exercises.flatMap((ex) =>
@@ -228,21 +235,24 @@ test("mid-week catch-up only evaluates past training days, treats Friday as rest
 
   assert.equal(report.isSaturday, false);
   assert.equal(report.isRestDay, false);
-  // Only Mon & Tue evaluated (Wed/Thu/Sat/Sun are upcoming; Fri is sole rest)
+  // Only Mon & Tue evaluated (Wed/Thu/Fri/Sun are upcoming; Sat is sole rest)
   assert.equal(report.evaluatedDaysCount, 2);
-  assert.equal(report.totalDeficitSets, 14); // Monday's 14 mandatory sets
+  assert.equal(report.totalDeficitSets, 20); // Monday's 20 mandatory sets
   assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 3).status, "upcoming");
   assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 1).status, "missed");
   assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 2).status, "completed");
-  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 5).status, "rest");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 5).status, "upcoming");
+  assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 6).status, "rest");
   assert.equal(report.dayBreakdown.find((d) => d.dayOfWeek === 0).status, "upcoming");
 
-  // Friday is recognized as a rest day
-  const fridayReport = computeWeeklyCatchUpReport({
-    todayDate: "2026-12-11",
+  // Saturday is recognized as a rest day and never flagged as missed
+  const saturdayReport = computeWeeklyCatchUpReport({
+    todayDate: "2026-12-12",
     completedSessions: [],
   });
-  assert.equal(fridayReport.isRestDay, true);
+  assert.equal(saturdayReport.isSaturday, true);
+  assert.equal(saturdayReport.isRestDay, true);
+  assert.equal(saturdayReport.dayBreakdown.find((d) => d.dayOfWeek === 6).status, "rest");
 });
 
 test("pinned setup notes and last-used exercise variations persist cleanly across prefixed names", () => {

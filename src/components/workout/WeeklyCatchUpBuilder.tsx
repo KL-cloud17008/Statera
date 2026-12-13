@@ -129,7 +129,7 @@ export function WeeklyCatchUpBuilder({
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
             <Sparkles className="size-3.5" aria-hidden />
-            Weekly Catch-Up Builder
+            {report.isRestDay ? "Optional Weekly Catch-Up Generator" : "Weekly Catch-Up Builder"}
           </p>
           <h3 className="mt-1 text-body-lg font-semibold text-primary">
             {report.totalDeficitSets > 0
@@ -137,7 +137,9 @@ export function WeeklyCatchUpBuilder({
               : "All mandatory sets complete — optional flow available"}
           </h3>
           <p className="mt-1 text-caption text-secondary">
-            Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or rest days.
+            {report.isRestDay
+              ? "Completely optional — Saturday is guilt-free Rest & Recovery (Sauna Only) by default. Uncheck or trim anything below to launch a one-off session without changing your weekly plan or rest days."
+              : "Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or rest days."}
           </p>
         </div>
         <button

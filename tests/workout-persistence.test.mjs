@@ -455,14 +455,14 @@ test("concurrent first plan reads do not create duplicate defaults", async () =>
 
 test("an open Upper C keeps both fly records while adopting the same-station superset", async () => {
   const f = fixture();
-  const oldPlan = f.state.plans.find((plan) => plan.dayOfWeek === 6);
+  const oldPlan = f.state.plans.find((plan) => plan.dayOfWeek === 5);
   const savedFly = oldPlan.exercises.find((exercise) => /Chest Fly/.test(exercise.exerciseName));
   const savedReverseFly = oldPlan.exercises.find((exercise) => /Reverse Pec Deck/.test(exercise.exerciseName));
   oldPlan.exercises = [
     { ...savedFly, sets: 2, sortOrder: 0, supersetGroup: null },
     { ...savedReverseFly, sets: 2, sortOrder: 1, supersetGroup: null },
   ];
-  const notes = JSON.stringify({ label: oldPlan.sessionName, source: "plan", loadUnit: "kg", dayOfWeek: 6, planTemplateVersion: "five-day-mon-fri-v13" });
+  const notes = JSON.stringify({ label: oldPlan.sessionName, source: "plan", loadUnit: "kg", dayOfWeek: 5, planTemplateVersion: "five-day-mon-fri-v13" });
   const open = f.addSession({ workoutPlanId: oldPlan.id, notes });
   const completed = f.addSession({ workoutPlanId: oldPlan.id, notes, completed: true });
   for (const exercise of oldPlan.exercises.slice(0, 2)) {
@@ -517,14 +517,14 @@ test("both lower-day calf increases retain set one, allow sets two and three, an
     assert.equal(current.id, open.id);
     assert.equal(current.workoutPlan.dayOfWeek, dayOfWeek);
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
-    assert.equal(visible.find((exercise) => exercise.exerciseName === calf.exerciseName).sets, 2);
+    assert.equal(visible.find((exercise) => exercise.exerciseName === calf.exerciseName).sets, 3);
     assert.deepEqual(f.state.sets, originalSets);
     assert.equal(JSON.parse(current.notes).loadUnit, "kg");
-    for (const setNumber of [2]) {
+    for (const setNumber of [2, 3]) {
       const result = await f.actions.logSet(f.form(open.id, { exerciseName: calf.exerciseName, setNumber: String(setNumber), weightUsed: "30", repsCompleted: "15", actualRPE: "6" }));
       assert.ok(!result.error, result.error);
     }
-    assert.deepEqual(f.state.sets.filter((set) => set.workoutSessionId === open.id).map((set) => set.setNumber), [1, 2]);
+    assert.deepEqual(f.state.sets.filter((set) => set.workoutSessionId === open.id).map((set) => set.setNumber), [1, 2, 3]);
     assert.deepEqual(f.state.sets.find((set) => set.id === "open-calf"), originalSets[0]);
     assert.deepEqual(f.state.sets.find((set) => set.id === "historical-calf"), originalSets[1]);
     assert.deepEqual(f.state.sessions.find((session) => session.id === completed.id), originalCompleted);
@@ -558,7 +558,7 @@ test("the lower-day arm finishers refresh open sessions separately and preserve 
     const plans = await f.actions.getWorkoutPlans("owner");
     for (const day of [1, 3]) {
       const lastExercise = plans.find((plan) => plan.dayOfWeek === day).exercises.at(-1);
-      assert.equal(lastExercise.exerciseName, day === 1 ? "E1 Seated Leg Curl — Working Sets" : "E1 Seated Machine Preacher Curl");
+      assert.equal(lastExercise.exerciseName, day === 1 ? "Triceps Pressdown, bar" : "E1 Seated Machine Preacher Curl");
       assert.equal(lastExercise.sets, 2);
     }
     const current = await f.actions.getSessionWithSets(open.id);
@@ -567,7 +567,7 @@ test("the lower-day arm finishers refresh open sessions separately and preserve 
     assert.equal(JSON.parse(current.notes).planTemplateVersion, f.load("src/lib/default-workout-plan.ts").DEFAULT_WORKOUT_PLAN_VERSION);
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
     const finisher = visible.at(-1);
-    assert.equal(finisher.exerciseName, dayOfWeek === 1 ? "E1 Seated Leg Curl — Working Sets" : "E1 Seated Machine Preacher Curl");
+    assert.equal(finisher.exerciseName, dayOfWeek === 1 ? "Triceps Pressdown, bar" : "E1 Seated Machine Preacher Curl");
     assert.equal(finisher.sets, 2);
     assert.equal(finisher.supersetGroup, null);
     assert.deepEqual(f.state.sets, originalSets);
@@ -611,12 +611,12 @@ test("Tuesday refresh keeps old incline records and drafts separate from the fla
     const originalSets = copy(f.state.sets), originalCompleted = copy(completed);
     const plans = await f.actions.getWorkoutPlans("owner");
     const updated = plans.find(plan => plan.dayOfWeek === 2);
-    assert.match(updated.sessionName, /Chest press, back, delts and abs/);
+    assert.match(updated.sessionName, /Chest press, pulldowns, row, delts and abs/);
     assert.equal(updated.exercises[0].exerciseName, "A1 Machine Chest Press");
     assert.equal(updated.exercises[0].sets, 3);
     assert.equal(updated.exercises[0].reps, "4-6");
-    assert.equal(updated.exercises[0].targetRPE, "6-7");
-    assert.deepEqual(updated.exercises.map(exercise => exercise.sets), [3, 3, 2, 3, 2, 3, 2]);
+    assert.equal(updated.exercises[0].targetRPE, "7");
+    assert.deepEqual(updated.exercises.map(exercise => exercise.sets), [3, 3, 2, 3, 3, 2, 3, 2, 2]);
     const current = await f.actions.getSessionWithSets(open.id);
     assert.equal(current.id, open.id);
     assert.equal(current.workoutPlanId, updated.id);
@@ -627,9 +627,9 @@ test("Tuesday refresh keeps old incline records and drafts separate from the fla
     assert.ok(meta.retainedExerciseNames.includes("A1 Incline Machine Chest Press"), "old device drafts remain recoverable");
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
     assert.equal(visible[0].exerciseName, "A1 Machine Chest Press");
-    assert.deepEqual(Array.from(visible.slice(0, 7), exercise => exercise.sets), [3, 3, 2, 3, 2, 3, 2]);
+    assert.deepEqual(Array.from(visible.slice(0, 9), exercise => exercise.sets), [3, 3, 2, 3, 3, 2, 3, 2, 2]);
     const retained = ["B1 Neutral-Grip Lat Pulldown", ...(hasSavedInclineSet ? ["A1 Incline Machine Chest Press"] : [])];
-    assert.deepEqual(Array.from(visible.slice(7), exercise => exercise.exerciseName), retained);
+    assert.deepEqual(Array.from(visible.slice(9), exercise => exercise.exerciseName), retained);
     assert.deepEqual(f.state.sets, originalSets, "incline performance must never be relabelled as standard pressing");
     const historical = await f.actions.getSessionWithSets(completed.id);
     assert.equal(historical.workoutPlan.sessionName, oldPlan.sessionName);
@@ -640,7 +640,7 @@ test("Tuesday refresh keeps old incline records and drafts separate from the fla
     assert.equal(f.state.sets.find(set => set.workoutSessionId === open.id && set.exerciseName === "A1 Machine Chest Press").planExerciseId, updated.exercises[0].id);
     const closeSecond = await f.actions.logSet(f.form(open.id, { exerciseName: updated.exercises[2].exerciseName, setNumber: "2", weightUsed: "45", repsCompleted: "10", actualRPE: "6" }));
     assert.ok(!closeSecond.error, closeSecond.error);
-    for (const [exercise, repsCompleted] of [[updated.exercises[1], "6"], [updated.exercises[3], "12"]]) {
+    for (const [exercise, repsCompleted] of [[updated.exercises[1], "6"], [updated.exercises[4], "12"]]) {
       const added = await f.actions.logSet(f.form(open.id, { exerciseName: exercise.exerciseName, setNumber: "3", weightUsed: "15", repsCompleted, actualRPE: "6" }));
       assert.ok(!added.error, added.error);
       assert.equal(f.state.sets.find(set => set.workoutSessionId === open.id && set.exerciseName === exercise.exerciseName && set.setNumber === 3).planExerciseId, exercise.id);
@@ -682,11 +682,11 @@ test("Upper B refresh preserves flat press records separately from the incline p
     assert.equal(JSON.parse(current.notes).planTemplateVersion, f.load("src/lib/default-workout-plan.ts").DEFAULT_WORKOUT_PLAN_VERSION);
     assert.equal(updatedPlan.exercises[0].exerciseName, "A1 Incline Machine Chest Press");
     assert.equal(updatedPlan.exercises[1].exerciseName, "Chest-Supported T-Bar Row");
-    assert.deepEqual(updatedPlan.exercises.slice(-3).map(exercise => exercise.exerciseName), ["Cable Lateral Raise", "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine"]);
+    assert.deepEqual(updatedPlan.exercises.slice(-3).map(exercise => exercise.exerciseName), ["Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", "Rotary Torso Machine", "Back Extension Machine"]);
     const visible = f.load("src/lib/workout-session-exercises.ts").mergeSavedSessionExercises(current.workoutPlan.exercises, current.sets);
     const count = updatedPlan.exercises.length;
     assert.deepEqual(Array.from(visible.slice(0, count), exercise => exercise.exerciseName), updatedPlan.exercises.map(exercise => exercise.exerciseName));
-    assert.equal(updatedPlan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0), 19);
+    assert.equal(updatedPlan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0), 24);
     assert.equal(visible.find(exercise => exercise.exerciseName === oldExercises[0].exerciseName).sets, 3, "all previously logged press sets remain visible");
     const retained = [...oldExercises.slice(0, 2), ...(retainOldCableSets ? oldExercises.slice(4, 6) : [])];
     assert.deepEqual(Array.from(visible.slice(count), exercise => exercise.exerciseName), retained.map(exercise => exercise.exerciseName));
@@ -752,10 +752,10 @@ test("correcting an open set preserves stored duration and AMRAP when the editor
   assert.equal(f.state.sets[0].duration, 45); assert.equal(f.state.sets[0].isAMRAP, true); assert.equal(f.state.sets[0].repsCompleted, 13);
 });
 
-test("Saturday offers the combined Upper C & carry plan and timed sets save, retry and edit on that calendar day", async () => {
-  const f = fixture({ now: "2026-11-14T17:30:00Z" });
+test("Friday offers the Upper C & carry plan and timed sets save, retry and edit on that calendar day", async () => {
+  const f = fixture({ now: "2026-11-13T17:30:00Z" });
   const plan = await f.actions.getTodaysPlan("owner");
-  assert.equal(plan.dayOfWeek, 6);
+  assert.equal(plan.dayOfWeek, 5);
   const { sessionId } = await f.actions.startWorkoutSession(plan.id);
   const movement = { exerciseName: "Kettlebell Farmer Walk", weightUsed: "12", repsCompleted: undefined };
   const initial = f.form(sessionId, { ...movement, duration: "60" });
@@ -764,7 +764,7 @@ test("Saturday offers the combined Upper C & carry plan and timed sets save, ret
   assert.equal(saved.savedSet.repsCompleted, null);
   assert.deepEqual(await f.actions.logSet(initial), saved);
   assert.equal(f.state.sets.length, 1);
-  assert.equal(f.state.sessions[0].trainingDate.toISOString(), "2026-11-14T00:00:00.000Z");
+  assert.equal(f.state.sessions[0].trainingDate.toISOString(), "2026-11-13T00:00:00.000Z");
 
   const expectedSet = JSON.stringify(saved.savedSet);
   assert.ok(!(await f.actions.logSet(f.form(sessionId, { ...movement, duration: "54", expectedSet }))).error);
@@ -778,25 +778,26 @@ test("Saturday offers the combined Upper C & carry plan and timed sets save, ret
   assert.equal(previous[0].duration, 56);
 });
 
-test("the plan starts a new status week on Monday and tracks Saturday Combined Upper C and Sunday Weak-Point Pump", async () => {
+test("the plan starts a new status week on Monday and tracks Friday Upper C and Sunday Weak-Point Pump while Saturday is Rest", async () => {
   const f = fixture({ now: "2026-11-16T14:30:00Z" }); // Monday
   f.addSession({ completed: true, trainingDate: new Date("2026-11-09") }); // Prior Monday
   let statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
   assert.equal(statuses.find((status) => status.dayOfWeek === 1).status, "start");
-  assert.equal(statuses.find((status) => status.dayOfWeek === 5), undefined);
+  assert.equal(statuses.find((status) => status.dayOfWeek === 6), undefined);
+  assert.equal(statuses.find((status) => status.dayOfWeek === 5).status, "start");
   assert.equal(statuses.find((status) => status.dayOfWeek === 0).status, "start");
-  const { sessionId } = await f.actions.startWorkoutSession("plan-6");
+  const { sessionId } = await f.actions.startWorkoutSession("plan-5");
   statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
-  assert.equal(statuses.find((status) => status.dayOfWeek === 6).status, "resume");
-  await f.actions.logSet(f.form(sessionId, { exerciseName: "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch" }));
+  assert.equal(statuses.find((status) => status.dayOfWeek === 5).status, "resume");
+  await f.actions.logSet(f.form(sessionId, { exerciseName: "A1 Seated Machine Chest Fly" }));
   await f.actions.completeSession(sessionId);
   statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
-  assert.equal(statuses.find((status) => status.dayOfWeek === 6).status, "view");
+  assert.equal(statuses.find((status) => status.dayOfWeek === 5).status, "view");
 });
 
 test("unmatched open plans remain recoverable with their sets", async () => {
   const f = fixture(); const unusualPlan = copy(f.state.plans[0]);
-  unusualPlan.id = "unmatched"; unusualPlan.dayOfWeek = 5; unusualPlan.isActive = false; f.state.plans.push(unusualPlan);
+  unusualPlan.id = "unmatched"; unusualPlan.dayOfWeek = 6; unusualPlan.isActive = false; f.state.plans.push(unusualPlan);
   const session = f.addSession({ workoutPlanId: unusualPlan.id, notes: "Old custom plan" });
   f.state.sets.push({ id: "retained", workoutSessionId: session.id, exerciseName: "Saved exercise", setNumber: 1, weightUsed: 20 });
   const before = copy({ sessions: f.state.sessions, sets: f.state.sets });
@@ -833,7 +834,7 @@ test("training dates stay on the local calendar across noon, midnight and DST", 
       return [dates.getTrainingDate(instant, timezone).toISOString(), dates.getTrainingDayOfWeek(instant, timezone), dates.getTrainingDayNumber(instant, timezone)];
     })));
   `;
-  const expected = cases.map(([, , iso, weekday]) => [iso, weekday, weekday === 5 ? null : weekday]);
+  const expected = cases.map(([, , iso, weekday]) => [iso, weekday, weekday === 6 ? null : weekday]);
   for (const timezone of ["UTC", "America/New_York", "Asia/Tokyo"]) {
     const result = spawnSync(process.execPath, ["-e", script, JSON.stringify(cases)], { cwd: process.cwd(), env: { ...process.env, TZ: timezone }, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -850,7 +851,7 @@ test("rotated plans authorize recovered drafts only from the owned old exercise 
  assert.ok((await f.actions.logSet(f.form(session.id,{exerciseName:"Foreign injected exercise"}))).error);
 });
 
-test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, retains completed history, while 2026-12-12 runs Saturday Combined Upper C, 2026-12-13 runs Sunday Weak-Point Pump, and Friday is Rest", async () => {
+test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, retains completed history, while 2026-12-11 runs Friday Upper C, 2026-12-13 runs Sunday Weak-Point Pump, and regular Saturdays are Rest", async () => {
   const f = fixture({ now: "2026-12-05T14:00:00Z" });
   // Seed prior completed sessions across days (including a 0-rep placeholder that should be ignored)
   const monSession = f.addSession({
@@ -886,10 +887,11 @@ test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, reta
     notes: null,
   });
 
-  // Recurring Full Plan is Mon–Thu + Sat + Sun (6 active plans; Friday is sole Rest & Sauna day)
+  // Recurring Full Plan is Sun–Fri (6 active plans; Saturday is sole Rest & Sauna day)
   const activePlans = await f.actions.getWorkoutPlans("owner");
   assert.equal(activePlans.length, 6);
-  assert.ok(activePlans.every((p) => p.dayOfWeek !== 5));
+  assert.ok(activePlans.every((p) => p.dayOfWeek !== 6));
+  assert.ok(activePlans.some((p) => p.dayOfWeek === 5));
   assert.ok(activePlans.some((p) => p.dayOfWeek === 0));
 
   // Today's plan on Saturday 2026-12-05 resolves to the one-off catch-up
@@ -933,14 +935,17 @@ test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, reta
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "view");
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.sessionId, started.sessionId);
 
-  // Friday 2026-12-11 resolves to Rest (null)
-  const restDay = fixture({ now: "2026-12-11T14:00:00Z" });
-  restDay.state.plans = copy(f.state.plans);
-  restDay.state.sessions = copy(f.state.sessions);
-  restDay.state.sets = copy(f.state.sets);
-  assert.equal(await restDay.actions.getTodaysPlan("owner"), null);
+  // Friday 2026-12-11 resolves to Friday Upper C (8 exercises including optional Warrior Flow)
+  const friDay = fixture({ now: "2026-12-11T14:00:00Z" });
+  friDay.state.plans = copy(f.state.plans);
+  friDay.state.sessions = copy(f.state.sessions);
+  friDay.state.sets = copy(f.state.sets);
+  const friPlan = await friDay.actions.getTodaysPlan("owner");
+  assert.ok(friPlan);
+  assert.equal(friPlan.dayOfWeek, 5);
+  assert.equal(friPlan.exercises.length, 8);
 
-  // Sunday 2026-12-13 resolves to Sunday Weak-Point Pump (7 exercises, 18 sets)
+  // Sunday 2026-12-13 resolves to Sunday Weak-Point Pump (7 exercises, 21 sets)
   const sunDay = fixture({ now: "2026-12-13T14:00:00Z" });
   sunDay.state.plans = copy(f.state.plans);
   sunDay.state.sessions = copy(f.state.sessions);
@@ -949,20 +954,17 @@ test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, reta
   assert.ok(sunPlan);
   assert.equal(sunPlan.dayOfWeek, 0);
   assert.equal(sunPlan.exercises.length, 7);
-  assert.equal(sunPlan.exercises.reduce((sum, ex) => sum + ex.sets, 0), 18);
+  assert.equal(sunPlan.exercises.reduce((sum, ex) => sum + ex.sets, 0), 21);
 
-  // Next Saturday 2026-12-12 resolves to regular Saturday Combined Upper C and blocks starting 2026-12-05's one-off ID
+  // Next Saturday 2026-12-12 resolves to Rest & Sauna (null) and blocks starting 2026-12-05's one-off ID
   const nextSat = fixture({ now: "2026-12-12T14:00:00Z" });
   nextSat.state.plans = copy(f.state.plans);
   nextSat.state.sessions = copy(f.state.sessions);
   nextSat.state.sets = copy(f.state.sets);
 
-  const satPlan = await nextSat.actions.getTodaysPlan("owner");
-  assert.ok(satPlan);
-  assert.equal(satPlan.dayOfWeek, 6);
-  assert.equal(satPlan.exercises.length, 11);
+  assert.equal(await nextSat.actions.getTodaysPlan("owner"), null);
   const nextStatuses = await nextSat.actions.getWorkoutPlanDayStatuses("owner");
-  assert.equal(nextStatuses.find((s) => s.dayOfWeek === 6)?.status, "start");
+  assert.equal(nextStatuses.find((s) => s.dayOfWeek === 6), undefined);
   assert.ok((await nextSat.actions.startWorkoutSession("one-off-plan:2026-12-05")).error);
 
   // Completed 2026-12-05 history remains intact with its exact one-off plan and sets
