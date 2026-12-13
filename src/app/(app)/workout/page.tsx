@@ -122,6 +122,7 @@ export default async function WorkoutPage() {
       offlineAccountId={user.supabaseUserId}
       todayPlan={todayPlan ? {
         id: todayPlan.id,
+        dayOfWeek: todayPlan.dayOfWeek,
         sessionName: todayPlan.sessionName,
         exercises: todayPlan.exercises.filter(isLoggableTrainingExercise),
       } : null}

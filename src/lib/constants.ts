@@ -12,12 +12,13 @@ export const DEFAULT_CARB_TARGET = 207;
 export const DEFAULT_FAT_TARGET = 83;
 
 // dayOfWeek values stored in the DB follow the local calendar (0 = Sunday).
-export const DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 6];
-export const DEFAULT_REST_DAYS = [5, 0];
+export const DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 6, 0];
+export const DEFAULT_REST_DAYS = [5];
 export const DEFAULT_RECOVERY_DAYS: number[] = [];
 
 /** Labels for training days, keyed by dayOfWeek. */
 export const TRAINING_DAY_LABELS: Record<number, string> = {
+  0: "Sunday • Weak-point pump: glutes, abs and forearms",
   1: "Monday • Lower A — Walking lunges, squat and hamstrings",
   2: "Tuesday • Upper A — Chest press, back, delts and abs",
   3: "Wednesday • Lower B — Bulgarian split squat, squat, glutes and biceps",

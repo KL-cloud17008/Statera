@@ -29,16 +29,18 @@ export type RestDayGuidanceInfo = {
 };
 
 export const NEXT_WEEK_TAPER_TITLE = "Revised Training Programme";
-export const DEFAULT_WORKOUT_PLAN_VERSION = "five-day-mon-thu-sat-v28";
+export const DEFAULT_WORKOUT_PLAN_VERSION = "six-day-sun-thu-sat-v29";
 export const ADJUSTED_WEEK_HEADER_COPY =
-  "Monday through Thursday (35–42 min before 11:00 AM) plus a combined Saturday session (~45 min). Friday and Sunday are Rest & Recovery (optional sauna only, zero lifting).";
+  "Monday through Thursday (35–42 min before 11:00 AM), Saturday Combined Upper C (~45 min), and Sunday Weak-Point Pump (25–30 min). Friday is Rest & Recovery (optional sauna only, zero lifting).";
 export const LOWER_A_TAPER_TITLE = "Lower A — Walking lunges, squat and hamstrings";
 export const UPPER_A_TITLE = "Upper A — Chest press, back, delts and abs";
 export const LOWER_B_TAPER_TITLE = "Lower B — Bulgarian split squat, squat, glutes and biceps";
 export const UPPER_B_TITLE = "Upper B — Incline chest, T-bar row, arms, side delts and abs";
 export const SATURDAY_COMBINED_TITLE = "Combined Upper C — Glutes, carries, arms & abs";
 export const UPPER_ACCESSORY_TITLE = SATURDAY_COMBINED_TITLE;
-export const SUNDAY_ACCESSORY_TITLE = "Rest & Recovery — Sauna Only";
+export const SUNDAY_ACCESSORY_TITLE = "Sunday — Weak-point pump: glutes, abs and forearms";
+export const SUNDAY_OPTIONAL_SAUNA_NOTE =
+  "Optional 15–20 min sauna after lifting if time permits before 12:30 PM work.";
 export const REST_SAUNA_TITLE = "Rest & Recovery — Sauna Only";
 
 export const FRIDAY_TRICEPS_EXERCISE = "Triceps Pressdown";
@@ -74,7 +76,7 @@ export const GLUTE_KICKBACK_VARIATIONS = [
 ] as const;
 
 export const LOWER_B_BACK_PAIN_READINESS_NOTE =
-  "If lower-back pain is 3/10 or higher, skip overhead presses, loaded crunches, loaded torso rotations, kettlebell flows and machine back extensions. Stop any movement that makes symptoms worse.";
+  "If lower-back pain is 3/10 or higher, skip overhead presses, loaded crunches, loaded torso rotations, hanging/captain's chair leg raises, kettlebell flows and machine back extensions. Stop any movement that makes symptoms worse.";
 export const BACK_PAIN_STOP_RULE =
   "Stop for symptoms travelling down a leg, new weakness, numbness or tingling. Seek medical evaluation for new bowel or bladder changes, fever or trauma-related pain.";
 
@@ -94,19 +96,6 @@ const REST_DAY_GUIDANCE: Record<number, RestDayGuidanceInfo> = {
     details: [
       "Zero lifting scheduled — recover between Thursday Upper B and Saturday Combined Upper C.",
       "Sauna (15–20 min) is strictly optional and only if time permits before work. Rehydrate with electrolytes afterwards.",
-      "Use gentle mobility only if it improves foot, ankle, hip, or lower-back comfort.",
-    ],
-  },
-  0: {
-    dayOfWeek: 0,
-    eyebrow: "Rest & Recovery",
-    title: REST_SAUNA_TITLE,
-    shortLabel: "Sauna only",
-    description:
-      "Sleep in and recover after Saturday. Optional sauna 15–20 min only if time permits before 12:30 PM work.",
-    details: [
-      "Zero lifting scheduled — prioritize sleep and recovery after Saturday's combined session before Monday Lower A.",
-      "Sauna (15–20 min) is strictly optional and only if time permits before your 12:30 PM shift.",
       "Use gentle mobility only if it improves foot, ankle, hip, or lower-back comfort.",
     ],
   },
@@ -136,7 +125,7 @@ export function isBackPainGatedExercise(exerciseName: string) {
   return (
     isContinuousTrainingExercise(exerciseName) ||
     isOverheadPressExercise(exerciseName) ||
-    /abdominal crunch machine|decline bench crunch|rotary torso machine|back extension machine/i.test(exerciseName)
+    /abdominal crunch machine|decline bench crunch|rotary torso machine|back extension machine|captain'?s chair|hanging leg raise/i.test(exerciseName)
   );
 }
 
@@ -166,9 +155,10 @@ export const PROGRESSIVE_OVERLOAD_RULES = [
   "Opening compounds stay at 3 full working sets with 105–120 seconds rest so weekday sessions finish cleanly in 35–42 minutes before 11:00 AM. Use the smallest load increase once all sets reach the top of the range with at least two clean reps in reserve.",
   "RPE 7 is approximately three clean repetitions in reserve. Leave room in the tank on long shift days.",
   "On Monday and Wednesday, C1 / B3 Pendulum Squat / Goblet Squat is a mandatory 3-set compound paired with seated calves (105s rest after calves). Use Pendulum Squat (4–6 reps) when you have time, Goblet Squat (8–12 reps) when short on time, or pick Hack Squat, Leg Press, or Heels-Elevated Dumbbell Squat.",
-  "For crunches and rotary torso on Tuesday, Thursday and Saturday, alternate them in the Core superset and rest 60 seconds after each pair (14 total weekly core sets). On the decline bench, log only the plate weight in kg (0 kg for bodyweight).",
+  "For crunches and rotary torso on Tuesday, Thursday, Saturday and Sunday, alternate them in the Core superset and rest 60 seconds after each pair (22 total weekly core sets including 2 Sunday lower-ab Captain's Chair / Hanging Leg Raise sets). On the decline bench, log only the plate weight in kg (0 kg for bodyweight).",
   "Back Extension Machine (2 sets) and Kettlebell Farmer Walk (3 × 60s rounds) live on Saturday only so your lower back and grip recover cleanly across Monday–Thursday shifts.",
   "On Saturday, Kettlebell Warrior Flow is an optional self-paced finisher (up to 5 minutes with one light bell). Skip cleanly if short on time.",
+  "On Sunday, keep the 25–30 minute Weak-Point Pump controlled and low-fatigue (glutes, abs and forearms only — zero direct shoulders, heavy legs, or chest/triceps) so Monday Lower A and Tuesday Upper A stay fresh. Optional 15–20 min sauna after lifting if time permits before 12:30 PM work.",
 ] as const;
 
 export const FOOT_LOAD_RULES = [
@@ -188,12 +178,12 @@ export const BACK_PAIN_RULES = [
 
 export const WEEKLY_SET_SUMMARY = [
   "Quads: 12 mandatory sets across walking lunges (3), supported Bulgarian split squats (3) and Pendulum / Goblet Squat (3 Mon + 3 Wed).",
-  "Glutes & hips: 10 direct glute sets (6 machine glute kickback + 4 hip abduction) plus 6 compound lunge/split-squat sets (16 total) and 2 hip adduction sets.",
+  "Glutes & hips: 15 direct glute sets (9 machine glute kickback + 6 hip abduction) plus 6 compound lunge/split-squat sets (21 total) and 2 hip adduction sets.",
   "Hamstrings & calves: 4 seated leg curl sets (2 Mon + 2 Wed) and 4 seated calf sets (2 Mon + 2 Wed) to respect 11+ hrs/day on your feet.",
   "Chest & back: 9 chest sets (3 flat press, 3 incline press, 3 chest fly) and 8 back sets (3 wide-grip pulldown, 2 chest-supported row, 3 T-bar row).",
-  "Shoulders: 6 direct side-delt cable lateral raise sets (3 Tue + 3 Thu) and 5 rear-delt reverse pec deck sets (2 Tue + 3 Sat).",
-  "Arms & grip: 7 biceps/forearm sets (2 preacher curl, 3 Bayesian curl, 2 reverse EZ-bar curl), 4 direct triceps sets (2 overhead extension, 2 pressdown), and 3 Saturday farmer walk rounds.",
-  "Core: 14 supersetted sets across Tuesday (5), Thursday (5) and Saturday (4) — 8 abdominal crunch sets and 6 rotary torso sets.",
+  "Shoulders: 6 direct side-delt cable lateral raise sets (3 Tue + 3 Thu) and 5 rear-delt reverse pec deck sets (2 Tue + 3 Sat) — zero direct shoulder work on Sunday.",
+  "Arms & grip: 12 biceps/forearm sets (2 preacher curl, 3 Bayesian curl, 5 reverse EZ-bar curl across Sat/Sun, 2 Sunday hammer curl), 4 direct triceps sets (2 overhead extension, 2 pressdown), and 3 Saturday farmer walk rounds.",
+  "Core: 22 sets across Tuesday (5), Thursday (5), Saturday (4) and Sunday (8) — 11 abdominal crunch sets, 9 rotary torso sets and 2 Sunday Captain's Chair / Hanging Leg Raise sets.",
   "Lower back & finisher: 2 Saturday-only back extension machine sets plus 1 optional Saturday Kettlebell Warrior Flow (up to 5 min).",
 ] as const;
 
@@ -201,7 +191,7 @@ export const DEFAULT_WORKOUT_PLAN_NOTES = [
   ADJUSTED_WEEK_HEADER_COPY,
   "Training loads in kg; bodyweight remains canonical in lb.",
   "Monday–Thursday sessions target 35–42 minutes so you leave comfortably before 11:00 AM.",
-  "Friday and Sunday are Rest & Recovery — Sauna Only (optional 15–20 min sauna only if time permits; zero lifting).",
+  "Friday is Rest & Recovery — Sauna Only (optional 15–20 min sauna only if time permits; zero lifting). Sunday runs a crisp 25–30 min Weak-Point Pump with an optional 15–20 min sauna after lifting if time permits before 12:30 PM work.",
 ] as const;
 
 export const DEFAULT_WEEKLY_RHYTHM = [
@@ -211,7 +201,7 @@ export const DEFAULT_WEEKLY_RHYTHM = [
   `Thursday: ${UPPER_B_TITLE}`,
   `Friday: ${REST_SAUNA_TITLE}`,
   `Saturday: ${SATURDAY_COMBINED_TITLE}`,
-  `Sunday: ${REST_SAUNA_TITLE}`,
+  `Sunday: ${SUNDAY_ACCESSORY_TITLE}`,
 ] as const;
 
 function exercise(
@@ -591,6 +581,70 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         null,
         "TIMED",
         true
+      ),
+    ],
+  },
+  {
+    dayOfWeek: 0,
+    sessionName: SUNDAY_ACCESSORY_TITLE,
+    exercises: [
+      exercise(
+        "Machine Glute Kickback",
+        3,
+        "12-15 per leg",
+        0,
+        "7",
+        "Concentric-focused squeeze with a controlled tempo; low soreness so Monday legs stay fresh. Train both legs, then move straight to hip abduction. Swap to Hip Thrust Machine if preferred.",
+        "Glute pump",
+        "ACCESSORY"
+      ),
+      exercise(
+        "Hip Abduction Machine",
+        2,
+        "12-15",
+        60,
+        "7",
+        "Lean slightly forward and pause at peak contraction for upper glute and glute medius focus. Rest 60 seconds after each Glute pump pair.",
+        "Glute pump",
+        "ACCESSORY"
+      ),
+      {
+        ...coreCrunchThree,
+        reps: "10-15",
+      },
+      {
+        ...coreRotaryTwo,
+        sets: 3,
+      },
+      exercise(
+        "Captain's Chair / Hanging Leg Raise",
+        2,
+        "10-15",
+        60,
+        "7-8",
+        "Curl pelvis upward under control for lower abs without swinging; bend knees if needed. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+        null,
+        "ACCESSORY"
+      ),
+      exercise(
+        "Reverse EZ-Bar Curl",
+        3,
+        "10-12",
+        0,
+        "7-8",
+        "Keep strict wrists and elbows for brachioradialis and forearm thickness with zero shoulder momentum. Move straight into hammer curls.",
+        "Forearms & brachialis",
+        "ACCESSORY"
+      ),
+      exercise(
+        "Hammer Curl (Rope or Dumbbell)",
+        2,
+        "10-12",
+        60,
+        "7-8",
+        "Use a neutral grip and keep elbows pinned to your sides; targets brachialis and forearms without clashing with Monday or Tuesday. Rest 60 seconds after each Forearms & brachialis pair.",
+        "Forearms & brachialis",
+        "ACCESSORY"
       ),
     ],
   },

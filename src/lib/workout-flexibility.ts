@@ -72,6 +72,15 @@ const EQUIPMENT_SWAP_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
     "Cable Curl",
   ],
   [
+    "Reverse EZ-Bar Curl",
+    "Hammer Curl (Rope or Dumbbell)",
+    "Hammer Curl",
+  ],
+  [
+    "Captain's Chair / Hanging Leg Raise",
+    "Hanging Knee Raise",
+  ],
+  [
     "Rotary Torso Machine",
     "Abdominal Crunch Machine",
   ],

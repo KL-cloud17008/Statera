@@ -31,6 +31,7 @@ type Exercise = {
 
 type TodayPlan = {
   id: string;
+  dayOfWeek?: number;
   sessionName: string;
   exercises: Exercise[];
 } | null;
@@ -154,7 +155,11 @@ export function WorkoutPageClient({
         />
       ) : todayPlan ? (
         <>
-          <WorkoutDayPreview plan={todayPlan} backPainGateActive={backPainGateActive} />
+          <WorkoutDayPreview
+            plan={todayPlan}
+            dayOfWeek={todayPlan.dayOfWeek ?? trainingDayOfWeek}
+            backPainGateActive={backPainGateActive}
+          />
           {hasCatchUpDeficits && catchUpReport ? (
             <Section>
               <details className="group">

@@ -195,10 +195,11 @@ test("training analytics counts timed continuous flows separately from working s
     ],
   });
 
-  assert.equal(report.plannedWeeklyWorkingSets, 90);
+  assert.equal(report.plannedWeeklyWorkingSets, 108);
   assert.equal(report.plannedWeeklyOptionalSets, 0);
   assert.equal(report.plannedWeeklyFlows, 1);
-  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 6]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 6, 0]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [14, 18, 15, 19, 24, 18]);
 
   const currentWeek = report.weeks.at(-1);
   assert.equal(currentWeek.completedWorkingSets, 4, "Warrior Flow must not inflate working-set count");

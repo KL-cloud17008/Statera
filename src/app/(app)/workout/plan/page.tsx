@@ -21,6 +21,7 @@ import {
   LOWER_BODY_WARMUP,
   LOWER_B_BACK_PAIN_READINESS_NOTE,
   PROGRESSIVE_OVERLOAD_RULES,
+  SUNDAY_OPTIONAL_SAUNA_NOTE,
   WEEKLY_SET_SUMMARY,
   getRestDayInfo,
   isBackPainGatedExercise,
@@ -82,7 +83,11 @@ export default async function WorkoutPlanPage() {
     DAY_NAMES[dayOfWeek].slice(0, 3)
   );
   const trainingDaySummary =
-    trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat" ? "Mon–Thu + Sat" : trainingDayNames.join(", ");
+    trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat,Sun"
+      ? "Sun–Thu + Sat"
+      : trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat"
+        ? "Mon–Thu + Sat"
+        : trainingDayNames.join(", ");
   const restDaySummary = restDayNames.join(" & ") || "None";
 
   return (
@@ -90,7 +95,7 @@ export default async function WorkoutPlanPage() {
       <PageTitle
         eyebrow="Training"
         title="Full plan"
-        lead="Train Monday through Thursday (35–42 min before 11:00 AM) plus Saturday (~45 min). Rest & Recovery — Sauna Only on Friday and Sunday."
+        lead="Train Monday through Thursday (35–42 min before 11:00 AM), Saturday (~45 min), and Sunday (25–30 min weak-point pump). Friday is Rest & Recovery — Sauna Only."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono text-[11px]">
@@ -247,6 +252,9 @@ export default async function WorkoutPlanPage() {
                 </summary>
                 {dayOfWeek === 1 || dayOfWeek === 3 ? (
                   <p className="mt-3 max-w-2xl text-row text-secondary">{LOWER_BODY_WARMUP}</p>
+                ) : null}
+                {dayOfWeek === 0 && plan ? (
+                  <p className="mt-3 max-w-2xl text-row text-secondary">{SUNDAY_OPTIONAL_SAUNA_NOTE}</p>
                 ) : null}
                 {plan ? (
                   <p className="mt-2 max-w-2xl text-row text-secondary">

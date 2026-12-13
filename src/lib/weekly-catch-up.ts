@@ -181,7 +181,7 @@ export function computeWeeklyCatchUpReport({
     loggedSetsByDate.set(session.trainingDate, dateCount);
   }
 
-  // Aggregate planned mandatory exercises across evaluated Sun–Fri days
+  // Aggregate planned mandatory exercises across evaluated Mon–Sun days
   const plannedByIdentity = new Map<
     string,
     {

@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import type { DashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTodayDateString } from "@/lib/dates";
-import { getRestDayInfo, isOptionalPlanExercise } from "@/lib/default-workout-plan";
+import { SUNDAY_OPTIONAL_SAUNA_NOTE, getRestDayInfo, isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { getMobilityProgram } from "@/lib/mobility";
 import { getPainGuidance } from "@/lib/movement-guidance";
 import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
@@ -139,6 +139,9 @@ export function DashboardPageClient({
                 restInfo?.description ??
                 "No strength session scheduled today."}
             </p>
+            {plan && focusDay === 0 ? (
+              <p className="mt-1.5 text-caption text-tertiary">{SUNDAY_OPTIONAL_SAUNA_NOTE}</p>
+            ) : null}
 
             {muscleChips.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Muscle focus">

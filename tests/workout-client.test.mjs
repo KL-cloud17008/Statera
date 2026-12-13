@@ -896,3 +896,63 @@ test("pinned setup notes, remembered crunch variation, Do later deferral, and el
   assert.equal(rowCard.props.deferred, true);
   assert.equal(rowCard.props.exercise.skippedReason, undefined);
 });
+
+test("Sunday Weak-Point Pump session retains a saved set and unsaved draft across refresh and gates Captain's Chair when lower-back pain >= 3/10", async () => {
+  const env = fixture();
+  const planMod = env.mount ? null : null;
+  void planMod;
+  const sundayExercises = [
+    { id: "sun-1", exerciseName: "Machine Glute Kickback", sets: 3, reps: "12-15 per leg", restSeconds: 0, targetRPE: "7", supersetGroup: "Glute pump", exerciseType: "ACCESSORY" },
+    { id: "sun-2", exerciseName: "Hip Abduction Machine", sets: 2, reps: "12-15", restSeconds: 60, targetRPE: "7", supersetGroup: "Glute pump", exerciseType: "ACCESSORY" },
+    { id: "sun-3", exerciseName: "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", sets: 3, reps: "10-15", restSeconds: 0, targetRPE: "8", supersetGroup: "Core", exerciseType: "ACCESSORY" },
+    { id: "sun-4", exerciseName: "Rotary Torso Machine", sets: 3, reps: "10-12 per side", restSeconds: 60, targetRPE: "7", supersetGroup: "Core", exerciseType: "ACCESSORY" },
+    { id: "sun-5", exerciseName: "Captain's Chair / Hanging Leg Raise", sets: 2, reps: "10-15", restSeconds: 60, targetRPE: "7-8", supersetGroup: null, exerciseType: "ACCESSORY" },
+    { id: "sun-6", exerciseName: "Reverse EZ-Bar Curl", sets: 3, reps: "10-12", restSeconds: 0, targetRPE: "7-8", supersetGroup: "Forearms & brachialis", exerciseType: "ACCESSORY" },
+    { id: "sun-7", exerciseName: "Hammer Curl (Rope or Dumbbell)", sets: 2, reps: "10-12", restSeconds: 60, targetRPE: "7-8", supersetGroup: "Forearms & brachialis", exerciseType: "ACCESSORY" },
+  ];
+  const sundayProps = loggerProps({
+    sessionId: "sunday-v29",
+    sessionName: "Sunday — Weak-point pump: glutes, abs and forearms",
+    exercises: sundayExercises,
+  });
+
+  // 1. Save Set 1 on Machine Glute Kickback -> advances directly to superset partner Hip Abduction Machine Set 1
+  const host = env.mount("SessionLogger", sundayProps);
+  const firstEditor = host.nodes("SetInput")[0];
+  assert.equal(firstEditor.props.exerciseName, "Machine Glute Kickback");
+  assert.equal(firstEditor.props.setNumber, 1);
+  const kickbackSaved = { weightUsed: 25, repsCompleted: 14, actualRPE: 7, notes: null };
+  firstEditor.props.onSaved("Machine Glute Kickback:1", kickbackSaved);
+  host.render();
+  assert.equal(host.nodes("SetInput")[0].props.exerciseName, "Hip Abduction Machine");
+  assert.equal(host.nodes("SetInput")[0].props.setNumber, 1);
+
+  // 2. Write an unsaved draft on Hip Abduction Machine Set 1, then simulate full page refresh
+  const draftKey = env.lib.workoutDraftKey("sunday-v29", "Hip Abduction Machine", 1);
+  env.lib.writeWorkoutStorage(
+    draftKey,
+    JSON.stringify({ version: 1, fields: { weight: "35", reps: "14", rpe: "7", notes: "" }, baseline: null, revision: "sun-draft", status: "draft" })
+  );
+  host.unmount();
+
+  const refreshedEnv = fixture(env.storage);
+  const refreshed = refreshedEnv.mount("SessionLogger", {
+    ...sundayProps,
+    existingSets: [{ exerciseName: "Machine Glute Kickback", setNumber: 1, ...kickbackSaved }],
+  });
+  assert.equal(refreshed.nodes("SetInput")[0].props.exerciseName, "Hip Abduction Machine");
+  assert.equal(refreshed.nodes("SetInput")[0].props.setNumber, 1);
+  assert.equal(refreshedEnv.lib.parseWorkoutDraft(refreshedEnv.lib.readWorkoutStorage(draftKey)).fields.weight, "35");
+  assert.equal(refreshedEnv.lib.parseWorkoutDraft(refreshedEnv.lib.readWorkoutStorage(draftKey)).fields.reps, "14");
+  assert.match(text(refreshed.tree), /1\/18 sets synced/);
+
+  // 3. With lower-back pain >= 3/10, Crunch, Rotary Torso, and Captain's Chair / Hanging Leg Raise are gated out
+  const gatedEnv = fixture();
+  const gated = gatedEnv.mount("SessionLogger", { ...sundayProps, backPainGateActive: true });
+  const visibleNames = gated.nodes("ExerciseCard").map((n) => n.props.exercise.exerciseName);
+  assert.equal(visibleNames.includes("Captain's Chair / Hanging Leg Raise"), false);
+  assert.equal(visibleNames.includes("Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch"), false);
+  assert.equal(visibleNames.includes("Rotary Torso Machine"), false);
+  assert.equal(visibleNames.includes("Machine Glute Kickback"), true);
+  assert.equal(visibleNames.includes("Hammer Curl (Rope or Dumbbell)"), true);
+});

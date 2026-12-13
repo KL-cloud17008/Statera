@@ -141,7 +141,7 @@ export function classifyMuscleGroup(exerciseName: string): string {
   if (/lateral raise|reverse pec deck|reverse fly|reverse cable|shoulder press|halo/.test(normalized)) return "Shoulders & Rear Delts";
   if (/curl|triceps|pressdown|farmer walk/.test(normalized)) return "Arms & Forearms";
   if (/back extension/.test(normalized)) return "Lower Back";
-  if (/crunch|rotary torso|plank|core|uppercut/.test(normalized)) return "Core";
+  if (/crunch|rotary torso|plank|core|uppercut|leg raise|knee raise|captain/.test(normalized)) return "Core";
   return "Accessories";
 }
 

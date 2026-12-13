@@ -450,7 +450,7 @@ test("concurrent first plan reads do not create duplicate defaults", async () =>
   const f = fixture(); f.state.plans = [];
   const ensure = f.load("src/lib/workout-plan-seed.ts").ensureDefaultWorkoutPlans;
   await Promise.all([ensure(f.client, "owner"), ensure(f.client, "owner")]);
-  assert.equal(f.state.plans.length, 5); assert.equal(new Set(f.state.plans.map((plan) => plan.dayOfWeek)).size, 5);
+  assert.equal(f.state.plans.length, 6); assert.equal(new Set(f.state.plans.map((plan) => plan.dayOfWeek)).size, 6);
 });
 
 test("an open Upper C keeps both fly records while adopting the same-station superset", async () => {
@@ -778,13 +778,13 @@ test("Saturday offers the combined Upper C & carry plan and timed sets save, ret
   assert.equal(previous[0].duration, 56);
 });
 
-test("the plan starts a new status week on Monday and tracks Saturday Combined Upper C", async () => {
+test("the plan starts a new status week on Monday and tracks Saturday Combined Upper C and Sunday Weak-Point Pump", async () => {
   const f = fixture({ now: "2026-11-16T14:30:00Z" }); // Monday
   f.addSession({ completed: true, trainingDate: new Date("2026-11-09") }); // Prior Monday
   let statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
   assert.equal(statuses.find((status) => status.dayOfWeek === 1).status, "start");
   assert.equal(statuses.find((status) => status.dayOfWeek === 5), undefined);
-  assert.equal(statuses.find((status) => status.dayOfWeek === 0), undefined);
+  assert.equal(statuses.find((status) => status.dayOfWeek === 0).status, "start");
   const { sessionId } = await f.actions.startWorkoutSession("plan-6");
   statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
   assert.equal(statuses.find((status) => status.dayOfWeek === 6).status, "resume");
@@ -833,7 +833,7 @@ test("training dates stay on the local calendar across noon, midnight and DST", 
       return [dates.getTrainingDate(instant, timezone).toISOString(), dates.getTrainingDayOfWeek(instant, timezone), dates.getTrainingDayNumber(instant, timezone)];
     })));
   `;
-  const expected = cases.map(([, , iso, weekday]) => [iso, weekday, weekday === 0 || weekday === 5 ? null : weekday]);
+  const expected = cases.map(([, , iso, weekday]) => [iso, weekday, weekday === 5 ? null : weekday]);
   for (const timezone of ["UTC", "America/New_York", "Asia/Tokyo"]) {
     const result = spawnSync(process.execPath, ["-e", script, JSON.stringify(cases)], { cwd: process.cwd(), env: { ...process.env, TZ: timezone }, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -850,7 +850,7 @@ test("rotated plans authorize recovered drafts only from the owned old exercise 
  assert.ok((await f.actions.logSet(f.form(session.id,{exerciseName:"Foreign injected exercise"}))).error);
 });
 
-test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, retains completed history, while 2026-12-12 runs Saturday Combined Upper C and Fri/Sun are Rest", async () => {
+test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, retains completed history, while 2026-12-12 runs Saturday Combined Upper C, 2026-12-13 runs Sunday Weak-Point Pump, and Friday is Rest", async () => {
   const f = fixture({ now: "2026-12-05T14:00:00Z" });
   // Seed prior completed sessions across days (including a 0-rep placeholder that should be ignored)
   const monSession = f.addSession({
@@ -886,10 +886,11 @@ test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, reta
     notes: null,
   });
 
-  // Recurring Full Plan is Mon–Thu + Sat (5 active plans; Fri & Sun are Rest & Sauna)
+  // Recurring Full Plan is Mon–Thu + Sat + Sun (6 active plans; Friday is sole Rest & Sauna day)
   const activePlans = await f.actions.getWorkoutPlans("owner");
-  assert.equal(activePlans.length, 5);
-  assert.ok(activePlans.every((p) => p.dayOfWeek !== 5 && p.dayOfWeek !== 0));
+  assert.equal(activePlans.length, 6);
+  assert.ok(activePlans.every((p) => p.dayOfWeek !== 5));
+  assert.ok(activePlans.some((p) => p.dayOfWeek === 0));
 
   // Today's plan on Saturday 2026-12-05 resolves to the one-off catch-up
   const todayPlan = await f.actions.getTodaysPlan("owner");
@@ -932,14 +933,23 @@ test("2026-12-05 one-off Saturday catch-up starts, pulls cross-day history, reta
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "view");
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.sessionId, started.sessionId);
 
-  // Friday 2026-12-11 and Sunday 2026-12-13 resolve to Rest (null)
-  for (const restTimestamp of ["2026-12-11T14:00:00Z", "2026-12-13T14:00:00Z"]) {
-    const restDay = fixture({ now: restTimestamp });
-    restDay.state.plans = copy(f.state.plans);
-    restDay.state.sessions = copy(f.state.sessions);
-    restDay.state.sets = copy(f.state.sets);
-    assert.equal(await restDay.actions.getTodaysPlan("owner"), null);
-  }
+  // Friday 2026-12-11 resolves to Rest (null)
+  const restDay = fixture({ now: "2026-12-11T14:00:00Z" });
+  restDay.state.plans = copy(f.state.plans);
+  restDay.state.sessions = copy(f.state.sessions);
+  restDay.state.sets = copy(f.state.sets);
+  assert.equal(await restDay.actions.getTodaysPlan("owner"), null);
+
+  // Sunday 2026-12-13 resolves to Sunday Weak-Point Pump (7 exercises, 18 sets)
+  const sunDay = fixture({ now: "2026-12-13T14:00:00Z" });
+  sunDay.state.plans = copy(f.state.plans);
+  sunDay.state.sessions = copy(f.state.sessions);
+  sunDay.state.sets = copy(f.state.sets);
+  const sunPlan = await sunDay.actions.getTodaysPlan("owner");
+  assert.ok(sunPlan);
+  assert.equal(sunPlan.dayOfWeek, 0);
+  assert.equal(sunPlan.exercises.length, 7);
+  assert.equal(sunPlan.exercises.reduce((sum, ex) => sum + ex.sets, 0), 18);
 
   // Next Saturday 2026-12-12 resolves to regular Saturday Combined Upper C and blocks starting 2026-12-05's one-off ID
   const nextSat = fixture({ now: "2026-12-12T14:00:00Z" });

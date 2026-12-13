@@ -11,6 +11,7 @@ import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionA
 import {
   LOWER_BODY_WARMUP,
   LOWER_B_BACK_PAIN_READINESS_NOTE,
+  SUNDAY_OPTIONAL_SAUNA_NOTE,
   isBackPainGatedExercise,
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
@@ -24,10 +25,12 @@ type Plan = { id: string; sessionName: string; exercises: PlanExercise[] };
 
 export function WorkoutDayPreview({
   plan,
+  dayOfWeek,
   hideHeader,
   backPainGateActive = false,
 }: {
   plan: Plan;
+  dayOfWeek?: number;
   hideHeader?: boolean;
   backPainGateActive?: boolean;
 }) {
@@ -40,9 +43,10 @@ export function WorkoutDayPreview({
     .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && isOptionalPlanExercise(exercise))
     .reduce((sum, exercise) => sum + getIntroductorySets(exercise), 0);
   const showReadiness = exercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName));
+  const isSundaySession = dayOfWeek === 0 || /^Sunday\b/i.test(plan.sessionName);
   const muscleChips = getProtocolMuscleChips(exercises, 4);
   const stats = buildPlanDayStats({
-    dayOfWeek: 0,
+    dayOfWeek: dayOfWeek ?? 0,
     sessionName: plan.sessionName,
     exercises: exercises.map((e) => ({
       exerciseName: e.exerciseName,
@@ -161,6 +165,7 @@ export function WorkoutDayPreview({
           {LOWER_B_BACK_PAIN_READINESS_NOTE}
         </Notice>
       ) : null}
+      {isSundaySession ? <Notice className="mt-4">{SUNDAY_OPTIONAL_SAUNA_NOTE}</Notice> : null}
       {/Lower [AB]/.test(plan.sessionName) ? <Notice className="mt-4">{LOWER_BODY_WARMUP}</Notice> : null}
 
       <Section title="Today's session">

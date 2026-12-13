@@ -335,7 +335,7 @@ export function getWeightStepperIncrement(
 ): number {
   const lower = exerciseName.toLowerCase();
   if (
-    /lateral raise|curl|triceps|pressdown|extension|fly|rear delt|face pull|calf|rotary|crunch|kettlebell|goblet|walk|carry|halo/i.test(
+    /lateral raise|curl|triceps|pressdown|extension|fly|rear delt|face pull|calf|rotary|crunch|leg raise|captain|kettlebell|goblet|walk|carry|halo/i.test(
       lower
     ) &&
     !/back extension|pendulum squat/i.test(lower)

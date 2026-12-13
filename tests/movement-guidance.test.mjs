@@ -61,18 +61,25 @@ test('reported pain protections distinguish stable 3 from above 3',()=>{
   assert.match(html,/continue only if stable/);assert.doesNotMatch(html,/Recovery only|Required foot-flare/);
 });
 
-test('dashboard shows rest and sauna recovery when no training is scheduled on Friday or Sunday',()=>{
-  for (const [restDate, dow] of [['2026-12-11', 5], ['2026-12-13', 0]]) {
-    today=restDate;
-    try {
-      const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:dow}));
-      assert.match(html,/Rest day/);
-      assert.match(html,/Rest &amp; Recovery — Sauna Only/);
-      assert.match(html,/Optional sauna 15–20 min/i);
-      assert.match(html,/Logged today/);
-      assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
-    } finally { today='2026-09-09'; }
-  }
+test('dashboard shows rest and sauna recovery on Friday and weak-point pump on Sunday',()=>{
+  today='2026-12-11';
+  try {
+    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:5}));
+    assert.match(html,/Rest day/);
+    assert.match(html,/Rest &amp; Recovery — Sauna Only/);
+    assert.match(html,/Optional sauna 15–20 min/i);
+    assert.match(html,/Logged today/);
+    assert.doesNotMatch(html,/View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
+  } finally { today='2026-09-09'; }
+  today='2026-12-13';
+  try {
+    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:0}));
+    assert.match(html,/Weak-point pump: glutes, abs and forearms/);
+    assert.match(html,/Optional 15–20 min sauna after lifting/i);
+    assert.match(html,/Weak-point pump primer/);
+    assert.match(html,/View today&#x27;s exercises/);
+    assert.doesNotMatch(html,/No strength session scheduled today/);
+  } finally { today='2026-09-09'; }
   today='2026-12-05';
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[{planId:'one-off-plan:2026-12-05',dayOfWeek:6,status:'start'}],trainingDayOfWeek:6}));
