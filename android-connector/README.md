@@ -1,9 +1,9 @@
 # Athanor for Android
 
 Source version **1.2.0** (`versionCode = 4`) hardens automatic background step sync
-with a `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` self-healing receiver, >30-minute
-foreground catch-up on app open, and an **Auto-Sync Readiness Card** (Health Connect
-permissions, Samsung One UI **Unrestricted** battery check, last synced day/steps,
+with a `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` receiver, foreground catch-up
+when the last confirmation is at least 30 minutes old, and an **Auto-Sync Readiness Card** (Health Connect
+permissions, Android battery optimization status, last saved day and steps,
 skip/retry telemetry, and live `WorkManager` schedule state). It builds on 1.1.1
 (`versionCode = 3`), which uses Google Android Browser Helper 2.7.4 and a Trusted
 Web Activity for the production website. Training, Weight, Mobility, Steps and
@@ -53,24 +53,50 @@ Set `ANDROID_SDK_ROOT`, then run from this directory:
 gradle --no-daemon assembleRelease testReleaseUnitTest lintRelease
 ```
 
-The release build is minified, not debuggable, and initially unsigned. To publish
-an update, increment `versionCode`, build, then use the **same private signing
-key** from the private signing backup. Never commit that key or its password.
+The minified release build is initially unsigned. Version code 4 is already set
+for this update. On Windows, set `JAVA_HOME` and `ANDROID_HOME`, then run the
+following from `android-connector` after the build.
 
-```sh
-zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-apksigner sign --ks "$ATHANOR_SIGNING_KEY" --ks-key-alias athanor \
-  --ks-pass env:ATHANOR_SIGNING_PASSWORD --key-pass env:ATHANOR_SIGNING_PASSWORD \
-  --v4-signing-enabled false --out ../public/downloads/athanor-steps.apk aligned.apk
-apksigner verify --verbose --print-certs ../public/downloads/athanor-steps.apk
-sha256sum ../public/downloads/athanor-steps.apk | awk '{print $1}' > ../public/downloads/athanor-steps.apk.sha256
+```powershell
+.\Prepare-Release.ps1
 ```
 
-Update the APK SHA-256 sidecar (`public/downloads/athanor-steps.apk.sha256`) and the
-version label on `/android` (`src/app/android/page.tsx`) after signing. Do not publish
-`aligned.apk`, keys, Gradle caches or build output. The signed download is an
-intentional product asset; until `1.2.0` is signed with `$ATHANOR_SIGNING_KEY`, keep
-the verified signed `1.1.1` APK in `public/downloads/athanor-steps.apk`.
+This checks the existing signed 1.1.1 APK, checksum, website association, package,
+versions and health permissions. It aligns the unsigned candidate in a fresh
+directory below `app/build/outputs/apk/release`. To sign, make the original
+keystore path and password available to the signing process through
+`ATHANOR_SIGNING_KEY` and `ATHANOR_SIGNING_PASSWORD`, then run
+`.\Prepare-Release.ps1 -Sign`. Keep the key outside the repo and the password
+out of shell history and logs. The script checks the certificate for alias
+`athanor` before signing and verifies the resulting signature and alignment.
+It never modifies public files, installs the APK or deploys the site.
+
+Keep the verified signed 1.1.1 download in place until these checks pass.
+Only promote the verified `athanor-steps.apk` and `athanor-steps.apk.sha256`
+from the same signed candidate directory to `public/downloads`. Change the
+version label in `src/app/android/page.tsx` at the same time. The website
+computes the displayed SHA-256 from the actual APK at build time. Re-run web
+tests, type checking, lint and the local build. Compare the served APK, page
+and checksum against the verified candidate, then repeat after an authorized
+deployment. Keep signing material and build directories out of Git.
+
+## Samsung upgrade check
+
+1. Note the existing pairing, a previous workout and a manually corrected daily
+   total. Install the verified APK over the existing app using **Update**.
+   If Android refuses the update, stop. Never uninstall or clear app data.
+2. Open **Step connection**. Confirm the pairing and account time zone are intact
+   without creating a new code. If the device key is temporarily unavailable,
+   unlock the phone and retry. Check step and background read permissions.
+3. Use **Sync now**, then compare an unedited day with Samsung Health. Verify
+   the manual entry and previous workout are unchanged. Confirm one hourly
+   worker is scheduled. Check Samsung's Sleeping apps lists separately.
+4. For a completed day in the last seven days since pairing, verify the
+   Samsung Health entry in Health Connect. Pick a date without a manual
+   Athanor entry. Run **Sync now** twice and check one matching daily total.
+5. Check a later upload with the app closed, then after reboot and after a
+   local midnight. Check the website first the next morning, before opening
+   the connector, to distinguish overnight sync from foreground catch-up.
 
 ## Behavior and operational limits
 
@@ -80,6 +106,9 @@ the verified signed `1.1.1` APK in `public/downloads/athanor-steps.apk`.
   approximately hourly on a connected network; Android battery restrictions and
   Health Connect/Samsung publication delays can defer uploads. A manual sync is
   available in the app.
+- Boot and upgrade events enqueue one network-constrained recovery job. Unavailable
+  device keys leave the encrypted pairing untouched. HTTP 401 and 409 pause
+  automatic uploads until a successful manual retry or explicit reconnection.
 - Daily boundaries use the account time zone. A mismatch with the phone requires
   explicit confirmation; changing the account time zone requires re-pairing.
 - Starts on pairing day and catches up at most seven calendar days. It does not

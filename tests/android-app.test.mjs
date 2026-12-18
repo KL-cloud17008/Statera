@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
@@ -20,12 +21,17 @@ function middleware(authenticated=false) {
 }
 test('Android installation and domain association are public without an auth dependency',async()=>{
   const m=middleware();
-  for(const path of ['/android','/.well-known/assetlinks.json','/downloads/athanor-steps.apk'])assert.equal((await m.request(path)).kind,'next');
+  for(const path of ['/android','/.well-known/assetlinks.json','/downloads/athanor-steps.apk','/downloads/athanor-steps.apk.sha256'])assert.equal((await m.request(path)).kind,'next',path);
   assert.equal(m.readCount(),0);
+});
+test('public APK matches the downloadable SHA-256 sidecar',()=>{
+  const file='public/downloads/athanor-steps.apk';
+  const hash=createHash('sha256').update(readFileSync(file)).digest('hex');
+  assert.equal(readFileSync(file+'.sha256','utf8').trim(),hash+'  athanor-steps.apk');
 });
 test('the Android public-route exception never exposes private ledger pages or sibling resources',async()=>{
   const m=middleware();
-  for(const path of ['/weight','/workout','/steps/connect','/api/sync','/.well-known/private.json','/android/account','/downloads/private.apk']){
+  for(const path of ['/weight','/workout','/steps/connect','/api/sync','/.well-known/private.json','/android/account','/downloads/private.apk','/downloads/private.apk.sha256','/downloads/athanor-steps.apk.sha256.bak']){
     const result=await m.request(path);assert.equal(result.kind,'redirect',path);assert.equal(new URL(result.url).pathname,'/login');
   }
 });

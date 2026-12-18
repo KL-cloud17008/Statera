@@ -51,7 +51,16 @@ export async function importDeviceSteps(tokenHash: string, value: unknown) {
       const observedAt = new Date(day.observedAt);
       if (previous?.observedAt && observedAt < previous.observedAt) { results.push({ date: day.date, status: "stale" }); continue; }
       if (previous?.blocked || (!previous && existing?.steps != null) || (previous && existing?.steps !== previous.lastSteps)) {
-        await tx.stepSyncRecord.upsert({ where: { connectionId_date: key }, create: { ...key, blocked: true }, update: { blocked: true } });
+        // A manual day may predate the first phone upload. Keep a fallback
+        // for an explicit revert without modifying that entry or a deletion.
+        const fallback = existing?.steps != null && previous?.lastSteps == null
+          ? { lastSteps: day.steps, observedAt }
+          : {};
+        await tx.stepSyncRecord.upsert({
+          where: { connectionId_date: key },
+          create: { ...key, blocked: true, ...fallback },
+          update: { blocked: true, ...fallback },
+        });
         results.push({ date: day.date, status: "manual-entry-kept" }); continue;
       }
       if (previous?.observedAt && observedAt.getTime() === previous.observedAt.getTime() && day.steps !== previous.lastSteps) { results.push({ date: day.date, status: "stale" }); continue; }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -19,7 +20,8 @@ import java.util.concurrent.TimeUnit
 
 object SyncEngine {
     const val WORK = "athanor-step-sync"
-    private const val IMMEDIATE_WORK = "athanor-step-sync-immediate"
+    internal const val IMMEDIATE_WORK = "athanor-step-sync-immediate"
+    internal const val RESTORE = "restore-schedule"
     const val FOREGROUND_STALE_MINUTES = 30L
     private val mutex = Mutex()
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -28,7 +30,7 @@ object SyncEngine {
         if (lastSuccessIso.isNullOrBlank()) return true
         return try {
             val previous = Instant.parse(lastSuccessIso)
-            Duration.between(previous, now).toMinutes() >= FOREGROUND_STALE_MINUTES
+            previous > now || Duration.between(previous, now).toMinutes() >= FOREGROUND_STALE_MINUTES
         } catch (_: Exception) {
             true
         }
@@ -47,21 +49,30 @@ object SyncEngine {
         }
     }
 
-    suspend fun configure(context: Context) {
+    suspend fun configure(context: Context): Boolean {
         val store = PrivateStore(context)
-        val connection = store.read()
-        val health = HealthSteps(context)
-        val permissions = health.permissions()
-        if (connection?.timezoneAccepted != true || !health.supportsBackground() || !permissions.containsAll(health.requestedPermissions())) {
+        if (store.paused || store.read()?.timezoneAccepted != true) {
             cancel(context)
-            return
+            return false
         }
+        val health = HealthSteps(context)
+        check(health.available()) { "Health Connect is unavailable. Check setup and retry." }
+        val permissions = health.permissions()
+        if (!health.supportsBackground() || !permissions.containsAll(health.requestedPermissions())) {
+            cancel(context)
+            return false
+        }
+        ensurePeriodicSchedule(context)
+        return true
+    }
+
+    internal suspend fun ensurePeriodicSchedule(context: Context) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val work = PeriodicWorkRequestBuilder<StepSyncWorker>(1, TimeUnit.HOURS, 15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, work)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, work).await()
     }
 
     /** Reconfigures periodic WorkManager schedule after device reboot or APK upgrade, plus catch-up if stale. */
@@ -69,24 +80,21 @@ object SyncEngine {
         val appContext = context.applicationContext
         appScope.launch {
             try {
-                configure(appContext)
-                val store = PrivateStore(appContext)
-                val connection = store.read()
-                val health = HealthSteps(appContext)
-                if (
-                    connection?.timezoneAccepted == true &&
-                    health.supportsBackground() &&
-                    health.permissions().containsAll(health.requestedPermissions()) &&
-                    shouldTriggerForegroundSync(store.lastSuccess)
-                ) {
+                // Finish the broadcast only after enqueue. Keystore and Health Connect
+                // access belong in the retryable worker, especially during boot.
+                withTimeoutOrNull(8_000) {
+                    if (!PrivateStore(appContext).hasPairing) return@withTimeoutOrNull
                     val immediate = OneTimeWorkRequestBuilder<StepSyncWorker>()
+                        .setInputData(workDataOf(RESTORE to true))
                         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                         .build()
                     WorkManager.getInstance(appContext)
-                        .enqueueUniqueWork(IMMEDIATE_WORK, ExistingWorkPolicy.KEEP, immediate)
+                        .enqueueUniqueWork(IMMEDIATE_WORK, ExistingWorkPolicy.KEEP, immediate).await()
                 }
-            } catch (_: Throwable) {
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
                 // Safe no-op in uninitialized test/boot states; next app open or WorkManager tick retries.
             } finally {
                 onComplete?.invoke()
@@ -94,29 +102,33 @@ object SyncEngine {
         }
     }
 
-    /** Lightweight non-blocking self-heal + >30m foreground fallback whenever the user opens Athanor. */
+    /** Repair the schedule and catch up on launch, even without background access. */
     fun onAppOpen(context: Context, onSynced: (() -> Unit)? = null) {
         val appContext = context.applicationContext
         appScope.launch {
             try {
                 configure(appContext)
-                val store = PrivateStore(appContext)
-                val connection = store.read()
-                if (connection?.timezoneAccepted == true && shouldTriggerForegroundSync(store.lastSuccess)) {
-                    val health = HealthSteps(appContext)
-                    if (health.permissions().contains(HealthSteps.READ_STEPS)) {
-                        sync(appContext, background = false)
-                        onSynced?.invoke()
-                    }
-                }
-            } catch (_: Throwable) {
-                // Never block or crash app launch on background catch-up failure.
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // WorkManager failure must not prevent a foreground read.
+            }
+            try {
+                sync(appContext, onlyIfStale = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The next scheduled upload or app open can retry.
+            } finally {
+                onSynced?.invoke()
             }
         }
     }
 
-    suspend fun sync(context: Context, background: Boolean = false) = mutex.withLock {
+    suspend fun sync(context: Context, background: Boolean = false, onlyIfStale: Boolean = false) = mutex.withLock {
         val store = PrivateStore(context)
+        if (store.paused && (background || onlyIfStale)) return@withLock
+        if (onlyIfStale && !shouldTriggerForegroundSync(store.lastSuccess)) return@withLock
         val connection = store.read() ?: return@withLock
         if (!connection.timezoneAccepted) {
             store.status = "Confirm the time zone before syncing."
@@ -124,6 +136,7 @@ object SyncEngine {
             return@withLock
         }
         val health = HealthSteps(context)
+        check(health.available()) { "Health Connect is unavailable. Check setup and retry." }
         val permissions = health.permissions()
         if (!permissions.contains(HealthSteps.READ_STEPS)) {
             store.status = "Allow steps in Health Connect, then tap Sync now."
@@ -158,30 +171,24 @@ object SyncEngine {
                 )
             }
             if (store.read()?.token != connection.token) return@withLock
-            val results = result.getJSONArray("results")
-            val kept = (0 until results.length()).count { results.getJSONObject(it).optString("status") == "manual-entry-kept" }
-            val latestDay = days.getJSONObject(days.length() - 1)
-            store.lastSuccess = now.toString()
-            store.lastSyncedDate = latestDay.optString("date", null)
-            store.lastSyncedSteps = latestDay.optInt("steps", -1).takeIf { it >= 0 }
-            store.lastError = null
-            store.status = if (kept > 0) "Upload confirmed. $kept manually entered day(s) kept." else "Samsung Health totals uploaded."
+            store.recordUpload(now, days, result.getJSONArray("results"))
         } catch (error: ApiFailure) {
             if (error.status in setOf(401, 409)) {
-                store.clear()
+                // A failed HTTP request is not an instruction to delete local credentials.
+                val message = if (error.status == 409) "Check your account time zone. If it changed, disconnect and pair again."
+                    else "Check the connection in Athanor. If revoked, disconnect this phone and pair again."
+                store.pauseUploads(message)
                 cancel(context)
-                val message = error.message ?: "Pair again in Athanor."
-                store.status = message
-                store.lastError = message
             } else {
-                store.lastError = error.message ?: "Server returned HTTP ${error.status}."
+                store.lastError = "Server returned HTTP ${error.status}. Retry later."
                 throw error
             }
         } catch (_: SecurityException) {
             val message = "Health Connect permission changed. Allow steps again."
             store.status = message
             store.lastError = message
-            cancel(context)
+            // A foreground read can be interrupted as the browser opens. Keep
+            // scheduled work unless a permission check confirms revocation.
         }
     }
 
@@ -205,14 +212,18 @@ object SyncEngine {
 
 class StepSyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        SyncEngine.sync(applicationContext, background = true)
+        val restore = inputData.getBoolean(SyncEngine.RESTORE, false)
+        if (!restore || SyncEngine.configure(applicationContext)) {
+            SyncEngine.sync(applicationContext, background = true, onlyIfStale = restore)
+        }
         Result.success()
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         val store = PrivateStore(applicationContext)
-        store.status = "Upload not confirmed. Android will retry when connected."
-        store.lastError = error.message ?: "Network or server retry scheduled."
+        store.status = if (error is PairingUnavailable) error.message!!
+            else "Upload not confirmed. Android will retry."
+        store.lastError = store.status
         Result.retry()
     }
 }

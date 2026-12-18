@@ -10,7 +10,15 @@
         <package android:name="com.sec.android.app.shealth" />
         <intent><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent>
     </queries>
-    <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Athanor" android:icon="@drawable/ic_athanor" android:theme="@style/AppTheme" android:supportsRtl="true">
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
+        android:label="Athanor"
+        android:icon="@drawable/ic_athanor"
+        android:theme="@style/AppTheme"
+        android:supportsRtl="true">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <!-- LauncherActivity toggles this component on every launch, including browser fallbacks. -->
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="true" android:theme="@style/LauncherTheme">

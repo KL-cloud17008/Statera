@@ -39,6 +39,7 @@ class StepConnectionActivity : ComponentActivity() {
     private var codeDraft = ""
     private var grantedPermissions: Set<String> = emptySet()
     private var workerSummary: String = "Checking schedule…"
+    private var scheduled = false
     private val store get() = PrivateStore(this)
 
     private val permissions = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
@@ -49,6 +50,7 @@ class StepConnectionActivity : ComponentActivity() {
                 !current.contains(HealthSteps.READ_STEPS) -> "Steps permission is needed to sync."
                 HealthSteps(this).supportsBackground() && !current.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND) ->
                     "Steps allowed. Allow background reading for automatic hourly uploads."
+                !HealthSteps(this).supportsBackground() -> "Steps allowed. Open Step connection to sync on this phone."
                 else -> "Steps and background reading allowed."
             }
             if (store.read()?.timezoneAccepted == true && current.contains(HealthSteps.READ_STEPS)) {
@@ -62,7 +64,9 @@ class StepConnectionActivity : ComponentActivity() {
         codeDraft = savedInstanceState?.getString("codeDraft") ?: ""
         runCatching {
             WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SyncEngine.WORK).observe(this) { infos ->
-                workerSummary = formatWorkerState(infos)
+                val active = infos.firstOrNull { !it.state.isFinished }
+                scheduled = active != null
+                workerSummary = formatWorkerState(active ?: infos.firstOrNull())
                 if (!busy) render()
             }
         }
@@ -84,19 +88,21 @@ class StepConnectionActivity : ComponentActivity() {
             try {
                 val health = HealthSteps(this@StepConnectionActivity)
                 grantedPermissions = health.permissions()
-                SyncEngine.configure(this@StepConnectionActivity)
+            } catch (error: CancellationException) {
+                throw error
             } catch (_: Exception) {
                 store.status = "Open Health Connect and check steps permissions."
             }
-            if (!busy) render()
+            if (busy) return@launch
+            render()
             SyncEngine.onAppOpen(applicationContext) {
                 runOnUiThread { if (!isDestroyed && !busy) render() }
             }
         }
     }
 
-    private fun formatWorkerState(infos: List<WorkInfo>?): String {
-        val info = infos?.firstOrNull() ?: return "Not scheduled (pair and allow background reading)"
+    private fun formatWorkerState(info: WorkInfo?): String {
+        if (info == null) return "Not scheduled (pair and allow background reading)"
         return when (info.state) {
             WorkInfo.State.RUNNING -> "Running background upload now"
             WorkInfo.State.ENQUEUED -> {
@@ -112,7 +118,7 @@ class StepConnectionActivity : ComponentActivity() {
             }
             WorkInfo.State.BLOCKED -> "Waiting for network connection"
             WorkInfo.State.CANCELLED -> "Paused (grant permissions to resume)"
-            WorkInfo.State.SUCCEEDED -> "Active · completed last run"
+            WorkInfo.State.SUCCEEDED -> "Completed · no active schedule"
             WorkInfo.State.FAILED -> "Stopped · tap Sync now to reset"
         }
     }
@@ -238,18 +244,24 @@ class StepConnectionActivity : ComponentActivity() {
         text("Samsung Health → Health Connect → Athanor", 14f, color = Color.rgb(90, 102, 96))
         rule()
 
+        val connection = try {
+            store.read()
+        } catch (error: PairingUnavailable) {
+            text(error.message!!, 17f, true)
+            button("Retry saved pairing") { refreshReadinessAndMaybeSync() }
+            return
+        }
         text(if (busy) "Working…" else store.status, 17f, true).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
 
         val health = HealthSteps(this)
-        val connection = store.read()
         val hcAvailable = health.available()
         val hasStepsPerm = hcAvailable && grantedPermissions.contains(HealthSteps.READ_STEPS)
         val bgSupported = hcAvailable && health.supportsBackground()
         val hasBgPerm = bgSupported && grantedPermissions.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
         val batteryUnrestricted = SyncEngine.isBatteryUnrestricted(this)
-        val pairedReady = connection?.timezoneAccepted == true
+        val pairedReady = connection?.timezoneAccepted == true && !store.paused
 
         // Auto-Sync Readiness Card (Samsung One UI / Doze + Health Connect diagnostics)
         val card = LinearLayout(this).apply {
@@ -271,6 +283,7 @@ class StepConnectionActivity : ComponentActivity() {
             "Pairing status",
             when {
                 connection == null -> "Not paired yet"
+                store.paused -> "Uploads paused. Check your connection, then tap Sync now."
                 !connection.timezoneAccepted -> "Paired · confirm ${connection.timezone} time zone below"
                 else -> "Paired · grouping days in ${connection.timezone}"
             },
@@ -288,14 +301,18 @@ class StepConnectionActivity : ComponentActivity() {
             when {
                 !hcAvailable -> "Health Connect unavailable"
                 !bgSupported -> "Unsupported on this Health Connect version"
-                hasBgPerm -> "Granted (zero-touch background read active)"
+                hasBgPerm -> "Granted"
                 else -> "Missing — needed so steps sync without opening Athanor"
             },
             ok = hasBgPerm
         )
         if (hcAvailable && (!hasStepsPerm || (bgSupported && !hasBgPerm))) {
             button(
-                if (!hasStepsPerm) "Allow steps & background reading" else "Grant background reading",
+                when {
+                    !bgSupported -> "Allow steps"
+                    !hasStepsPerm -> "Allow steps & background reading"
+                    else -> "Grant background reading"
+                },
                 parent = card
             ) {
                 permissions.launch(health.requestedPermissions())
@@ -306,7 +323,7 @@ class StepConnectionActivity : ComponentActivity() {
             card,
             "Samsung / Android battery mode",
             if (batteryUnrestricted) {
-                "Unrestricted (protected from Sleeping Apps)"
+                "Exempt from Android battery optimization. Check Samsung Sleeping apps separately."
             } else {
                 "Optimized — set App Info → Battery → Unrestricted on Samsung One UI"
             },
@@ -328,15 +345,16 @@ class StepConnectionActivity : ComponentActivity() {
             }
         } ?: "No upload confirmed yet"
 
-        val latestDayDetail = if (store.lastSyncedDate != null && store.lastSyncedSteps != null) {
-            val formattedSteps = NumberFormat.getIntegerInstance().format(store.lastSyncedSteps)
-            "${store.lastSyncedDate} · $formattedSteps steps"
-        } else {
-            "Waiting for first upload"
-        }
+        val savedDate = store.lastSyncedDate
+        val savedSteps = store.lastSyncedSteps
+        val latestDayDetail = if (savedDate != null && savedSteps != null) {
+            " ($savedDate · ${NumberFormat.getIntegerInstance().format(savedSteps)} steps)"
+        } else if (store.lastUploadSkipped) {
+            " (No totals saved in this upload)"
+        } else ""
 
-        readinessRow(card, "Last confirmed sync", "$lastSyncLabel ($latestDayDetail)", ok = store.lastSuccess != null)
-        readinessRow(card, "Background worker", workerSummary, ok = pairedReady && hasStepsPerm && hasBgPerm)
+        readinessRow(card, "Last confirmed sync", "$lastSyncLabel$latestDayDetail", ok = store.lastSuccess != null)
+        readinessRow(card, "Background worker", workerSummary, ok = scheduled && pairedReady && hasStepsPerm && hasBgPerm)
 
         store.lastError?.let { reason ->
             readinessRow(card, "Last skip / retry note", reason, ok = false)
@@ -416,7 +434,7 @@ class StepConnectionActivity : ComponentActivity() {
         rule()
         text("Steps only. Your choice.", 18f, true)
         text(
-            "Only Samsung Health daily step totals from your pairing day onward are sent. Existing manual entries and corrections are kept. Automatic uploads survive phone reboots and app updates, finalize yesterday after midnight, and catch up automatically when you open Athanor.",
+            "Only Samsung Health daily step totals from your pairing day onward are sent. Manual entries and corrections are kept. With background access, Android schedules hourly uploads and retries after reboots and updates. Opening Athanor checks for missed uploads. Android may delay sync.",
             14f
         )
         button("Permissions and privacy") { startActivity(Intent(this, PermissionsActivity::class.java)) }

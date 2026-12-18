@@ -99,6 +99,19 @@ test('existing manual totals are preserved even if equal to the first uploaded t
   assert.equal((await f.upload(c.token,8000)).results[0].status,'manual-entry-kept');
   await f.upload(c.token,12000); assert.equal(f.state.days[0].steps,8000);
 });
+test('reverting a manual day never erases steps while waiting for a phone total',async()=>{
+  const f=fixture(), c=await f.pair();
+  f.state.days.push({id:'manual',userId:'owner',date:at('2026-11-06'),steps:7400,notes:'Keep me'});
+  const revert=()=>f.actions.revertStepDateToAutoSync(form({date:'2026-11-06'}));
+  assert.ok((await revert()).error);
+  assert.equal(f.state.days[0].steps,7400);
+  assert.equal((await f.upload(c.token,6200)).results[0].status,'manual-entry-kept');
+  assert.equal(f.state.days[0].steps,7400);
+  assert.equal((await revert()).restoredSteps,6200);
+  assert.equal(f.state.days[0].steps,6200);
+  assert.equal(f.state.days[0].notes,'Keep me');
+  assert.equal(f.state.days.length,1);
+});
 test('manual corrections and deletions prevent subsequent uploads from replacing or recreating a day',async()=>{
   for(const action of ['log','correct','delete','same-value']) {
     const f=fixture(),c=await f.pair(); await f.upload(c.token); const steps=f.load('src/actions/steps.ts'), id=f.state.days[0].id;

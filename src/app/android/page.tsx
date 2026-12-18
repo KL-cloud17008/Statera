@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -10,6 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default function AndroidPage() {
+  const sha256 = createHash("sha256")
+    .update(readFileSync(join(process.cwd(), "public", ANDROID_DOWNLOAD)))
+    .digest("hex");
   return (
     <main className="mx-auto min-h-dvh max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
       <Link href="/" className="mb-8 inline-block text-label text-secondary">
@@ -32,8 +38,15 @@ export default function AndroidPage() {
           </Button>
         </div>
         <p className="mt-3 text-caption text-tertiary">
-          Signed APK 1.1.1 (1.2.0 connector source ready) · Android 9 or later · Personal APK installation
+          Signed APK 1.2.0 · Android 9 or later · Personal APK installation
         </p>
+        <details className="mt-2 text-caption text-secondary">
+          <summary className="cursor-pointer">Verify download (SHA-256)</summary>
+          <code className="my-2 block select-all break-all">{sha256}</code>
+          <a href={`${ANDROID_DOWNLOAD}.sha256`} download className="underline underline-offset-4">
+            Download checksum
+          </a>
+        </details>
         <ol className="mt-6 list-decimal space-y-3 pl-5 text-secondary">
           <li>Download the APK on your Android phone.</li>
           <li>Open the download and allow your browser to install it when Android asks.</li>
@@ -42,7 +55,7 @@ export default function AndroidPage() {
           </li>
         </ol>
         <p className="mt-5 border-l-2 border-accent pl-4 text-caption text-secondary">
-          Already installed Athanor or Athanor Steps? Install updates directly over it without uninstalling so your Health Connect permissions and Keystore pairing token stay intact.
+          Already have Athanor or Athanor Steps? Choose <strong>Update</strong> when Android asks. If Android refuses the update, stop and keep the current app installed. Uninstalling or clearing app data removes the saved pairing.
         </p>
       </Section>
 
@@ -77,7 +90,7 @@ export default function AndroidPage() {
 
       <Section title="Samsung Health automatic steps" id="steps">
         <p className="max-w-2xl text-secondary">
-          The same app includes the Health Connect step connection. In Athanor, open Steps → Automatic sync, create a pairing code, then open the native connection screen to allow steps and enter the code.
+          Already paired? Open Step connection to check permissions and tap Sync now. You can keep your existing pairing. For a new connection, open Steps → Automatic sync, create a code and enter it in Step connection.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button asChild variant="secondary">
@@ -88,7 +101,7 @@ export default function AndroidPage() {
           </Button>
         </div>
         <div id="checklist" className="mt-6 rounded-panel border border-rule bg-raised p-4">
-          <h3 className="text-row font-semibold text-primary">Samsung One UI zero-touch auto-sync checklist</h3>
+          <h3 className="text-row font-semibold text-primary">Samsung One UI automatic sync checklist</h3>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-caption text-secondary">
             <li>
               <strong className="font-medium text-primary">Samsung Health → Health Connect:</strong> Open Samsung Health → Settings → Health Connect and ensure <strong className="font-medium text-primary">Steps</strong> write access is turned on.
@@ -97,7 +110,7 @@ export default function AndroidPage() {
               <strong className="font-medium text-primary">Athanor permissions:</strong> In Health Connect → App permissions → Athanor, allow both <strong className="font-medium text-primary">Steps</strong> and <strong className="font-medium text-primary">Allow background access</strong>.
             </li>
             <li>
-              <strong className="font-medium text-primary">Battery → Unrestricted:</strong> Open Android Settings → Apps → Athanor → Battery and choose <strong className="font-medium text-primary">Unrestricted</strong> so Samsung’s Sleeping Apps manager never pauses hourly background uploads.
+              Open Android Settings → Apps → Athanor → Battery and choose <strong className="font-medium text-primary">Unrestricted</strong>. Check that Athanor is outside Samsung’s Sleeping apps and Deep sleeping apps lists. Android can still delay hourly uploads.
             </li>
           </ol>
         </div>

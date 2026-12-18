@@ -31,12 +31,12 @@ export function StepSyncSetup({ initialStatus }: { initialStatus: Status }) {
       <p className="max-w-2xl text-secondary">Your phone reads Samsung Health steps through Health Connect and sends daily totals to Athanor. Pair it once, then leave automatic uploads on.</p>
       <ol className="mt-6 grid gap-6 md:grid-cols-3">
         <li><p className="mb-2 text-label text-tertiary">01 · Install</p><h3 className="font-medium">Athanor for Android</h3>
-          <p className="mt-2 text-caption text-secondary">Download on your phone and allow your browser to install this app when Android asks.</p>
+          <p className="mt-2 text-caption text-secondary">On an existing phone, choose Update. Keep Athanor installed and keep its app data to preserve pairing.</p>
           <Button asChild className="mt-3" variant="primary"><a href={ANDROID_DOWNLOAD} download="athanor.apk">Download Android app</a></Button></li>
         <li><p className="mb-2 text-label text-tertiary">02 · Allow steps</p><h3 className="font-medium">Open Step connection</h3>
           <p className="mt-2 text-caption text-secondary">Allow steps and background reading in Health Connect. Keep Samsung Health allowed to write steps.</p></li>
-        <li><p className="mb-2 text-label text-tertiary">03 · Pair</p><h3 className="font-medium">Enter a one-time code</h3>
-          <p className="mt-2 text-caption text-secondary">Create a code below and enter it in the native Step connection screen. Your Athanor password stays on the website.</p></li>
+        <li><p className="mb-2 text-label text-tertiary">03 · Connect</p><h3 className="font-medium">{status?.paired ? "Keep your pairing" : "Enter a one-time code"}</h3>
+          <p className="mt-2 text-caption text-secondary">{status?.paired ? "After updating, open Step connection and tap Sync now. You only need a new code to replace the connection." : "Create a code below and enter it in Step connection. Your Athanor password stays on the website."}</p></li>
       </ol>
       <div className="mt-5 flex flex-wrap gap-3">
         <Button asChild variant="secondary"><a href={ANDROID_STEP_CONNECTION}>Open step connection</a></Button>
@@ -73,7 +73,7 @@ export function StepSyncSetup({ initialStatus }: { initialStatus: Status }) {
         <li>Samsung Health daily totals from the day you pair onward. Earlier tracker history stays unchanged.</li>
         <li>Uploads replace the last phone total for a date; they never add it twice. Existing manual totals and later corrections take priority.</li>
         <li>Automatic uploads run approximately hourly when Android allows, survive phone reboots and app updates, finalize yesterday after midnight, and catch up automatically when you open Athanor.</li>
-        <li>On Samsung One UI, open <strong className="font-medium text-primary">Android Settings → Apps → Athanor → Battery → Unrestricted</strong> so Sleeping Apps never delays background uploads.</li>
+        <li>On Samsung One UI, choose <strong className="font-medium text-primary">Android Settings → Apps → Athanor → Battery → Unrestricted</strong> to reduce delays. Also check Samsung’s Sleeping apps and Deep sleeping apps lists.</li>
         <li>Only steps are shared. Disconnect here at any time; already saved totals stay in your history.</li>
       </ul>
     </Section>

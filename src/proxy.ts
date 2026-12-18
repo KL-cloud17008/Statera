@@ -3,7 +3,15 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   // Native endpoints verify their own pairing code / revocable device token.
-  if (["/api/health-connect/pair", "/api/health-connect/steps", "/downloads/athanor-steps.apk", "/.well-known/assetlinks.json", "/android", "/offline-workout"].includes(request.nextUrl.pathname)) return NextResponse.next();
+  if ([
+    "/api/health-connect/pair",
+    "/api/health-connect/steps",
+    "/downloads/athanor-steps.apk",
+    "/downloads/athanor-steps.apk.sha256",
+    "/.well-known/assetlinks.json",
+    "/android",
+    "/offline-workout",
+  ].includes(request.nextUrl.pathname)) return NextResponse.next();
   let supabaseResponse = NextResponse.next({
     request,
   });

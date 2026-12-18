@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "no-cache, must-revalidate" },
         { key: "X-Content-Type-Options", value: "nosniff" },
       ] },
+      { source: "/downloads/athanor-steps.apk.sha256", headers: [
+        { key: "Content-Type", value: "text/plain; charset=utf-8" },
+        { key: "Cache-Control", value: "no-cache, must-revalidate" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+      ] },
       {
         source: "/sw.js",
         headers: [

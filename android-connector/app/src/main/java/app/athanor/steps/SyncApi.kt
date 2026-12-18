@@ -36,9 +36,14 @@ object SyncApi {
                 output.toByteArray()
             } ?: ByteArray(0)
             if (bytes.size > 32_768) throw ApiFailure(status, "Server response too large. Retry later.")
-            val response = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (_: Exception) { JSONObject() }
-            if (status !in 200..299) throw ApiFailure(status, response.optString("error", "Athanor could not confirm this request. Retry later."))
-            return response
+            if (status !in 200..299) {
+                // Never display or persist untrusted response text in diagnostics.
+                val message = if (path == "/api/health-connect/pair" && status == 401)
+                    "Code expired or already used. Create a new code in Athanor."
+                else "Athanor could not confirm this request (HTTP $status). Retry later."
+                throw ApiFailure(status, message)
+            }
+            return JSONObject(String(bytes, Charsets.UTF_8))
         } finally { connection.disconnect() }
     }
 }

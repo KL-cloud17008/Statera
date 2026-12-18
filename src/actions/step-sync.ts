@@ -135,6 +135,9 @@ export async function revertStepDateToAutoSync(
       if (!connection || !connection.tokenHash) {
         return { error: "Pair your Android phone before reverting a day to automatic sync." };
       }
+      if (targetDate < connection.startedOn || connection.timezone !== user.timezone) {
+        return { error: "This date is outside the current phone connection. Your entry was kept." };
+      }
 
       const key = { connectionId: connection.id, date: targetDate };
       const record = await tx.stepSyncRecord.findUnique({ where: { connectionId_date: key } });
@@ -161,10 +164,7 @@ export async function revertStepDateToAutoSync(
       }
 
       if (existingLog && existingLog.steps != null) {
-        await tx.dailyLog.update({
-          where: { id: existingLog.id },
-          data: { steps: null },
-        });
+        return { error: "No phone total is available for this date. Your manual entry was kept." };
       }
       await tx.stepSyncRecord.deleteMany({
         where: { connectionId: connection.id, date: targetDate },

@@ -47,8 +47,11 @@ public/sw.js
 
 # Android build output and private signing material
 android-connector/.gradle/
+android-connector/.kotlin/
 android-connector/**/build/
 android-connector/local.properties
 *.keystore
 *.jks
 *.p12
+keystore.properties
+athanor-steps-signing-backup.zip

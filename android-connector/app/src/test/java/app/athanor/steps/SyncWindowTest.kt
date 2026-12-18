@@ -36,6 +36,9 @@ class SyncWindowTest {
         assertTrue(SyncEngine.shouldTriggerForegroundSync(null, now))
         assertFalse(SyncEngine.shouldTriggerForegroundSync("2026-11-30T11:40:00Z", now))
         assertTrue(SyncEngine.shouldTriggerForegroundSync("2026-11-30T11:30:00Z", now))
+        assertFalse(SyncEngine.shouldTriggerForegroundSync("2026-11-30T11:30:01Z", now))
+        assertTrue(SyncEngine.shouldTriggerForegroundSync("invalid", now))
+        assertTrue(SyncEngine.shouldTriggerForegroundSync("2026-12-01T12:00:00Z", now))
     }
 
     @Test fun `future pairing date and midnight have no readable window`() {
