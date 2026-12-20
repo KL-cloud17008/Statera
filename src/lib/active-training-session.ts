@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/db";
-import { getTrainingDayNumber } from "@/lib/dates";
+import { DEFAULT_TRAINING_DAYS } from "@/lib/constants";
+import { getCurrentTrainingDate } from "@/lib/dates";
 import {
   getTrainingSessionKeyForPlanDay,
   type TrainingSessionKey,
 } from "@/lib/mobility";
+import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
 import { ensureDefaultWorkoutPlans } from "@/lib/workout-plan-seed";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
 
@@ -33,7 +35,7 @@ export type ActiveTrainingSession = {
 export async function resolveActiveTrainingSession(
   userId: string,
   timezone: string | undefined,
-  currentTrainingDate: Date
+  currentTrainingDate = getCurrentTrainingDate(timezone)
 ): Promise<ActiveTrainingSession> {
   await ensureDefaultWorkoutPlans(prisma, userId);
 
@@ -49,8 +51,9 @@ export async function resolveActiveTrainingSession(
   const openPlan = openSession?.workoutPlan ?? null;
 
   if (openSession && openPlan) {
+    // A session opened before a split change keeps its original exercise focus.
     return {
-      sessionKey: getTrainingSessionKeyForPlanDay(openPlan.dayOfWeek),
+      sessionKey: getTrainingSessionKeyForPlanDay(openPlan.dayOfWeek, openPlan.sessionName),
       sessionName: openPlan.sessionName,
       planDayOfWeek: openPlan.dayOfWeek,
       source: "open-session",
@@ -59,21 +62,22 @@ export async function resolveActiveTrainingSession(
     };
   }
 
-  const trainingDayNum = getTrainingDayNumber(new Date(), timezone);
-  if (trainingDayNum != null) {
-    const todayPlan = await prisma.workoutPlan.findFirst({
-      where: { userId, dayOfWeek: trainingDayNum, isActive: true },
-    });
-
-    if (todayPlan) {
-      return {
-        sessionKey: getTrainingSessionKeyForPlanDay(todayPlan.dayOfWeek),
-        sessionName: todayPlan.sessionName,
-        planDayOfWeek: todayPlan.dayOfWeek,
-        source: "today-plan",
-        isResumed: false,
-      };
-    }
+  // Use one account-local date for both lookups, including near midnight.
+  const trainingDayNum = currentTrainingDate.getUTCDay();
+  const todayPlan = getOneOffWorkoutDayForDate(currentTrainingDate.toISOString().slice(0, 10)) ??
+    (DEFAULT_TRAINING_DAYS.includes(trainingDayNum)
+      ? await prisma.workoutPlan.findFirst({
+          where: { userId, dayOfWeek: trainingDayNum, isActive: true },
+        })
+      : null);
+  if (todayPlan) {
+    return {
+      sessionKey: getTrainingSessionKeyForPlanDay(todayPlan.dayOfWeek, todayPlan.sessionName),
+      sessionName: todayPlan.sessionName,
+      planDayOfWeek: todayPlan.dayOfWeek,
+      source: "today-plan",
+      isResumed: false,
+    };
   }
 
   // No open session and nothing programmed today: a rest day, including a

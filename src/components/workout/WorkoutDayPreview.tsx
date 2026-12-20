@@ -20,7 +20,7 @@ import { getProtocolMuscleChips } from "@/lib/weekly-catch-up";
 import { getIntroductorySets, formatExerciseDose } from "@/lib/workout-prescription";
 import type { PlanExercise } from "./ExerciseCard";
 
-type Plan = { id: string; sessionName: string; exercises: PlanExercise[] };
+type Plan = { id: string; sessionName: string; exercises: PlanExercise[]; completedSessionId?: string };
 
 export function WorkoutDayPreview({
   plan,
@@ -147,13 +147,14 @@ export function WorkoutDayPreview({
         <div className="training-action mt-5 flex flex-wrap items-center justify-between gap-3">
           <WorkoutSessionActionButton
             planId={plan.id}
-            status="start"
+            status={plan.completedSessionId ? "view" : "start"}
+            sessionId={plan.completedSessionId}
             prominent
             fullWidth
             className="min-h-12 sm:w-auto sm:min-w-52"
           />
           <p className="num text-caption text-tertiary">
-            {exercises.length} movements queued
+            {plan.completedSessionId ? "Session complete" : `${exercises.length} movements queued`}
           </p>
         </div>
       </section>

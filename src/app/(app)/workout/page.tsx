@@ -41,8 +41,8 @@ export default async function WorkoutPage() {
   const currentTrainingDate = getTrainingDate(now, user.timezone);
   const trainingDayOfWeek = getTrainingDayOfWeek(now, user.timezone);
   const trainingDayNum = getTrainingDayNumber(now, user.timezone);
-  const todayPlan =
-    (await getTodaysOneOffPlan(user.id, user.timezone)) ??
+  const oneOff = await getTodaysOneOffPlan(user.id, user.timezone);
+  const todayPlan = oneOff ??
     (trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null);
 
   const openSessions = await prisma.workoutSession.findMany({
@@ -51,7 +51,8 @@ export default async function WorkoutPage() {
       completed: false,
     },
     include: {
-      sets: { orderBy: [{ exerciseName: "asc" }, { setNumber: "asc" }] },
+      // Keep the last performed set discoverable after a reload, even in a superset.
+      sets: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
       workoutPlan: {
         include: {
           exercises: { orderBy: { sortOrder: "asc" } },
@@ -122,12 +123,13 @@ export default async function WorkoutPage() {
       offlineAccountId={user.supabaseUserId}
       todayPlan={todayPlan ? {
         id: todayPlan.id,
+        completedSessionId: oneOff?.completedSessionId,
         dayOfWeek: todayPlan.dayOfWeek,
         sessionName: todayPlan.sessionName,
         exercises: todayPlan.exercises.filter(isLoggableTrainingExercise),
       } : null}
       activeSession={activeSession}
-      catchUpReport={catchUpReport}
+      catchUpReport={oneOff ? null : catchUpReport}
       trainingDayOfWeek={trainingDayOfWeek}
       todayBackPain={todaysPain?.lowerBackPain}
       footPainGateActive={(todaysPain?.footPain ?? 0) >= 3}

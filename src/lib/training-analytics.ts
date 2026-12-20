@@ -3,6 +3,7 @@ import {
   isBackPainGatedExercise,
   isFootPainGatedExercise,
   isOptionalPlanExercise,
+  isSaturdayPumpFromLegacySunday,
 } from "@/lib/default-workout-plan";
 import { DAY_NAMES } from "@/lib/plan-preview";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
@@ -138,10 +139,10 @@ export function classifyMuscleGroup(exerciseName: string): string {
   if (/calf/.test(normalized)) return "Calves";
   if (/chest|pec deck|fly/.test(normalized) && !/reverse/.test(normalized)) return "Chest";
   if (/pulldown|row/.test(normalized)) return "Back & Lats";
-  if (/lateral raise|reverse pec deck|reverse fly|reverse cable|shoulder press|halo/.test(normalized)) return "Shoulders & Rear Delts";
+  if (/lateral raise|reverse pec deck|reverse fly|reverse cable|shoulder press|cable external rotation|halo/.test(normalized)) return "Shoulders & Rear Delts";
   if (/curl|triceps|pressdown|farmer walk/.test(normalized)) return "Arms & Forearms";
   if (/back extension/.test(normalized)) return "Lower Back";
-  if (/crunch|rotary torso|plank|core|uppercut|leg raise|knee raise|captain/.test(normalized)) return "Core";
+  if (/crunch|rotary torso|pallof press|plank|core|uppercut|leg raise|knee raise|captain/.test(normalized)) return "Core";
   return "Accessories";
 }
 
@@ -264,6 +265,20 @@ export function buildTrainingAnalytics({
     .sort((a, b) => b.completedWorkingSets - a.completedWorkingSets);
 
   // 3. Per-day volume & compliance (dynamically derived from DEFAULT_WORKOUT_PLAN in Mon..Sun order)
+  const sessionsByPlanDay = new Map<number, AnalyticsSessionInput[]>();
+  for (const session of completedInWindow) {
+    const meta = parseWorkoutSessionMeta(session.notes);
+    const originalDay = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
+    if (originalDay == null) continue;
+    const day = isSaturdayPumpFromLegacySunday(
+      originalDay,
+      session.workoutPlan?.sessionName ?? meta?.label,
+      new Date(session.trainingDate)
+    ) ? 6 : originalDay;
+    const matching = sessionsByPlanDay.get(day) ?? [];
+    matching.push(session);
+    sessionsByPlanDay.set(day, matching);
+  }
   const orderedPlanDays = [1, 2, 3, 4, 5, 6, 0].filter((dayOfWeek) =>
     DEFAULT_WORKOUT_PLAN.some((d) => d.dayOfWeek === dayOfWeek)
   );
@@ -278,11 +293,7 @@ export function buildTrainingAnalytics({
       .reduce((sum, ex) => sum + ex.sets, 0);
     const plannedFlows = loggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
 
-    const matchingSessions = completedInWindow.filter((s) => {
-      const meta = parseWorkoutSessionMeta(s.notes);
-      const sessionDay = meta?.dayOfWeek ?? s.workoutPlan?.dayOfWeek;
-      return sessionDay === dayOfWeek;
-    });
+    const matchingSessions = sessionsByPlanDay.get(dayOfWeek) ?? [];
 
     const totalLoggedWorkingSets = matchingSessions.reduce(
       (sum, s) =>

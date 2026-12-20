@@ -1694,12 +1694,12 @@ function footFlareFullBodyBlock(dayOfWeek: number, idPrefix = "foot-flare"): Mob
     });
   }
 
-  if (dayOfWeek === 5 || dayOfWeek === 6) {
+  if (dayOfWeek === 5) {
     return block({
       id: `${idPrefix}-weekly-reset-downshift`,
       title: "Weekly downshift reset",
       duration: "4-6 min",
-      purpose: "After Saturday's combined chest, glute, carry and core work, finish with easy balance, pelvic tilts, upper-back rotation and breathing.",
+      purpose: "After upper-body work, finish with easy balance, pelvic tilts, upper-back rotation and breathing.",
       exercises: [
         footFlareMovement("supportedSingleLegBalanceKickstand", `${idPrefix}-single-leg-kickstand`, {
           dose: "10-20 seconds per side",
@@ -2011,7 +2011,7 @@ const DAY_5_LATER_RECOVERY: MobilityBlock = block({
   title: "Weekly Downshift / Foot-Flare Recovery",
   duration: "12-16 min",
   purpose:
-    "Complete later the same day after Friday chest, rear delt, triceps and hip work. End the week with easy foot, ankle, balance, spine and breathing work.",
+    "Complete later the same day after upper-body and hip work. Keep foot, ankle, balance, spine and breathing work easy.",
   adaptationNote: RECOVERY_STOP_NOTE,
   recoveryIntro: true,
   exercises: [
@@ -2059,19 +2059,19 @@ const DAY_5_LATER_RECOVERY: MobilityBlock = block({
   ],
 });
 
-function sundayPumpRecoveryBlock(): MobilityBlock {
+function saturdayPumpRecoveryBlock(): MobilityBlock {
   return block({
-    id: "sunday-pump-recovery",
+    id: "saturday-pump-recovery",
     title: "Light Hip & Trunk Downshift",
     duration: "6-10 min",
     purpose:
-      "Very gentle hip, trunk and ankle reset after Sunday's weak-point pump so Monday Lower A stays fresh.",
+      "Ease your hips, trunk and ankles after Saturday’s weak-point pump.",
     adaptationNote:
       "Keep every position supported and stop before anything feels worked.",
     exercises: [
-      footFlareMovement("anklePumps", "sunday-pump-ankle-pumps"),
-      footFlareMovement("seatedHipRotations", "sunday-pump-seated-hip-rotations"),
-      footFlareMovement("supportedBreathingReset", "sunday-pump-supported-breathing-reset", {
+      footFlareMovement("anklePumps", "saturday-pump-ankle-pumps"),
+      footFlareMovement("seatedHipRotations", "saturday-pump-seated-hip-rotations"),
+      footFlareMovement("supportedBreathingReset", "saturday-pump-supported-breathing-reset", {
         dose: "90 sec",
         completionTarget: "Breathe calmly for about 90 seconds and finish quieter than you started.",
       }),
@@ -2080,18 +2080,19 @@ function sundayPumpRecoveryBlock(): MobilityBlock {
 }
 
 const STANDARD_LATER_RECOVERY_BY_DAY: Record<number, MobilityBlock> = {
-  0: sundayPumpRecoveryBlock(),
   1: REQUIRED_LATER_RECOVERY,
   2: DAY_2_LATER_RECOVERY,
   3: DAY_3_LATER_RECOVERY,
   4: DAY_4_LATER_RECOVERY,
   5: DAY_5_LATER_RECOVERY,
+  6: saturdayPumpRecoveryBlock(),
 };
 
 export function getRequiredLaterRecoveryBlocks(
   mode: RecoveryMode = "standard",
   dayOfWeek = 1
 ): MobilityBlock[] {
+  if (dayOfWeek === 0) return [];
   if (mode === "footFlare") {
     const idPrefix = `required-day-${dayOfWeek}-foot-flare`;
     return [
@@ -2108,6 +2109,7 @@ export function getRequiredLaterRecoveryTitle(
   mode: RecoveryMode = "standard",
   dayOfWeek = 1
 ) {
+  if (dayOfWeek === 0) return "No later recovery scheduled";
   if (mode === "footFlare") {
     return REQUIRED_LATER_RECOVERY_FOOT_FLARE_TITLE;
   }
@@ -2127,7 +2129,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     todayPurpose:
       "Prepare feet, ankles, knees, hips, hamstrings, glutes, trunk, and breathing before the heaviest lower-body day.",
     previousDayReason:
-      "After Sunday’s light glute, ab and forearm pump, check that your feet feel steady before walking lunges, squat variations and calves.",
+      "After Sunday’s workday, check that your feet feel steady before walking lunges, squat variations and calves.",
     adaptationNote:
       "Use support. Keep range comfortable. Do not force feet, knees, hips, or balance. This is preparation, not a workout.",
     completionSummary: "Done means ankles, hips, and trunk feel ready without fatigue.",
@@ -2294,7 +2296,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
         id: "friday-upper-c-carries-prep",
         title: "Chest, shoulder & hip prep block",
         duration: "4-6 min",
-        purpose: "Prepare upper back, shoulders, hips and trunk before controlled Upper C work and carries.",
+        purpose: "Prepare your upper back, shoulders, hips and trunk for pressing and accessory work.",
         adaptationNote: "Do not force shoulder range. Keep the hip hinge easy.",
         exercises: [
           movement("wallThoracicRotations"),
@@ -2306,52 +2308,52 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
       breathingFinisher(),
     ],
   },
-  6: {
-    dayOfWeek: 6,
-    dayName: "Saturday",
+  0: {
+    dayOfWeek: 0,
+    dayName: "Sunday",
     trainingRole: "Rest & Recovery — Sauna Only",
     sessionTitle: "Rest & Recovery — Sauna Only",
     totalDuration: "0-8 min if stiff",
     todayPurpose:
-      "Full lifting rest day during your 7–10 hour Saturday work shift. Optional 15–20 minute sauna strictly if time permits; zero lifting.",
+      "No lifting today. A 15–20 minute sauna is optional before work.",
     previousDayReason:
-      "Saturday gives your grip, CNS, joints and lower back a clean recovery window after Friday's Upper C and Farmer Walks before Sunday's Weak-Point Pump.",
+      "Rest after Saturday’s weak-point pump and before Monday’s Lower A session.",
     adaptationNote:
-      "Zero lifting today. Sauna and mobility are strictly optional — only if time permits and they improve comfort.",
-    completionSummary: "Done means you stayed rested and recovered across your Saturday shift.",
+      "Sauna and gentle mobility are optional. Skip both if you need the time to rest.",
+    completionSummary: "Rest is enough on a Sunday workday.",
     logType: "POST_WORKOUT",
     focus: [
       { label: "Rest match", value: "Sauna only", note: "Zero lifting. Optional 15–20 min sauna only if time permits." },
       { label: "Optional reset", value: "If helpful", note: "Use only if it improves foot, ankle, hip, or lower-back comfort." },
-      { label: "Foot rule", value: "No step chasing", note: "Work steps count as load; irritated soles control walking." },
+      { label: "Foot rule", value: "No step chasing", note: "Work steps count as load. Let foot comfort guide any extra walking." },
     ],
     blocks: [
       block({
-        id: "saturday-rest-sauna-optional-reset",
+        id: "sunday-rest-sauna-optional-reset",
         title: "Rest & Sauna Optional Reset",
         duration: "0-8 min if helpful",
         purpose: "Use only if it improves foot, ankle, hip, or lower-back comfort. Keep it gentle and do not train.",
         adaptationNote: RECOVERY_STOP_NOTE,
         recoveryIntro: true,
         exercises: [
-          recoveryMovement("supportedBreathingReset", "saturday-supported-breathing-reset", {
+          recoveryMovement("supportedBreathingReset", "sunday-supported-breathing-reset", {
             name: "Supported Breathing Reset",
             dose: "2 minutes",
             completionTarget: "Breathe for 2 easy minutes and finish calmer.",
           }),
-          recoveryMovement("anklePumps", "saturday-seated-ankle-pumps", {
+          recoveryMovement("anklePumps", "sunday-seated-ankle-pumps", {
             dose: "1-2 minutes",
             completionTarget: "Complete 1-2 minutes of smooth ankle pumps.",
           }),
-          recoveryMovement("ankleCircles", "saturday-ankle-circles", {
+          recoveryMovement("ankleCircles", "sunday-ankle-circles", {
             dose: "1 set x 8-12 gentle circles each direction per side",
             completionTarget: "Complete 8-12 slow circles each direction per side.",
           }),
-          recoveryMovement("calfStretch", "saturday-wall-calf-stretch-knee-straight", {
+          recoveryMovement("calfStretch", "sunday-wall-calf-stretch-knee-straight", {
             dose: "20-30 seconds per side",
             completionTarget: "Hold 20-30 easy seconds per side.",
           }),
-          recoveryMovement("calfStretchBent", "saturday-wall-calf-stretch-knee-bent", {
+          recoveryMovement("calfStretchBent", "sunday-wall-calf-stretch-knee-bent", {
             dose: "20-30 seconds per side",
             completionTarget: "Hold 20-30 easy seconds per side.",
           }),
@@ -2359,28 +2361,28 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
       }),
     ],
   },
-  0: {
-    dayOfWeek: 0,
-    dayName: "Sunday",
+  6: {
+    dayOfWeek: 6,
+    dayName: "Saturday",
     trainingRole: "Weak-point pump training day",
     sessionTitle: "Weak-point pump primer",
     totalDuration: "4-6 min",
     todayPurpose:
-      "Wake up hips, glutes and trunk gently before Sunday's 35–40 min glute, ab and forearm pump.",
+      "Warm up your hips, glutes and trunk before Saturday’s glute, ab and forearm session.",
     previousDayReason:
-      "After Saturday's rest & sauna recovery, keep prep short, supported and low-fatigue so Monday Lower A stays fresh.",
+      "After Friday’s Upper C and carries, keep this primer short and supported.",
     adaptationNote:
-      "Keep effort light. Skip loaded core and leg-raise work if lower-back pain is 3/10 or higher.",
+      "Keep effort light. Skip loaded core work if lower-back pain is 3/10 or higher.",
     completionSummary: "Done means hips and trunk feel smooth without adding fatigue.",
     logType: "PRE_WORKOUT",
     focus: [
-      { label: "Training match", value: "Glutes, abs & forearms", note: "Machine glute kickback, hip abduction, core superset, leg raises, reverse EZ-bar curl and hammer curl." },
-      { label: "Shift rhythm", value: "Morning window", note: "Crisp ~35–40 min session before your 2:00 PM shift." },
-      { label: "Monday readiness", value: "Low fatigue", note: "Zero direct shoulders and zero heavy quad/hamstring/spinal clash." },
+      { label: "Training match", value: "Glutes, abs & forearms", note: "Glute kickback and abduction, crunch and rotary torso, reverse EZ-bar curl and hammer curl." },
+      { label: "Saturday session", value: "30–35 min", note: "Allow time for the regular session before work." },
+      { label: "Usual Sunday", value: "Rest & sauna", note: "Sauna is optional before Monday’s Lower A session." },
     ],
     blocks: [
       block({
-        id: "sunday-weak-point-prep",
+        id: "saturday-weak-point-prep",
         title: "Hip & core pump preparation",
         duration: "4-6 min",
         purpose: "Prime glutes, pelvis and calm breathing in a few easy minutes before isolation work.",
@@ -2523,8 +2525,8 @@ export const UNDO_SITTING: MobilityBlock = block({
   ],
 });
 
-export function getMobilityProgram(dayOfWeek: number): MobilityDayProgram {
-  return MOBILITY_PROGRAMS[dayOfWeek] ?? MOBILITY_PROGRAMS[6];
+export function getMobilityProgram(dayOfWeek: number, sessionName?: string | null): MobilityDayProgram {
+  return getMobilityProgramForSession(getTrainingSessionKeyForPlanDay(dayOfWeek, sessionName));
 }
 
 /**
@@ -2538,7 +2540,8 @@ export function getMobilityProgram(dayOfWeek: number): MobilityDayProgram {
  * protocol follows the session, never the calendar.
  */
 export type TrainingSessionKey =
-  | "SUNDAY_ACCESSORY"
+  | "SATURDAY_ACCESSORY"
+  | "SUNDAY_CATCH_UP"
   | "LOWER_A"
   | "UPPER_A"
   | "LOWER_B"
@@ -2547,11 +2550,15 @@ export type TrainingSessionKey =
   | "REST";
 
 export function getTrainingSessionKeyForPlanDay(
-  dayOfWeek: number | null | undefined
+  dayOfWeek: number | null | undefined,
+  sessionName?: string | null
 ): TrainingSessionKey {
+  const namedSession = getTrainingSessionKey(sessionName);
+  if (namedSession !== "REST") return namedSession;
+
   switch (dayOfWeek) {
-    case 0:
-      return "SUNDAY_ACCESSORY";
+    case 6:
+      return "SATURDAY_ACCESSORY";
     case 1:
       return "LOWER_A";
     case 2:
@@ -2569,13 +2576,14 @@ export function getTrainingSessionKeyForPlanDay(
 
 /** The weekday each program was authored for — an index, not a schedule. */
 const MOBILITY_PROGRAM_INDEX_BY_SESSION: Record<TrainingSessionKey, number> = {
-  SUNDAY_ACCESSORY: 0,
+  SATURDAY_ACCESSORY: 6,
+  SUNDAY_CATCH_UP: 5,
   LOWER_A: 1,
   UPPER_A: 2,
   LOWER_B: 3,
   UPPER_B: 4,
   UPPER_ACCESSORY: 5,
-  REST: 6,
+  REST: 0,
 };
 
 /** Classify a plan's session name. Matching is on the session, not the day. */
@@ -2587,7 +2595,9 @@ export function getTrainingSessionKey(
   }
 
   const name = sessionName.toLowerCase();
-  if (/^sunday\b|^sunday accessories\b|weak-point pump/.test(name)) return "SUNDAY_ACCESSORY";
+  if (/^sunday [—-] catch-up & weak points$/.test(name)) return "SUNDAY_CATCH_UP";
+  // A resumed pump still gets its primer even when the old plan called it Sunday.
+  if (/^(?:saturday|sunday) accessories\b|weak-point pump/.test(name)) return "SATURDAY_ACCESSORY";
   if (/^lower a\b|lower a —|lower a -/.test(name)) return "LOWER_A";
   if (/^upper a\b|upper a —|upper a -/.test(name)) return "UPPER_A";
   if (/^lower b\b|lower b —|lower b -/.test(name)) return "LOWER_B";
@@ -2612,10 +2622,29 @@ export function getMobilityProgramForSession(
     if (calendarProgram && calendarProgram.logType === "POST_WORKOUT") {
       return calendarProgram;
     }
-    return MOBILITY_PROGRAMS[6];
+    return MOBILITY_PROGRAMS[MOBILITY_PROGRAM_INDEX_BY_SESSION.REST];
   }
 
-  return getMobilityProgram(MOBILITY_PROGRAM_INDEX_BY_SESSION[sessionKey]);
+  const program = MOBILITY_PROGRAMS[MOBILITY_PROGRAM_INDEX_BY_SESSION[sessionKey]];
+  if (sessionKey === "SUNDAY_CATCH_UP") {
+    // Reuse the Upper C shoulder and hip prep and its later recovery, without
+    // suggesting the Friday lifts or a repeat of Saturday's session.
+    return {
+      ...program,
+      dayName: "Sunday",
+      trainingRole: "Catch-up & weak points",
+      sessionTitle: "Catch-up primer",
+      todayPurpose: "Warm up your shoulders, chest and hips for cable work, curls and hip abduction.",
+      previousDayReason: "Saturday covered the regular weak-point session. Today covers the remaining work.",
+      adaptationNote: "Keep the warm-up easy. Use a comfortable shoulder range and a steady stance.",
+      focus: [
+        { label: "Training match", value: "Chest, shoulders & arms", note: "Cable press, lateral raises, triceps work and hammer curls." },
+        { label: "Hip work", value: "Abduction", note: "Keep your pelvis steady and control the return." },
+        { label: "Optional work", value: "If time permits", note: "External rotation, Pallof press and Warrior Flow." },
+      ],
+    };
+  }
+  return program;
 }
 
 /** The program index to feed the day-keyed helpers below. */

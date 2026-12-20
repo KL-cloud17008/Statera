@@ -48,7 +48,7 @@ export function HomeCoreRoutine({ week }: { week: HomeCoreWeek }) {
       <div className="grid gap-x-8 gap-y-4 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <p className="text-body font-medium text-primary">{HOME_CORE_SCHEDULE}</p>
-          <p className="mt-1 max-w-2xl text-row text-secondary">Use this if you miss a gym abs slot on Sunday, Tuesday or Thursday. Start with one set of each movement, then build to two after two comfortable sessions.</p>
+          <p className="mt-1 max-w-2xl text-row text-secondary">Use this if you miss a gym abs slot on Tuesday, Thursday or Saturday. Start with one set of each movement, then build to two after two comfortable sessions.</p>
           <p className="mt-2 text-caption text-tertiary">{count} {count === 1 ? "session" : "sessions"} logged this calendar week · {block.duration} · No equipment</p>
         </div>
         <Button type="button" variant={completed ? "secondary" : "primary"} onClick={markComplete} disabled={pending || completed} className="w-full md:w-auto md:self-start">

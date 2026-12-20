@@ -83,6 +83,7 @@ export function OfflineWorkoutPageClient() {
       exercises={snapshot.session.exercises}
       existingSets={snapshot.session.sets}
       previousSets={snapshot.session.previousSets}
+      initialFlexibility={snapshot.session.initialFlexibility}
       startTime={snapshot.session.startTime}
       trainingDate={snapshot.session.trainingDate}
       isStale={snapshot.session.isStale}

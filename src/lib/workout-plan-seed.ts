@@ -35,6 +35,10 @@ function buildCurrentPlanSessionNotes(
     generatedAt: meta?.generatedAt ?? session.createdAt.toISOString(),
     dayOfWeek: plan.dayOfWeek,
     workoutPlanId: plan.id,
+    // Session adjustments belong to the open workout, even after a plan rotation.
+    swaps: meta?.swaps,
+    skippedExercises: meta?.skippedExercises,
+    extraSetsByExercise: meta?.extraSetsByExercise,
     // Keep old identities authorized for recoverable device-local drafts.
     retainedExerciseNames: [...new Set([
       ...(meta?.retainedExerciseNames ?? []),

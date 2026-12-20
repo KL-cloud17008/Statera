@@ -12,14 +12,13 @@ import { getTodayDateString } from "@/lib/dates";
 import { getRestDayInfo, isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { getMobilityProgram } from "@/lib/mobility";
 import { getPainGuidance } from "@/lib/movement-guidance";
-import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
 import { DAY_NAMES, buildPlanDayStats, getPlanDay, getPlanDayForDate } from "@/lib/plan-preview";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { getProtocolMuscleChips, type CatchUpDaySummary } from "@/lib/weekly-catch-up";
 import { formatSetPrescription, getIntroductorySets } from "@/lib/workout-prescription";
 import { cn } from "@/lib/utils";
 
-type WorkoutDayStatus = { planId: string; dayOfWeek: number; status: "start" | "resume" | "view"; sessionId?: string };
+type WorkoutDayStatus = { planId: string; dayOfWeek: number; status: "start" | "resume" | "view"; sessionId?: string; oneOffDate?: string };
 
 const MON_TO_SUN_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -55,9 +54,8 @@ export function DashboardPageClient({
   const active = workoutDayStatuses.find((day) => day.status === "resume");
   const todayStatus = workoutDayStatuses.find((day) => day.dayOfWeek === trainingDayOfWeek);
   const focusDay = active?.dayOfWeek ?? trainingDayOfWeek;
-  const plan = active
-    ? (getPlanDay(active.dayOfWeek) ?? (active.dayOfWeek === 6 ? getOneOffWorkoutDayForDate(today) : null))
-    : getPlanDayForDate(today, focusDay);
+  const focusDate = active?.oneOffDate ?? (focusDay === trainingDayOfWeek ? today : null);
+  const plan = focusDate ? getPlanDayForDate(focusDate, focusDay) : getPlanDay(focusDay);
   const restInfo = !plan ? getRestDayInfo(focusDay) : null;
   const planStats = plan ? buildPlanDayStats(plan) : null;
   const exercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
@@ -71,7 +69,7 @@ export function DashboardPageClient({
   const status = active?.status ?? todayStatus?.status ?? "start";
   const todayPain = painCheckIn?.date === today ? painCheckIn : null;
   const guidance = getPainGuidance(todayPain ? todayPain.footPain : null);
-  const mobility = getMobilityProgram(focusDay);
+  const mobility = getMobilityProgram(focusDay, plan?.sessionName);
   const mobilityCompleted = mobilitySummary.completedTypes.includes(mobility.logType);
   const recoveryCompleted = mobilitySummary.completedTypes.includes("POST_WORKOUT");
 
@@ -176,7 +174,8 @@ export function DashboardPageClient({
                     const isRestDay = getPlanDay(dayNum) == null && !dayState;
                     const inProg = dayState?.status === "resume";
                     const completed =
-                      breakdown?.status === "completed" || (!breakdown && dayState?.status === "view");
+                      breakdown?.status === "completed" ||
+                      (dayState?.status === "view" && (!breakdown || breakdown.status === "rest"));
                     const partial = breakdown?.status === "partial" || inProg;
                     const isToday = dayNum === trainingDayOfWeek;
                     const href = `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;

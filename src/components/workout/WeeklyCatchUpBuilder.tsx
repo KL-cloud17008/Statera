@@ -138,7 +138,7 @@ export function WeeklyCatchUpBuilder({
           </h3>
           <p className="mt-1 text-caption text-secondary">
             {report.isRestDay
-              ? "Completely optional — Saturday is guilt-free Rest & Recovery (Sauna Only) by default. Uncheck or trim anything below to launch a one-off session without changing your weekly plan or rest days."
+              ? "Sunday is Rest & Sauna. Nothing here is required. You can review any missed sets without changing the weekly plan."
               : "Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or rest days."}
           </p>
         </div>

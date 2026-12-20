@@ -18,6 +18,15 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
+// Persist stable identifiers so an upgrade or minification cannot relabel an old receipt.
+enum class SyncTrigger(val id: String, val background: Boolean = false, val onlyIfStale: Boolean = false) {
+    MANUAL("manual"),
+    SETUP("setup"),
+    APP_OPEN("open", onlyIfStale = true),
+    PERIODIC("periodic", background = true),
+    RESTORE("restore", background = true, onlyIfStale = true)
+}
+
 object SyncEngine {
     const val WORK = "athanor-step-sync"
     internal const val IMMEDIATE_WORK = "athanor-step-sync-immediate"
@@ -114,7 +123,7 @@ object SyncEngine {
                 // WorkManager failure must not prevent a foreground read.
             }
             try {
-                sync(appContext, onlyIfStale = true)
+                sync(appContext, SyncTrigger.APP_OPEN)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -125,10 +134,10 @@ object SyncEngine {
         }
     }
 
-    suspend fun sync(context: Context, background: Boolean = false, onlyIfStale: Boolean = false) = mutex.withLock {
+    suspend fun sync(context: Context, trigger: SyncTrigger) = mutex.withLock {
         val store = PrivateStore(context)
-        if (store.paused && (background || onlyIfStale)) return@withLock
-        if (onlyIfStale && !shouldTriggerForegroundSync(store.lastSuccess)) return@withLock
+        if (store.paused && trigger != SyncTrigger.MANUAL) return@withLock
+        if (trigger.onlyIfStale && !shouldTriggerForegroundSync(store.lastSuccess)) return@withLock
         val connection = store.read() ?: return@withLock
         if (!connection.timezoneAccepted) {
             store.status = "Confirm the time zone before syncing."
@@ -144,7 +153,7 @@ object SyncEngine {
             cancel(context)
             return@withLock
         }
-        if (background && (!health.supportsBackground() || !permissions.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND))) {
+        if (trigger.background && (!health.supportsBackground() || !permissions.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND))) {
             store.status = "Allow background reading for automatic uploads. Sync now still works when this app is open."
             store.lastError = "Missing Health Connect background-read permission."
             cancel(context)
@@ -171,7 +180,7 @@ object SyncEngine {
                 )
             }
             if (store.read()?.token != connection.token) return@withLock
-            store.recordUpload(now, days, result.getJSONArray("results"))
+            store.recordUpload(Instant.now(), days, result.getJSONArray("results"), trigger)
         } catch (error: ApiFailure) {
             if (error.status in setOf(401, 409)) {
                 // A failed HTTP request is not an instruction to delete local credentials.
@@ -214,7 +223,7 @@ class StepSyncWorker(context: Context, parameters: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result = try {
         val restore = inputData.getBoolean(SyncEngine.RESTORE, false)
         if (!restore || SyncEngine.configure(applicationContext)) {
-            SyncEngine.sync(applicationContext, background = true, onlyIfStale = restore)
+            SyncEngine.sync(applicationContext, if (restore) SyncTrigger.RESTORE else SyncTrigger.PERIODIC)
         }
         Result.success()
     } catch (error: CancellationException) {

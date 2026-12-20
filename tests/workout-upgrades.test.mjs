@@ -195,11 +195,11 @@ test("training analytics counts timed continuous flows separately from working s
     ],
   });
 
-  assert.equal(report.plannedWeeklyWorkingSets, 127);
+  assert.equal(report.plannedWeeklyWorkingSets, 124);
   assert.equal(report.plannedWeeklyOptionalSets, 0);
   assert.equal(report.plannedWeeklyFlows, 1);
-  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 5, 0]);
-  assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [20, 23, 21, 24, 18, 21]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [20, 23, 21, 24, 18, 18]);
 
   const currentWeek = report.weeks.at(-1);
   assert.equal(currentWeek.completedWorkingSets, 4, "Warrior Flow must not inflate working-set count");
@@ -223,6 +223,49 @@ test("training analytics counts timed continuous flows separately from working s
     !report.skippedExercises.some((s) => s.exerciseName === KETTLEBELL_FLOWS.fridayWarrior),
     "Optional Friday Warrior Flow is never flagged as a skipped mandatory exercise"
   );
+});
+
+test("analytics credits only the old Sunday pump actually done Saturday and counts the catch-up separately", () => {
+  const load = createLoader();
+  const { buildTrainingAnalytics, classifyMuscleGroup } = load("src/lib/training-analytics.ts");
+  const { getOneOffWorkoutDayForDate } = load("src/lib/one-off-workout-plans.ts");
+  const { isOptionalPlanExercise } = load("src/lib/default-workout-plan.ts");
+  const oldTitle = "Sunday — Weak-point pump: glutes, abs and forearms";
+  const oldSession = (id, trainingDate, label) => ({
+    id, trainingDate, completed: true, workoutPlan: null,
+    notes: JSON.stringify({ label, source: "plan", loadUnit: "kg", dayOfWeek: 0 }),
+    sets: [{ exerciseName: "Machine Glute Kickback", setNumber: 1, weightUsed: 20, repsCompleted: 12 }],
+  });
+  const todayDate = "2026-12-20";
+  const sunday = getOneOffWorkoutDayForDate(todayDate);
+  const catchUp = {
+    id: "catch-up", trainingDate: todayDate, completed: true,
+    notes: JSON.stringify({ label: sunday.sessionName, source: "plan", loadUnit: "kg", dayOfWeek: 0, oneOffDate: todayDate }),
+    // Persisted plan rows keep the cues, but have no optional column.
+    workoutPlan: { ...sunday, exercises: sunday.exercises.map((ex) => ({ ...ex, optional: undefined })) },
+    sets: sunday.exercises.filter((ex) => !isOptionalPlanExercise(ex)).flatMap((ex) =>
+      Array.from({ length: ex.sets }, (_, index) => ({
+        exerciseName: ex.exerciseName, setNumber: index + 1, weightUsed: 10, repsCompleted: 10,
+      }))
+    ),
+  };
+  const report = buildTrainingAnalytics({
+    todayDate, weekCount: 2,
+    sessions: [
+      oldSession("sunday", "2026-12-13", oldTitle),
+      oldSession("unrelated", "2026-12-12", "Sunday circuit"),
+      oldSession("saturday", "2026-12-19", oldTitle),
+      catchUp,
+    ],
+  });
+  const saturday = report.byDay.find((day) => day.dayOfWeek === 6);
+  assert.equal(saturday.sessionsLogged, 1);
+  assert.equal(saturday.averageLoggedSets, 1);
+  assert.equal(report.weeks.at(-1).completedWorkingSets, 12);
+  assert.equal(report.weeks.at(-1).plannedWorkingSets, 124);
+  assert.deepEqual(report.skippedExercises, []);
+  assert.equal(classifyMuscleGroup("Cable External Rotation"), "Shoulders & Rear Delts");
+  assert.equal(classifyMuscleGroup("Pallof Press"), "Core");
 });
 
 test("optional Goblet Squat never triggers skipped-exercise alerts when unlogged, and counts toward Quads volume when logged", () => {

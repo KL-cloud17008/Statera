@@ -15,6 +15,7 @@ import {
   History,
   Keyboard,
   Loader2,
+  Pencil,
   Pin,
   Plus,
   SkipForward,
@@ -33,7 +34,7 @@ import {
   updateOpenSessionFlexibility,
 } from "@/actions/workout";
 import { dispatchOpenExerciseInsight } from "@/components/layout/command-events";
-import { ExerciseCard, type PlanExercise } from "./ExerciseCard";
+import { ExerciseCard, formatLoggedSet, type PlanExercise } from "./ExerciseCard";
 import { COPY_PREVIOUS_SHORTCUT_EVENT, SetInput } from "./SetInput";
 import { REST_AUTOSTART_SETTING, RestTimer } from "./RestTimer";
 import { ExerciseFormGuide } from "./ExerciseFormGuide";
@@ -41,6 +42,7 @@ import { SessionPrepStrip } from "./SessionPrepStrip";
 import { SessionCompleteModal } from "./SessionCompleteModal";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Notice, Section } from "@/components/ui/ledger";
 import { Progress } from "@/components/ui/progress";
@@ -67,6 +69,7 @@ import {
   startSessionRest,
   subscribeNetwork,
   subscribeWorkoutStorage,
+  upsertWorkoutSet,
   workoutDraftKey,
   workoutSetForm,
   writeWorkoutStorage,
@@ -159,6 +162,8 @@ export function SessionLogger({
     setLoggedSets(existingSets);
   }
   const [selected, setSelected] = useState<Target | null>(null);
+  const [editing, setEditing] = useState<SessionSet | null>(null);
+  const editOpener = useRef<HTMLElement | null>(null);
   const [advanceFocus, setAdvanceFocus] = useState(false);
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -202,20 +207,18 @@ export function SessionLogger({
   }, [activeRestState?.deadline]);
 
   const draftKeys: string[] = JSON.parse(draftsRaw);
-  const queued = useMemo(() => JSON.parse(queueRaw) as ReturnType<typeof queuedWorkoutSets>, [queueRaw]);
+  const localSets = useMemo(() => JSON.parse(queueRaw) as ReturnType<typeof queuedWorkoutSets>, [queueRaw]);
+  const queued = localSets.filter(({ draft }) => draft.status === "queued");
   const queuedKeys = queued.map((item) => item.key);
   const unsavedKeys = draftKeys.filter((key) => !queuedKeys.includes(key));
 
   const loggedSets = useMemo(
     () =>
-      queued.reduce<SessionSet[]>(
-        (sets, { exerciseName, setNumber, values }) => [
-          ...sets.filter((set) => set.exerciseName !== exerciseName || set.setNumber !== setNumber),
-          { exerciseName, setNumber, ...values },
-        ],
+      localSets.reduce<SessionSet[]>(
+        (sets, { exerciseName, setNumber, values }) => upsertWorkoutSet(sets, { exerciseName, setNumber, ...values }),
         confirmedSets
       ),
-    [confirmedSets, queued]
+    [confirmedSets, localSets]
   );
 
   const flexibility = useMemo<LocalSessionFlexibilityState>(() => {
@@ -365,6 +368,9 @@ export function SessionLogger({
   );
   const currentLogged =
     loggedSets.find((set) => set.exerciseName === target?.exerciseName && set.setNumber === target?.setNumber) ?? null;
+  const lastLogged = loggedSets.at(-1);
+  const editedExercise = editing && loggableExercises.find((ex) => ex.exerciseName === editing.exerciseName);
+  const controlsBusy = saving || syncing || pending !== null;
   const showNextUnfinishedShortcut = Boolean(
     nextUnfinishedShortcut &&
       (Boolean(currentLogged) ||
@@ -494,7 +500,7 @@ export function SessionLogger({
   }, [draftKeys.length, queued.length]);
 
   useEffect(() => {
-    if (!offlineLogging || offlineMode || !online || !queued.length) return;
+    if (!offlineLogging || offlineMode || !online || !queued.length || editing) return;
     const retryWhenVisible = () => {
       if (document.visibilityState === "visible") void syncQueuedSets();
     };
@@ -505,7 +511,7 @@ export function SessionLogger({
       window.clearInterval(retry);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offlineLogging, offlineMode, online, sessionId, queued.length]);
+  }, [offlineLogging, offlineMode, online, sessionId, queued.length, editing]);
 
   useEffect(() => {
     if (offlineLogging && !offlineMode) rememberOfflineSets(sessionId, confirmedSets);
@@ -515,7 +521,7 @@ export function SessionLogger({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey) return;
+      if (event.metaKey || event.ctrlKey || event.defaultPrevented || editing || document.querySelector?.('[role="dialog"]')) return;
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase() ?? "";
       const inEditable = tag === "input" || tag === "textarea" || tag === "select" || Boolean(activeEl?.isContentEditable);
@@ -531,7 +537,10 @@ export function SessionLogger({
 
       if (inEditable) return;
 
-      if (event.key === "?") {
+      if (event.key.toLowerCase() === "e" && lastLogged && !event.altKey && !event.repeat) {
+        event.preventDefault();
+        openCorrection(lastLogged);
+      } else if (event.key === "?") {
         event.preventDefault();
         setShowShortcuts((curr) => !curr);
       } else if (event.key === "[" && currentIndex > 0) {
@@ -559,7 +568,7 @@ export function SessionLogger({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, loggableExercises, currentExercise, currentIsFlow, sessionId, currentSuggestion]);
+  }, [currentIndex, loggableExercises, currentExercise, currentIsFlow, sessionId, currentSuggestion, editing, lastLogged, target]);
 
   function persistLocalFlexibility(next: LocalSessionFlexibilityState) {
     writeWorkoutStorage(flexKey, JSON.stringify(next));
@@ -648,7 +657,7 @@ export function SessionLogger({
   }
 
   async function syncQueuedSets() {
-    if (syncInFlight.current || saveInFlight.current || operationInFlight.current || navigator.onLine === false || offlineMode) return;
+    if (editing || syncInFlight.current || saveInFlight.current || operationInFlight.current || navigator.onLine === false || offlineMode) return;
     const batch = queuedWorkoutSets(sessionId);
     if (!batch.length) return;
     syncInFlight.current = true;
@@ -681,10 +690,7 @@ export function SessionLogger({
         }
         const saved = result.savedSet ?? values;
         acknowledgeSubmittedDraft(key, draft.revision, saved);
-        setLoggedSets((currentSets) => [
-          ...currentSets.filter((set) => set.exerciseName !== exerciseName || set.setNumber !== setNumber),
-          { exerciseName, setNumber, ...saved },
-        ]);
+        setLoggedSets((currentSets) => upsertWorkoutSet(currentSets, { exerciseName, setNumber, ...saved }));
       }
     } catch {
       setSessionError("Sync could not be confirmed. Queued sets are still on this device.");
@@ -692,6 +698,18 @@ export function SessionLogger({
       syncInFlight.current = false;
       setSyncing(false);
     }
+  }
+
+  function openCorrection(set: SessionSet) {
+    if (editing || saveInFlight.current || operationInFlight.current || syncInFlight.current) return;
+    // Pin the current editor even if the correction becomes the first local draft.
+    setSelected(target);
+    editOpener.current = document.activeElement as HTMLElement | null;
+    setEditing(set);
+  }
+
+  function removeLocalSet({ exerciseName, setNumber }: Target) {
+    setLoggedSets((sets) => sets.filter((s) => s.exerciseName !== exerciseName || s.setNumber !== setNumber));
   }
 
   function selectExercise(exercise: PlanExercise, setNumber?: number) {
@@ -738,39 +756,52 @@ export function SessionLogger({
     exerciseName,
     setNumber,
     previousLogged,
-    queuedLocally,
+    expectedSet,
+    queuedRevision,
   }: {
     exerciseName: string;
     setNumber: number;
     previousLogged: SavedEntry | null;
-    queuedLocally: boolean;
+    expectedSet: SavedEntry;
+    queuedRevision?: string;
   }) {
-    if (queuedLocally) {
-      const draftKey = workoutDraftKey(sessionId, exerciseName, setNumber);
+    const draftKey = workoutDraftKey(sessionId, exerciseName, setNumber);
+    const currentDraft = parseWorkoutDraft(readWorkoutStorage(draftKey));
+    if (saveInFlight.current || syncInFlight.current || operationInFlight.current ||
+        (queuedRevision ? currentDraft?.status !== "queued" || currentDraft.revision !== queuedRevision : currentDraft)) {
+      toast.error("This set is busy or has changed. Review it before undoing.");
+      return;
+    }
+    if (queuedRevision) {
       writeWorkoutStorage(draftKey, null);
       setSelected({ exerciseName, setNumber });
       toast.success(`Reverted queued Set ${setNumber}`);
       return;
     }
+    saveInFlight.current = true;
+    setSaving(true);
     try {
       const form = new FormData();
       form.set("sessionId", sessionId);
       form.set("exerciseName", exerciseName);
       form.set("setNumber", String(setNumber));
       form.set("restoreSet", previousLogged ? JSON.stringify(previousLogged) : "null");
+      form.set("expectedSet", JSON.stringify(expectedSet));
       const res = await undoOpenWorkoutSet(form);
       if (res.error) {
         toast.error(res.error);
         return;
       }
-      setLoggedSets((current) => {
-        const filtered = current.filter((s) => !(s.exerciseName === exerciseName && s.setNumber === setNumber));
-        return previousLogged ? [...filtered, { exerciseName, setNumber, ...previousLogged }] : filtered;
-      });
+      if (previousLogged) {
+        setLoggedSets((current) => upsertWorkoutSet(current, { exerciseName, setNumber, ...previousLogged }));
+      } else removeLocalSet({ exerciseName, setNumber });
       setSelected({ exerciseName, setNumber });
       toast.success(`Set ${setNumber} undone`);
     } catch {
       toast.error("Could not undo set. Edit it directly instead.");
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
   }
 
@@ -784,20 +815,14 @@ export function SessionLogger({
     if (!target || !currentExercise) return;
     const savedTarget = { ...target };
     const wasLogged = Boolean(currentLogged);
-    const prevSnapshot = previousLogged ?? currentLogged;
-    if (deferredExercises.includes(target.exerciseName)) {
+    if (!wasLogged && deferredExercises.includes(target.exerciseName)) {
       const nextDeferred = undeferExerciseName(deferredExercises, target.exerciseName);
       writeWorkoutStorage(deferredKey, nextDeferred.length ? JSON.stringify(nextDeferred) : null);
     }
-    const nextSets = [
-      ...loggedSets.filter((set) => !(set.exerciseName === target.exerciseName && set.setNumber === target.setNumber)),
-      { ...target, ...values },
-    ];
+    const nextSets = upsertWorkoutSet(loggedSets, { ...target, ...values });
     if (!queuedLocally)
-      setLoggedSets((current) => [
-        ...current.filter((set) => !(set.exerciseName === target.exerciseName && set.setNumber === target.setNumber)),
-        { ...target, ...values },
-      ]);
+      setLoggedSets((current) => upsertWorkoutSet(current, { ...target, ...values }));
+    if (!advance) return;
     const remaining = allTargets.filter(
       (candidate) => !nextSets.some((set) => set.exerciseName === candidate.exerciseName && set.setNumber === candidate.setNumber)
     );
@@ -833,19 +858,22 @@ export function SessionLogger({
             : values.weightUsed != null
               ? `${values.weightUsed} kg`
               : "logged";
-      const label = currentIsFlow
-        ? `Flow logged · ${perfSummary}`
-        : `Set ${savedTarget.setNumber} logged · ${perfSummary}`;
+      const label = `${currentIsFlow ? "Flow" : `Set ${savedTarget.setNumber}`} ${wasLogged ? "updated" : "logged"} · ${perfSummary}`;
+      const queuedRevision = queuedLocally
+        ? parseWorkoutDraft(readWorkoutStorage(workoutDraftKey(sessionId, savedTarget.exerciseName, savedTarget.setNumber)))?.revision
+        : undefined;
       toast.success(label, {
+        id: `set-${sessionId}`,
         duration: 5000,
-        action: {
+        action: queuedLocally && (wasLogged || !queuedRevision) ? undefined : {
           label: "Undo",
           onClick: () =>
             void handleUndoSavedSet({
               exerciseName: savedTarget.exerciseName,
               setNumber: savedTarget.setNumber,
-              previousLogged: prevSnapshot,
-              queuedLocally,
+              previousLogged,
+              expectedSet: values,
+              queuedRevision,
             }),
         },
       });
@@ -941,7 +969,7 @@ export function SessionLogger({
   }
 
   return (
-    <div className="mt-5 pb-24 xl:pb-0">
+    <div className="mt-5 pb-36 xl:pb-0">
       {offlineMode || !online || queued.length ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-ember-line bg-ember-surface px-3.5 py-3 text-caption text-ember">
           <span role="status" className="flex items-center gap-2 font-medium">
@@ -1099,6 +1127,7 @@ export function SessionLogger({
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">Enter</kbd> Advance / save set</span>
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">[</kbd> / <kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">]</kbd> Prev / next exercise</span>
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">P</kbd> Copy previous</span>
+            <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">E</kbd> Edit last set</span>
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">R</kbd> Start / reset rest</span>
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">H</kbd> Exercise history</span>
           </div>
@@ -1211,6 +1240,64 @@ export function SessionLogger({
                   {roundMembers.indexOf(currentExercise) + 1} of {roundMembers.length}
                 </p>
               ) : null}
+
+              {lastLogged ? (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => openCorrection(lastLogged)}
+                  disabled={controlsBusy}
+                  className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-control border border-rule bg-sunken/60 px-3 py-2 text-left text-caption hover:border-control-border hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-primary">{lastLogged.exerciseName}</span>
+                    <span className="block text-secondary tabular-nums">
+                      {formatLoggedSet(lastLogged)}
+                    </span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-primary">
+                    <Pencil aria-hidden className="size-3.5 text-accent" /> Edit last set
+                  </span>
+                </button>
+              ) : null}
+
+              <SetInput
+                key={`${sessionId}:${currentExercise.id}:${currentExercise.exerciseName}:${target.setNumber}`}
+                sessionId={sessionId}
+                planExerciseId={currentExercise.swappedFrom ? null : (currentExercise.id || null)}
+                exerciseName={currentExercise.exerciseName}
+                setNumber={target.setNumber}
+                isFinisher={currentExercise.exerciseType === "FINISHER"}
+                timed={isTimedTrainingExercise(currentExercise)}
+                isMainLift={isMainStrengthLift(currentExercise)}
+                logged={currentLogged}
+                previous={previousSet}
+                suggestion={currentSuggestion}
+                prefill={prefill}
+                shouldAdvance={advanceFocus}
+                disabled={controlsBusy || !!editing}
+                offlineLogging={offlineLogging}
+                offlineMode={offlineMode}
+                onPendingChange={(nextSaving) => {
+                  saveInFlight.current = nextSaving;
+                  setSaving(nextSaving);
+                }}
+                onSaved={onSaved}
+                onMissing={() => removeLocalSet(target)}
+                className="mt-4"
+              />
+              {nextTarget && !currentLogged ? (
+                <p className="mt-3 text-caption text-secondary">
+                  After saving: <span className="font-medium text-primary">{nextTarget.exerciseName}</span>
+                  {isContinuousTrainingExercise(nextTarget.exerciseName) ? " · Flow" : ` · Set ${nextTarget.setNumber}`}
+                </p>
+              ) : null}
+              <div className="mt-4">
+                <RestTimer
+                  sessionId={sessionId}
+                  defaultSeconds={currentIsFlow ? undefined : getProgrammedRestSeconds(loggableExercises, currentExercise)}
+                />
+              </div>
 
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <ExerciseFormGuide key={currentExercise.id} name={currentExercise.exerciseName} cues={currentExercise.cues} />
@@ -1332,42 +1419,6 @@ export function SessionLogger({
                 </div>
               ) : null}
 
-              <SetInput
-                key={`${sessionId}:${currentExercise.id}:${currentExercise.exerciseName}:${target.setNumber}`}
-                sessionId={sessionId}
-                planExerciseId={currentExercise.swappedFrom ? null : (currentExercise.id || null)}
-                exerciseName={currentExercise.exerciseName}
-                setNumber={target.setNumber}
-                isFinisher={currentExercise.exerciseType === "FINISHER"}
-                timed={isTimedTrainingExercise(currentExercise)}
-                isMainLift={isMainStrengthLift(currentExercise)}
-                logged={currentLogged}
-                previous={previousSet}
-                suggestion={currentSuggestion}
-                prefill={prefill}
-                shouldAdvance={advanceFocus}
-                disabled={pending !== null || syncing}
-                offlineLogging={offlineLogging}
-                offlineMode={offlineMode}
-                onPendingChange={(nextSaving) => {
-                  saveInFlight.current = nextSaving;
-                  setSaving(nextSaving);
-                }}
-                onSaved={onSaved}
-                className="mt-4"
-              />
-              {nextTarget && !currentLogged ? (
-                <p className="mt-3 text-caption text-secondary">
-                  After saving: <span className="font-medium text-primary">{nextTarget.exerciseName}</span>
-                  {isContinuousTrainingExercise(nextTarget.exerciseName) ? " · Flow" : ` · Set ${nextTarget.setNumber}`}
-                </p>
-              ) : null}
-              <div className="mt-4">
-                <RestTimer
-                  sessionId={sessionId}
-                  defaultSeconds={currentIsFlow ? undefined : getProgrammedRestSeconds(loggableExercises, currentExercise)}
-                />
-              </div>
               <div className="mt-4 flex items-center gap-2 border-t border-rule pt-3">
                 <Button
                   type="button"
@@ -1420,6 +1471,9 @@ export function SessionLogger({
 
         <section aria-label="Session exercises" className="min-w-0">
           <h2 className="mb-2 text-body font-medium">Session exercises</h2>
+          {loggedSets.length > 0 ? (
+            <p className="mb-2 text-caption text-secondary">Tap a logged set to edit it without leaving your current set.</p>
+          ) : null}
           {loggableExercises.map((exercise, index) => {
             const exLogged = loggedSets.filter((set) => set.exerciseName === exercise.exerciseName);
             const exIdentity = previousPerformanceIdentity(exercise.exerciseName);
@@ -1443,7 +1497,11 @@ export function SessionLogger({
                 deferred={deferredExercises.includes(exercise.exerciseName)}
                 setupNote={getExerciseSetupNoteFromRaw(setupNotesRaw, exercise.exerciseName)}
                 disabled={saving || syncing || pending !== null}
-                onSelect={(setNumber) => selectExercise(exercise, setNumber)}
+                onSelect={(setNumber) => {
+                  const saved = exLogged.find((set) => set.setNumber === setNumber);
+                  if (saved) openCorrection(saved);
+                  else selectExercise(exercise, setNumber);
+                }}
               />
             );
           })}
@@ -1451,10 +1509,10 @@ export function SessionLogger({
       </div>
 
       <Section>
-        {complete ? (
+        {complete && !unsavedKeys.length ? (
           <p className="mb-4 flex items-center gap-2 text-body font-medium text-accent">
             <CheckCircle2 className="size-5" />
-            {queued.length ? `All planned ${entryLabel} recorded on this device` : `All planned ${entryLabel} saved`}
+            {localSets.length ? `All planned ${entryLabel} recorded on this device` : `All planned ${entryLabel} saved`}
           </p>
         ) : null}
         {sessionError ? (
@@ -1577,13 +1635,22 @@ export function SessionLogger({
           </div>
 
           <div className="min-w-0 flex-1 text-center text-caption">
-            <span className="num font-semibold text-primary">
-              {effectiveSavedCount}/{effectiveTargets.length}
-            </span>{" "}
-            <span className="text-secondary">
-              {entryLabel}
-              {optionalSavedCount > 0 ? ` (+${optionalSavedCount})` : ""}
-            </span>
+            {lastLogged ? (
+              <button type="button" aria-haspopup="dialog" disabled={controlsBusy}
+                onClick={() => openCorrection(lastLogged)}
+                className="flex min-h-12 w-full flex-col items-center justify-center rounded-control text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <Pencil className="size-3.5 text-accent" aria-hidden /> Edit last
+                </span>
+                <span className="tabular-nums text-secondary">
+                  {effectiveSavedCount}/{effectiveTargets.length} {entryLabel}{optionalSavedCount ? ` (+${optionalSavedCount})` : ""}
+                </span>
+              </button>
+            ) : (
+              <span className="tabular-nums text-secondary">
+                {effectiveSavedCount}/{effectiveTargets.length} {entryLabel}
+              </span>
+            )}
           </div>
 
           <Button
@@ -1598,6 +1665,73 @@ export function SessionLogger({
           </Button>
         </div>
       </aside>
+
+      {editing && editedExercise ? (
+        <Dialog open onOpenChange={(open) => { if (!open && !saveInFlight.current) setEditing(null); }}>
+          <DialogContent
+            showCloseButton={!saving}
+            className="gap-3 p-4 sm:p-6"
+            onOpenAutoFocus={(event) => {
+              // Keep the phone keyboard closed until a field is chosen.
+              event.preventDefault();
+              (event.currentTarget as HTMLElement)?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              editOpener.current?.focus?.({ preventScroll: true });
+            }}
+          >
+            <div className="min-w-0 pr-10">
+              <div className="mb-1 flex flex-wrap items-center gap-x-3 text-caption font-medium text-accent">
+                <span>{isContinuousTrainingExercise(editing.exerciseName) ? "Edit flow" : `Edit set ${editing.setNumber}`}</span>
+                {mobileRestRemaining > 0 ? (
+                  <span role="timer" className="inline-flex items-center gap-1 tabular-nums text-secondary">
+                    <Timer className="size-3.5" aria-hidden /> Rest {Math.floor(mobileRestRemaining / 60)}:{String(mobileRestRemaining % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+              <DialogTitle className="text-xl font-semibold">{editing.exerciseName}</DialogTitle>
+              <DialogDescription className="mt-1 text-caption">
+                {formatLoggedSet(editing)} · {localSets.some((item) => item.exerciseName === editing.exerciseName && item.setNumber === editing.setNumber) ? "On this device" : "Saved"}
+              </DialogDescription>
+            </div>
+            <SetInput
+              sessionId={sessionId}
+              planExerciseId={editedExercise.swappedFrom ? null : editedExercise.id || null}
+              exerciseName={editing.exerciseName}
+              setNumber={editing.setNumber}
+              isFinisher={editedExercise.exerciseType === "FINISHER"}
+              timed={editing.duration != null || isTimedTrainingExercise(editedExercise)}
+              isMainLift={isMainStrengthLift(editedExercise)}
+              logged={editing}
+              previous={null}
+              showPrevious={false}
+              offlineLogging={offlineLogging}
+              offlineMode={offlineMode}
+              onCancelEdit={() => setEditing(null)}
+              onPendingChange={(busy) => {
+                saveInFlight.current = busy;
+                setSaving(busy);
+              }}
+              onMissing={() => removeLocalSet(editing)}
+              onSaved={(_, values, cleared = true, queuedLocally = false) => {
+                const { exerciseName, setNumber } = editing;
+                if (!queuedLocally) {
+                  setLoggedSets((sets) => upsertWorkoutSet(sets, { exerciseName, setNumber, ...values }));
+                }
+                if (!cleared) {
+                  setEditing({ exerciseName, setNumber, ...values });
+                  return;
+                }
+                setEditing(null);
+                setSessionError(null);
+                const name = isContinuousTrainingExercise(exerciseName) ? "Flow" : `Set ${setNumber}`;
+                toast.success(`${name} updated${queuedLocally ? " on this device" : ""}`, { id: `set-${sessionId}` });
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {completionSummary ? (
         <SessionCompleteModal

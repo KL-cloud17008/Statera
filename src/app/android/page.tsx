@@ -38,7 +38,7 @@ export default function AndroidPage() {
           </Button>
         </div>
         <p className="mt-3 text-caption text-tertiary">
-          Signed APK 1.2.0 · Android 9 or later · Personal APK installation
+          Signed APK 1.3.0 · Android 9 or later · Personal APK installation
         </p>
         <details className="mt-2 text-caption text-secondary">
           <summary className="cursor-pointer">Verify download (SHA-256)</summary>
@@ -63,9 +63,9 @@ export default function AndroidPage() {
         <Rows columns="minmax(0,1fr)">
           <Row columns="minmax(0,1fr)">
             <div>
-              <h3 className="font-medium">The complete ledger</h3>
+              <h3 className="font-medium">Correct a set while you train</h3>
               <p className="mt-1 text-caption text-secondary">
-                Log workouts, enter weight, check your history and follow your mobility routines. The Dashboard keeps today’s training and mobility in focus.
+                Tap Edit last in the workout bar or tap any logged set under Session exercises. Save changes to return to your current set with your draft and rest timer intact.
               </p>
             </div>
           </Row>
@@ -90,7 +90,10 @@ export default function AndroidPage() {
 
       <Section title="Samsung Health automatic steps" id="steps">
         <p className="max-w-2xl text-secondary">
-          Already paired? Open Step connection to check permissions and tap Sync now. You can keep your existing pairing. For a new connection, open Steps → Automatic sync, create a code and enter it in Step connection.
+          Already paired? Keep your connection and check permissions in Step connection. For a new connection, open Steps → Automatic sync, create a code and enter it in Step connection.
+        </p>
+        <p className="mt-3 max-w-2xl text-caption text-secondary">
+          To verify overnight sync, look for <strong>Scheduled</strong> under <strong>Last background upload</strong> the next morning. This record starts with version 1.3.0. Opening Athanor or tapping Sync now keeps it intact.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button asChild variant="secondary">

@@ -2,6 +2,12 @@ import type { SavedWorkoutSet } from "@/lib/workout-set-input";
 
 export type SavedEntry = SavedWorkoutSet;
 export type EntryFields = { weight: string; reps: string; rpe: string; notes: string; duration?: string };
+type PreviousQueued = {
+  fields: EntryFields;
+  baseline: SavedEntry | null;
+  revision: string;
+  upload: SavedEntry;
+};
 export type WorkoutDraft = {
   version: 1;
   fields: EntryFields;
@@ -10,6 +16,8 @@ export type WorkoutDraft = {
   status: "draft" | "pending" | "error" | "queued";
   error?: string;
   upload?: SavedEntry;
+  createdAt?: number;
+  previousQueued?: PreviousQueued;
   conflict?: { savedSet: SavedEntry | null };
 };
 export type RestState = { duration: number; deadline: number | null };
@@ -86,6 +94,44 @@ export function parseWorkoutDraft(raw: string | null): WorkoutDraft | null {
   } catch { return null; }
 }
 
+/** Keep the order of consecutive offline saves even if the device clock is coarse. */
+let lastQueuedAt = 0;
+function nextQueuedAt() {
+  lastQueuedAt = Math.max(Date.now(), lastQueuedAt + 1);
+  return lastQueuedAt;
+}
+
+/** Preserve the original queued log during an edit, without scheduling both versions. */
+export function editWorkoutDraft(previous: WorkoutDraft | null, next: WorkoutDraft): WorkoutDraft {
+  const previousQueued = previous?.status === "queued" && previous.upload
+    ? { fields: previous.fields, baseline: previous.baseline, revision: previous.revision, upload: previous.upload }
+    : previous?.previousQueued;
+  // Old queues have no timestamp. Keep their original order ahead of new logs.
+  const createdAt = previous?.createdAt ?? (previousQueued ? 0 : undefined);
+  if (next.status === "queued")
+    return { ...next, createdAt: createdAt ?? nextQueuedAt(), previousQueued: undefined };
+  // A failed upload also needs its position preserved when it is retried.
+  return createdAt !== undefined ? { ...next, createdAt, previousQueued } : next;
+}
+
+/** Cancel only this edit. A newer revision or an untouched queued log must survive. */
+export function discardWorkoutEdit(key: string, revision: string): boolean {
+  const current = parseWorkoutDraft(readWorkoutStorage(key));
+  if (!current || current.revision !== revision || current.status === "queued") return false;
+  const original = current.previousQueued;
+  return writeWorkoutStorage(key, original
+    ? JSON.stringify({ version: 1, status: "queued", createdAt: current.createdAt, ...original })
+    : null);
+}
+
+/** A correction must keep its place in the session, including across supersets. */
+export function upsertWorkoutSet<T extends { exerciseName: string; setNumber: number }>(sets: readonly T[], entry: T): T[] {
+  const matches = (set: T) => set.exerciseName === entry.exerciseName && set.setNumber === entry.setNumber;
+  const index = sets.findIndex(matches);
+  if (index < 0) return [...sets, entry];
+  return [...sets.slice(0, index), { ...sets[index], ...entry }, ...sets.slice(index + 1).filter(set => !matches(set))];
+}
+
 export function readWorkoutStorage(key: string): string | null {
   if (typeof window === "undefined") return null;
   if (memoryFallback.has(key)) return memoryFallback.get(key) ?? null;
@@ -107,12 +153,29 @@ export function writeWorkoutStorage(key: string, value: string | null): boolean 
   return persisted;
 }
 
-export function acknowledgeSubmittedDraft(key: string, submittedRevision: string, savedSet: SavedEntry): boolean {
+export function acknowledgeSubmittedDraft(
+  key: string,
+  submittedRevision: string,
+  savedSet: SavedEntry,
+  replacedQueuedRevision?: string
+): boolean {
   const current = parseWorkoutDraft(readWorkoutStorage(key));
-  if (current?.revision !== submittedRevision) {
+  // A second tab may have cancelled back to the old queued log while its
+  // replacement was in flight. Don't upload that stale version over the save.
+  const restoredOriginal = current?.status === "queued" && current.revision === replacedQueuedRevision;
+  if (current?.revision !== submittedRevision && !restoredOriginal) {
     // Keep newer input, with the value that this request actually saved as its
     // baseline. A subsequent server edit will still produce a conflict.
-    if (current) writeWorkoutStorage(key, JSON.stringify({ ...current, baseline: savedSet }));
+    if (current) {
+      // The server may have accepted the original queue item or an edit
+      // replacing it. Cancel must never put either superseded version back.
+      // An independently queued newer correction still needs its baseline.
+      const original = current.previousQueued;
+      const previousQueued = original && original.revision !== submittedRevision && original.revision !== replacedQueuedRevision
+        ? { ...original, baseline: savedSet }
+        : undefined;
+      writeWorkoutStorage(key, JSON.stringify({ ...current, baseline: savedSet, previousQueued }));
+    }
     return false;
   }
   writeWorkoutStorage(key, null);
@@ -143,20 +206,26 @@ export function sessionDraftSnapshot(sessionId: string): string {
     .sort().flatMap((key) => parseWorkoutDraft(readWorkoutStorage(key)) ? [key] : []));
 }
 
-export function queuedWorkoutSets(sessionId: string) {
+function localWorkoutSets(sessionId: string, includeEditing: boolean) {
   if (typeof window === "undefined") return [];
   const keys: string[] = JSON.parse(sessionDraftSnapshot(sessionId));
   return keys.flatMap(key => {
     const draft = parseWorkoutDraft(readWorkoutStorage(key));
     const [target] = draftTargets(sessionId, [key]);
-    return target && draft?.status === "queued" && draft.upload
-      ? [{ ...target, key, draft, values: draft.upload }]
+    const values = draft?.status === "queued" ? draft.upload : includeEditing ? draft?.previousQueued?.upload : undefined;
+    return target && draft && values
+      ? [{ ...target, key, draft, values }]
       : [];
-  });
+  }).sort((a, b) => (a.draft.createdAt ?? 0) - (b.draft.createdAt ?? 0));
 }
 
+export function queuedWorkoutSets(sessionId: string) {
+  return localWorkoutSets(sessionId, false);
+}
+
+/** Keep a paused original visible for progress and editing, but out of the upload batch. */
 export function queuedWorkoutSnapshot(sessionId: string) {
-  return JSON.stringify(queuedWorkoutSets(sessionId));
+  return JSON.stringify(localWorkoutSets(sessionId, true));
 }
 
 export function workoutSetForm(sessionId: string, exerciseName: string, setNumber: number, draft: WorkoutDraft, values: SavedEntry, planExerciseId?: string | null) {

@@ -15,6 +15,7 @@ import { WorkoutPlanResetButton } from "@/components/workout/WorkoutPlanResetBut
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getTodayDateString, getTrainingDayOfWeek } from "@/lib/dates";
 import {
+  ADJUSTED_WEEK_HEADER_COPY,
   BACK_PAIN_RULES,
   DEFAULT_WORKOUT_PLAN_VERSION,
   FOOT_LOAD_RULES,
@@ -27,6 +28,7 @@ import {
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
 import { getRequiredLaterRecoveryTitle } from "@/lib/mobility";
+import { buildOneOffPlanPreview } from "@/lib/one-off-workout-plans";
 import { DAY_NAMES, getPlanDay } from "@/lib/plan-preview";
 import { formatExerciseDose } from "@/lib/workout-prescription";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
@@ -58,7 +60,9 @@ export default async function WorkoutPlanPage() {
       : null;
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
   const plansByDay = new Map(plans.map((plan) => [plan.dayOfWeek, plan]));
-  const statusByPlanId = new Map(dayStatuses.map((status) => [status.planId, status]));
+  const statusByDay = new Map(dayStatuses.map((status) => [status.dayOfWeek, status]));
+  const special = buildOneOffPlanPreview(getTodayDateString(user.timezone));
+  const shownPlan = (day: number) => special?.dayOfWeek === day ? special : plansByDay.get(day);
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
 
   const allLoggableNonFlow = plans
@@ -82,13 +86,7 @@ export default async function WorkoutPlanPage() {
     DAY_NAMES[dayOfWeek].slice(0, 3)
   );
   const trainingDaySummary =
-    trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Fri,Sun"
-      ? "Sun–Fri"
-      : trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat,Sun"
-        ? "Sun–Thu + Sat"
-        : trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Sat"
-          ? "Mon–Thu + Sat"
-          : trainingDayNames.join(", ");
+    trainingDayNames.join(",") === "Mon,Tue,Wed,Thu,Fri,Sat" ? "Mon–Sat" : trainingDayNames.join(", ");
   const restDaySummary = restDayNames.join(" & ") || "None";
 
   return (
@@ -96,7 +94,7 @@ export default async function WorkoutPlanPage() {
       <PageTitle
         eyebrow="Training"
         title="Full plan"
-        lead="Train Sunday through Friday before 2:00 PM shifts (45–55 min Mon–Fri, ~35–40 min Sunday weak-point pump). Saturday is Rest & Recovery — Sauna Only."
+        lead={ADJUSTED_WEEK_HEADER_COPY}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono text-[11px]">
@@ -137,10 +135,16 @@ export default async function WorkoutPlanPage() {
         </Section>
       ) : null}
 
+      {special ? (
+        <Notice tone="accent">
+          Today only · <a className="underline" href={`#${DAY_NAMES[special.dayOfWeek].toLowerCase()}`}>{special.sessionName}</a>.
+          {" "}The weekly targets above stay the same.
+        </Notice>
+      ) : null}
       <nav aria-label="Plan days" className="plan-day-index my-4 grid grid-cols-7 gap-1">
         {PLAN_DAYS.map((dayOfWeek) => {
           const day = DAY_NAMES[dayOfWeek];
-          const dayPlan = plansByDay.get(dayOfWeek);
+          const dayPlan = shownPlan(dayOfWeek);
           const dayLoggable = dayPlan?.exercises.filter(isLoggableTrainingExercise) ?? [];
           const daySets = dayLoggable
             .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
@@ -202,7 +206,8 @@ export default async function WorkoutPlanPage() {
       <div className="mt-6">
         {PLAN_DAYS.map((dayOfWeek) => {
           const day = DAY_NAMES[dayOfWeek];
-          const plan = plansByDay.get(dayOfWeek);
+          const plan = shownPlan(dayOfWeek);
+          const status = statusByDay.get(dayOfWeek);
           const loggableExercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
           const workingCount = loggableExercises.length;
           const flows = loggableExercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
@@ -238,8 +243,9 @@ export default async function WorkoutPlanPage() {
                     {flows.length > 0 ? <Figure label="Flows" value={flows.length} detail="Optional" /> : null}
                   </dl>
                   <WorkoutSessionActionButton
-                    planId={plan.id}
-                    status={statusByPlanId.get(plan.id)?.status ?? "start"}
+                    planId={status?.planId ?? plan.id}
+                    status={status?.status ?? "start"}
+                    sessionId={status?.sessionId}
                     prominent={plan.dayOfWeek === trainingDayOfWeek}
                     fullWidth
                     className="sm:w-auto sm:min-w-40"

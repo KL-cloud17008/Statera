@@ -59,16 +59,16 @@ export function MobilityPageClient({
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(initialRecoveryMode(todayFootPain));
   const [isPending, startTransition] = useTransition();
 
-  const program = getMobilityProgram(dayOfWeek);
+  const program = getMobilityProgram(dayOfWeek, sessionName);
   const showLaterRecovery = program.logType === "PRE_WORKOUT";
   const laterRecoveryCompleted = completedTypes.includes("POST_WORKOUT");
   const undoBlocks = [UNDO_SITTING];
   const sessionBlocks =
     program.logType === "POST_WORKOUT"
-      ? getRecoverySessionBlocks(dayOfWeek, recoveryMode)
+      ? getRecoverySessionBlocks(program.dayOfWeek, recoveryMode)
       : program.blocks;
-  const laterRecoveryBlocks = getRequiredLaterRecoveryBlocks(recoveryMode, dayOfWeek);
-  const laterRecoveryTitle = getRequiredLaterRecoveryTitle(recoveryMode, dayOfWeek);
+  const laterRecoveryBlocks = getRequiredLaterRecoveryBlocks(recoveryMode, program.dayOfWeek);
+  const laterRecoveryTitle = getRequiredLaterRecoveryTitle(recoveryMode, program.dayOfWeek);
   const painGuidance = getPainGuidance(todayFootPain);
   const symptomNote = painGuidance.attention ? painGuidance.text : undefined;
 

@@ -41,7 +41,7 @@ function catchUpExercise(
  * - 26 mandatory priority compound, glute, and core sets
  * - 14 optional overflow isolation, carry, and lower-back sets (`optional: true`)
  * - 1 timed continuous kettlebell flow (`Kettlebell Warrior Flow`)
- * Regular Saturdays (`2026-12-12` onward) and Full Plan remain Complete Rest.
+ * This snapshot remains available for the original session's history.
  */
 export const SATURDAY_DEC_5_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
   dayOfWeek: 6,
@@ -225,7 +225,55 @@ export const SATURDAY_DEC_5_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
   ],
 };
 
+// A date-specific session stays independent of the recurring plan and its
+// content hash. Optional cues retain their meaning after a database round trip.
+export const SUNDAY_DEC_20_2026_DATE = "2026-12-20";
+export const SUNDAY_DEC_20_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
+  dayOfWeek: 0,
+  sessionName: "Sunday — Catch-up & weak points",
+  exercises: [
+    catchUpExercise(
+      "High-to-Low Cable Chest Press", 2, "8-12", 75, "7",
+      "Set both pulleys above shoulder height. Press forward and down and control the return."
+    ),
+    catchUpExercise(
+      "Cable Lateral Raise", 3, "10-12 per arm", 60, "7",
+      "Train both arms before resting.", null, "ACCESSORY"
+    ),
+    catchUpExercise(
+      FRIDAY_TRICEPS_EXERCISE, 2, "8-12", 60, "7",
+      "Choose a straight bar or rope and keep your elbows steady.", null, "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Hammer Curl (Rope or Dumbbell)", 3, "10-12", 60, "7",
+      "Use a neutral grip and keep your elbows close to your sides.", null, "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Hip Abduction Machine", 1, "10-12", 60, "6-7",
+      "One set only. Keep your pelvis steady and control the return.", null, "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Cable External Rotation", 2, "12-15 per arm", 45, "5-6",
+      "Optional shoulder work. Use a light cable at elbow height. Keep the elbow by your side and rotate your forearm outward within a comfortable range.",
+      null, "ACCESSORY", true
+    ),
+    catchUpExercise(
+      "Pallof Press", 2, "8-10 per side", 45, "5-6",
+      "Optional anti-rotation work. Stand side-on to a light cable at chest height. Press forward without turning, pause, then return. Work both sides.",
+      null, "ACCESSORY", true
+    ),
+    catchUpExercise(
+      KETTLEBELL_FLOWS.fridayWarrior, 1, "Up to 5 min · self-paced", 0, "5-6",
+      "Optional finisher. Log the bell weight and total time once.", null, "TIMED", true
+    ),
+  ],
+};
+
 const ONE_OFF_PLANS_BY_DATE: Record<string, { planId: string; day: DefaultWorkoutDay }> = {
+  [SUNDAY_DEC_20_2026_DATE]: {
+    planId: `one-off-plan:${SUNDAY_DEC_20_2026_DATE}`,
+    day: SUNDAY_DEC_20_2026_CATCH_UP_PLAN,
+  },
   [SATURDAY_DEC_5_2026_DATE]: {
     planId: SATURDAY_DEC_5_2026_PLAN_ID,
     day: SATURDAY_DEC_5_2026_CATCH_UP_PLAN,

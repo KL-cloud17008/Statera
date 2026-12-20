@@ -91,6 +91,7 @@ function fixture(sharedStorage = new Map()) {
     }, { filename });
     return compiledModule.exports;
   }
+  env.load = load;
   env.lib = load("src/lib/workout-entry-state.ts");
   env.offline = load("src/lib/offline-workout.ts");
   env.mount = (name, props) => {
@@ -475,6 +476,131 @@ test("the current-set editor advances after success, shows the last saved load, 
   const reopened = env.mount("SessionLogger", loggerProps({ existingSets: [{ exerciseName: "Machine Row", setNumber: 1, ...saved }] }));
   assert.equal(reopened.nodes("SetInput")[0].props.exerciseName, "Cable Curl");
   assert.equal(reopened.button("Finish session").props.disabled, true);
+});
+
+function editLastSet(logger) {
+  const trigger = logger.nodes("button").find((node) => text(node).includes("Edit last set"));
+  assert.ok(trigger && !trigger.props.disabled);
+  trigger.props.onClick();
+  logger.render();
+  return logger.nodes("SetInput").find(({ props }) => props.onCancelEdit);
+}
+
+test("edit last set corrects one row, keeps the next draft and timer, then returns to the same set", async () => {
+  const env = fixture();
+  const host = env.mount("SessionLogger", loggerProps());
+  const first = host.nodes("SetInput")[0];
+  assert.equal(host.nodes("button").some((node) => text(node).includes("Edit last")), false);
+  first.props.onSaved("Machine Row:1", saved);
+  host.render();
+  const rest = env.lib.readWorkoutStorage(env.lib.restStorageKey("session"));
+  const second = host.nodes("SetInput")[0];
+  const entry = env.mount("SetInput", second.props).change("weight", "50").change("reps", "8");
+  const draftKey = env.lib.workoutDraftKey("session", "Machine Row", 2);
+  const untouched = env.storage.get(draftKey);
+  env.now += 15_000;
+  const edit = editLastSet(host);
+  assert.equal(edit.props.setNumber, 1);
+  assert.equal(host.nodes("SetInput")[0].props.disabled, true);
+  const modal = env.mount("SetInput", edit.props);
+  assert.equal(modal.input("reps").props.value, "10");
+  assert.equal(modal.button("Save changes").props.disabled, true);
+  modal.change("reps", "11").change("RPE", "8").change("notes", "Full range");
+  const corrected = { ...saved, repsCompleted: 11, actualRPE: 8, notes: "Full range" };
+  env.actions.logSet = async form => {
+    env.requests.push(Object.fromEntries(form));
+    return { savedSet: corrected };
+  };
+  modal.submit(); modal.submit(); await flush(); host.render();
+  assert.equal(env.requests.length, 1);
+  assert.equal(env.requests[0].setNumber, "1");
+  assert.deepEqual(JSON.parse(env.requests[0].expectedSet), saved);
+  assert.equal(env.requests[0].repsCompleted, "11");
+  assert.equal(host.nodes("Dialog").length, 0);
+  assert.equal(host.nodes("SetInput")[0].key, second.key);
+  assert.equal(host.nodes("SetInput")[0].props.prefill.repsCompleted, 11);
+  entry.render(host.nodes("SetInput")[0].props);
+  assert.equal(entry.input("weight").props.value, "50");
+  assert.equal(entry.input("reps").props.value, "8");
+  assert.equal(env.storage.get(draftKey), untouched);
+  assert.equal(env.lib.readWorkoutStorage(env.lib.restStorageKey("session")), rest);
+  assert.match(text(host.tree), /1\/3 sets synced/);
+  assert.equal(host.nodes("ExerciseCard")[0].props.loggedSets.length, 1);
+});
+
+test("an older superset correction leaves the last performed exercise and live target intact", async () => {
+  const env = fixture();
+  const [a,b] = loggerProps().exercises.map(ex => ({ ...ex, sets: 3, supersetGroup: "A" }));
+  const existingSets = [a,b].map(ex => ({ exerciseName: ex.exerciseName, setNumber: 1, ...saved }));
+  const host = env.mount("SessionLogger", loggerProps({ exercises: [a,b], existingSets }));
+  const current = host.nodes("SetInput")[0];
+  assert.equal(current.props.exerciseName, a.exerciseName);
+  assert.equal(current.props.setNumber, 2);
+  const card = env.mount("ExerciseCard", host.nodes("ExerciseCard")[0].props);
+  const open = card.nodes("button").find(n => n.props["aria-label"]?.startsWith("Edit Machine Row, Set 1"));
+  open.props.onClick(); host.render();
+  const edit = host.nodes("SetInput")[1];
+  edit.props.onSaved("", { ...saved, weightUsed: 52 });
+  host.render();
+  assert.equal(host.nodes("SetInput")[0].key, current.key);
+  assert.equal(env.lib.readWorkoutStorage(env.lib.restStorageKey("session")), null);
+  assert.equal(editLastSet(host).props.exerciseName, b.exerciseName);
+  const modal = env.mount("SetInput", host.nodes("SetInput")[1].props).change("weight", "0");
+  modal.button("Cancel").props.onClick();
+  host.render();
+  assert.equal(host.nodes("SetInput").length, 1);
+  assert.equal(env.lib.sessionDraftSnapshot("session"), "[]");
+  assert.equal(host.nodes("ExerciseCard")[1].props.loggedSets[0].weightUsed, 42.5);
+});
+
+test("queued correction can be canceled, reopened, changed and synced once without resetting rest", async () => {
+  const env = fixture();
+  env.online = false;
+  const host = env.mount("SessionLogger", loggerProps({ offlineLogging: true }));
+  const entry = env.mount("SetInput", host.nodes("SetInput")[0].props).change("reps", "10");
+  entry.submit(); await flush(); host.render();
+  const rest = env.lib.readWorkoutStorage(env.lib.restStorageKey("session"));
+  const original = env.lib.queuedWorkoutSnapshot("session");
+  const modal = env.mount("SetInput", editLastSet(host).props);
+  assert.equal(modal.nodes("fieldset")[0].props.disabled, false);
+  modal.change("reps", "13"); host.render();
+  assert.equal(env.lib.queuedWorkoutSets("session").length, 0);
+  assert.equal(host.nodes("ExerciseCard")[0].props.loggedSets[0].repsCompleted, 10);
+  modal.button("Cancel").props.onClick(); host.render();
+  assert.deepEqual(JSON.parse(env.lib.queuedWorkoutSnapshot("session")), JSON.parse(original));
+  env.now += 12_000;
+  const retry = env.mount("SetInput", editLastSet(host).props).change("reps", "9");
+  retry.submit(); await flush(); host.render();
+  assert.equal(host.nodes("SetInput")[0].props.setNumber, 2);
+  assert.equal(env.lib.queuedWorkoutSets("session").length, 1);
+  assert.equal(env.lib.readWorkoutStorage(env.lib.restStorageKey("session")), rest);
+  env.online = true;
+  host.render(); await flush(); host.render();
+  assert.equal(env.requests.length, 1);
+  assert.equal(env.requests[0].repsCompleted, "9");
+  assert.equal(env.requests[0].expectedSet, "null");
+  assert.equal(env.lib.queuedWorkoutSets("session").length, 0);
+});
+
+test("a timed correction keeps its duration baseline and stays open on a conflict", async () => {
+  const env = fixture();
+  const timed = { ...loggerProps().exercises[0], exerciseName: "Farmer walk", exerciseType: "TIMED", sets: 1 };
+  const set = { ...saved, repsCompleted: null, duration: 60 };
+  const host = env.mount("SessionLogger", loggerProps({ exercises: [timed], existingSets: [{ ...set, exerciseName: timed.exerciseName, setNumber: 1 }] }));
+  const edit = env.mount("SetInput", editLastSet(host).props).change("duration", "75");
+  env.actions.logSet = async form => {
+    env.requests.push(Object.fromEntries(form));
+    return { error: "Changed elsewhere", conflict: true, savedSet: { ...set, duration: 80 } };
+  };
+  edit.submit(); await flush(); edit.render(); host.render();
+  assert.equal(env.requests[0].duration, "75");
+  assert.equal(JSON.parse(env.requests[0].expectedSet).duration, 60);
+  assert.equal(host.nodes("Dialog").length, 1);
+  assert.equal(host.button("Finish session").props.disabled, true);
+  edit.button("Use saved set").props.onClick(); host.render();
+  assert.equal(host.nodes("Dialog").length, 0);
+  assert.equal(host.nodes("SetInput")[0].props.logged.duration, 80);
+  assert.equal(env.requests.length, 1);
 });
 
 test("save/finish/discard operations cannot overlap; completion failure remains retryable", async () => {
@@ -897,7 +1023,25 @@ test("pinned setup notes, remembered crunch variation, Do later deferral, and el
   assert.equal(rowCard.props.exercise.skippedReason, undefined);
 });
 
-test("Sunday Weak-Point Pump session retains a saved set and unsaved draft across refresh and gates Captain's Chair when lower-back pain >= 3/10", async () => {
+test("Sunday preview keeps optional movements separate after storage and links to completed history", () => {
+  const env = fixture();
+  const { buildOneOffPlanPreview } = env.load("src/lib/one-off-workout-plans.ts");
+  const { isStepGoalSuspendedByPlan } = env.load("src/lib/plan-preview.ts");
+  const plan = buildOneOffPlanPreview("2026-12-20");
+  assert.equal(isStepGoalSuspendedByPlan("2026-12-20"), false);
+  assert.equal(isStepGoalSuspendedByPlan("2026-12-27"), true);
+  for (const ex of plan.exercises) delete ex.optional;
+  const preview = env.mount("WorkoutDayPreview", { plan, dayOfWeek: 0 });
+  assert.match(text(preview.tree), /11 sets \(\+4 opt\) \+ 1 flow/);
+  assert.match(text(preview.tree), /Cable External Rotation.*Pallof Press/);
+  assert.doesNotMatch(text(preview.tree), /Hanging Leg Raise|Captain.s Chair/);
+  assert.equal(preview.nodes("WorkoutSessionActionButton")[0].props.status, "start");
+  preview.render({ plan: { ...plan, completedSessionId: "finished" } });
+  const button = env.mount("WorkoutSessionActionButton", preview.nodes("WorkoutSessionActionButton")[0].props);
+  assert.equal(button.nodes("Link")[0].props.href, "/workout/history/finished");
+});
+
+test("Legacy Sunday Weak-Point Pump retains a saved set and unsaved draft across refresh and gates Captain's Chair when lower-back pain >= 3/10", async () => {
   const env = fixture();
   const planMod = env.mount ? null : null;
   void planMod;

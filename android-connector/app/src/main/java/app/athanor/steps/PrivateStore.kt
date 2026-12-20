@@ -63,9 +63,16 @@ class PrivateStore(context: Context, private val loadKey: () -> SecretKey? = ::e
             prefs.edit()
                 .remove("connection")
                 .remove("lastSuccess")
+                .remove("lastSyncTrigger")
                 .remove("lastSyncedDate")
                 .remove("lastSyncedSteps")
                 .remove("lastUploadSkipped")
+                .remove("lastBackgroundSavedAt")
+                .remove("lastBackgroundSavedTrigger")
+                .remove("lastBackgroundDate")
+                .remove("lastBackgroundSteps")
+                .remove("lastBackgroundSkippedAt")
+                .remove("lastBackgroundSkippedTrigger")
                 .remove("lastError")
                 .remove("paused")
                 .commit()
@@ -76,7 +83,7 @@ class PrivateStore(context: Context, private val loadKey: () -> SecretKey? = ::e
         prefs.edit().putBoolean("paused", true).putString("status", message).putString("lastError", message).apply()
     }
 
-    fun recordUpload(now: Instant, sent: JSONArray, results: JSONArray) {
+    fun recordUpload(now: Instant, sent: JSONArray, results: JSONArray, trigger: SyncTrigger = SyncTrigger.MANUAL) {
         // The API replies once per day in request order. Never label a skipped
         // Samsung total as saved, or advance the clock on a partial response.
         val invalid = "Incomplete upload confirmation. Retry safely."
@@ -103,11 +110,29 @@ class PrivateStore(context: Context, private val loadKey: () -> SecretKey? = ::e
             if (manual > 0) append(" Manual entries kept: $manual.")
             if (stale > 0) append(" Outdated readings skipped: $stale.")
         }
+        val at = now.toString()
+        val date = latest?.getString("date")
+        val steps = latest?.getInt("steps")?.toString()
         prefs.edit().apply {
-            putString("lastSuccess", now.toString())
-            putString("lastSyncedDate", latest?.getString("date"))
-            putString("lastSyncedSteps", latest?.getInt("steps")?.toString())
+            putString("lastSuccess", at)
+            putString("lastSyncTrigger", trigger.id)
+            putString("lastSyncedDate", date)
+            putString("lastSyncedSteps", steps)
             putBoolean("lastUploadSkipped", latest == null)
+            // A confirmed but skipped batch proves the worker ran, not that it saved a total.
+            if (trigger.background) {
+                if (latest != null) {
+                    putString("lastBackgroundSavedAt", at)
+                    putString("lastBackgroundSavedTrigger", trigger.id)
+                    putString("lastBackgroundDate", date)
+                    putString("lastBackgroundSteps", steps)
+                    remove("lastBackgroundSkippedAt")
+                    remove("lastBackgroundSkippedTrigger")
+                } else {
+                    putString("lastBackgroundSkippedAt", at)
+                    putString("lastBackgroundSkippedTrigger", trigger.id)
+                }
+            }
             remove("lastError")
             remove("paused")
             putString("status", message)
@@ -118,6 +143,24 @@ class PrivateStore(context: Context, private val loadKey: () -> SecretKey? = ::e
         set(value) { prefs.edit().putString("status", value).apply() }
     val lastSuccess: String?
         get() = prefs.getString("lastSuccess", null)
+    private fun trigger(key: String): SyncTrigger? {
+        val id = prefs.getString(key, null)
+        return SyncTrigger.entries.firstOrNull { it.id == id }
+    }
+    val lastSyncTrigger: SyncTrigger?
+        get() = trigger("lastSyncTrigger")
+    val lastBackgroundSavedAt: String?
+        get() = prefs.getString("lastBackgroundSavedAt", null)
+    val lastBackgroundSavedTrigger: SyncTrigger?
+        get() = trigger("lastBackgroundSavedTrigger")
+    val lastBackgroundDate: String?
+        get() = prefs.getString("lastBackgroundDate", null)
+    val lastBackgroundSteps: Int?
+        get() = prefs.getString("lastBackgroundSteps", null)?.toIntOrNull()
+    val lastBackgroundSkippedAt: String?
+        get() = prefs.getString("lastBackgroundSkippedAt", null)
+    val lastBackgroundSkippedTrigger: SyncTrigger?
+        get() = trigger("lastBackgroundSkippedTrigger")
     val lastSyncedDate: String?
         get() = prefs.getString("lastSyncedDate", null)
     val lastSyncedSteps: Int?

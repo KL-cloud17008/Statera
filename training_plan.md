@@ -1,29 +1,20 @@
 # Athanor training programme
 
-Train **Sunday through Friday** in the morning before 2:00 PM work shifts (45–55 minute gym window Mon–Fri; ~35–40 minute Sunday Weak-Point Pump). **Saturday** (7–10 hour work shift) is **Rest & Recovery — Sauna Only** (zero lifting; optional 15–20 minute sauna only if time permits). The exercise prescriptions live in `src/lib/default-workout-plan.ts` (`six-day-sun-fri-v30`).
+Train **Monday through Saturday**. Allow 45–55 minutes on weekdays and 30–35 minutes for Saturday’s glutes, core and forearms. **Sunday** is a rest day with an optional sauna. The recurring plan lives in `src/lib/default-workout-plan.ts` (`six-day-mon-sat-v31`).
 
-Opening compounds stay at 3 working sets (4–6 reps on chest presses, wide-grip lat pulldown, T-bar row, and Pendulum Squat; 8–12 on Goblet Squat when short on time). Weekday accessories use 8–12 reps, cable lateral raises use 10–12 per arm, rotary torso uses 10–12 per side, walking lunges use 6–10 steps per leg, and Sunday weak-point isolation uses 10–15 / 12–15 pump rep ranges with **zero direct shoulder work** and zero heavy quad/hamstring/spinal clash with Monday.
+Opening compounds stay at 3 working sets. Use 4–6 reps on machine chest presses, wide-grip lat pulldown, T-bar row and Pendulum Squat. When short on time, choose Goblet Squat for 8–12 reps. Weekday accessories generally use 8–12 reps. Cable lateral raises use 10–12 per arm, rotary torso uses 10–12 per side and walking lunges use 6–10 steps per leg.
 
 | Day | Session | Mandatory sets / carries | Optional flows | Estimated gym time |
 |---|---|---:|---:|---:|
-| Sunday | Sunday — Weak-point pump: glutes, abs and forearms | 21 | — | ~35–40 min |
 | Monday | Lower A — Walking lunges, pendulum/goblet squat and triceps | 20 | — | ~50–55 min |
 | Tuesday | Upper A — Chest press, pulldowns, row, delts and abs | 23 | — | ~50–55 min |
 | Wednesday | Lower B — Bulgarian split squat, squat, glutes and biceps | 21 | — | ~50–55 min |
 | Thursday | Upper B — Incline chest press, T-bar row, arms, side delts and abs | 24 | — | ~50–55 min |
 | Friday | Upper C — Chest, rear delts, glutes, carries and warrior flow | 18 | 1 | ~45–50 min |
-| Saturday | Rest & Recovery — Sauna Only (optional 15–20 min) | 0 | — | Rest |
+| Saturday | Saturday — Weak-point pump: glutes, abs and forearms | 18 | — | ~30–35 min |
+| Sunday | Rest & Recovery — Sauna Only (optional 15–20 min) | 0 | — | Rest |
 
-The week contains **127 mandatory working sets and carry rounds** plus **1 optional continuous kettlebell flow**.
-
-## Sunday — Weak-point pump: glutes, abs and forearms (21 working sets · ~35–40 min)
-
-Low-fatigue weak-point focus with **zero direct shoulder work** and zero heavy quad/hamstring/spinal clash so Monday Lower A stays fresh.
-
-1. Glute pump superset: Machine glute kickback · 3 × 12–15 per leg (RPE 7, concentric-focused squeeze, low soreness; swap to Hip Thrust Machine if preferred) → Hip abduction machine · 3 × 12–15 (RPE 7, lean slightly forward, pause at peak contraction for upper glute / glute medius; 60s rest after each pair).
-2. Core superset: Abdominal crunch machine / plate-weighted decline bench crunch · 3 × 10–15 (RPE 8) → Rotary torso machine · 3 × 10–12 per side (RPE 7; 60s rest after each pair).
-3. Captain's Chair / Hanging Leg Raise · 3 × 10–15 (60s rest, RPE 7–8; lower abs — curl pelvis upward under control without swinging; bend knees if needed; skip if lower-back pain is 3/10 or higher).
-4. Forearms & brachialis superset: Reverse EZ-bar curl · 3 × 10–12 (RPE 7–8, strict wrists/elbows, zero shoulder momentum) → Hammer curl (rope or dumbbell) · 3 × 10–12 (RPE 7–8, neutral grip, elbows pinned, zero shoulder work; 60s rest after each pair).
+The recurring week contains **124 mandatory working sets and carry rounds** plus **1 optional continuous kettlebell flow**.
 
 ## Monday — Lower A (20 working sets · ~50–55 min)
 
@@ -71,12 +62,24 @@ Low-fatigue weak-point focus with **zero direct shoulder work** and zero heavy q
 2. High-to-low cable chest press · 2 × 8–12 (75s rest, RPE 7).
 3. Glutes superset: Machine glute kickback · 3 × 8–12 per leg (RPE 7; swap to Hip Thrust Machine if preferred) → Hip abduction machine · 2 × 10–12 (60s rest after each pair, RPE 6–7).
 4. Triceps pressdown · 2 × 8–12 (60s rest, RPE 7; choose straight bar or rope).
-5. Kettlebell farmer walk · 3 rounds of 60 seconds walking and 60 seconds resting (RPE 6–7; placed Friday right before Saturday rest so grip and CNS recover cleanly).
+5. Kettlebell farmer walk · 3 rounds of 60 seconds walking and 60 seconds resting (RPE 6–7).
 6. *Optional* Kettlebell Warrior Flow · up to 5 minutes at a self-paced effort (RPE 5–6). Flow from two-hand swings to goblet squats to two-hand floor presses using one light bell (use kettlebell deadlifts if learning the swing). [Kettlebell demos](https://www.youtube.com/watch?v=kt9QyErXJZs&t=83s)
 
-## Saturday — Rest & Recovery (Sauna Only)
+## Saturday — Weak-point pump: glutes, abs and forearms (18 working sets · ~30–35 min)
 
-Full lifting rest day during the 7–10 hour Saturday work shift. Zero lifting sets and never flagged as a missed workout. Optional 15–20 minute sauna strictly if time permits.
+Allow 30–35 minutes including setup and equipment changes. Complete three rounds of each pair. Move directly from the first exercise to the second and rest 60 seconds after each round.
+
+1. **Glutes** — Machine glute kickback · 3 × 12–15 per leg (RPE 7, swap to Hip Thrust Machine if preferred) → Hip abduction machine · 3 × 12–15 (RPE 7, lean slightly forward and pause at peak contraction).
+2. **Core** — Abdominal crunch machine / plate-weighted decline bench crunch · 3 × 10–15 (RPE 8) → Rotary torso machine · 3 × 10–12 per side (RPE 7).
+3. **Forearms and brachialis** — Reverse EZ-bar curl · 3 × 10–12 (RPE 7–8, keep wrists and elbows steady) → Hammer curl with rope or dumbbells · 3 × 10–12 (RPE 7–8, use a neutral grip and keep elbows at your sides).
+
+## Sunday — Rest & Recovery (Sauna Only)
+
+Sunday normally has no lifting. A 15–20 minute sauna is optional. Rest days never count as missed workouts.
+
+### Sunday 20 December 2026 only — Catch-up & weak points
+
+The one-off session in `src/lib/one-off-workout-plans.ts` has **11 working sets** across high-to-low cable chest press (2), cable lateral raise (3), triceps pressdown (2), hammer curl (3) and hip abduction (1). Optional work includes two sets each of cable external rotation and Pallof press, followed by an optional Kettlebell Warrior Flow. The recurring plan resumes Monday.
 
 ## Progression and recovery
 
@@ -84,6 +87,11 @@ Full lifting rest day during the 7–10 hour Saturday work shift. Zero lifting s
 - Use either the abdominal crunch machine or a plate-weighted decline bench crunch (with a 20–25 kg plate if controlled; log only plate weight in kg, or 0 kg for bodyweight). [Decline crunch form demo](https://www.youtube.com/watch?v=gYXr-AbnCYk)
 - Start machine back extensions (2 sets Tuesday, 3 sets Thursday) at the lightest setting or no added plates, leaving 3–4 clean reps in reserve.
 - Skip loaded carries and calf raises at foot or ankle pain of 3/10 or higher, if pain increases or if your gait changes.
-- Skip loaded crunches, loaded torso rotations, hanging/captain's chair leg raises, kettlebell flows, overhead presses and machine back extensions at lower-back pain of 3/10 or higher. Stop a movement that increases symptoms. The optional home core routine remains available under Mobility.
+- Skip loaded crunches, loaded torso rotations, Pallof presses, kettlebell flows, overhead presses and machine back extensions at lower-back pain of 3/10 or higher. Stop a movement that increases symptoms. The optional home core routine remains available under Mobility.
 
-The week programmes 14 quad sets (walking lunges, Bulgarian split squats, Pendulum/Goblet squats, seated leg extensions), 17 direct glute sets (+ 6 compound sets = 23 total) plus 3 hip adduction sets, 8 hamstring curl sets, 6 seated calf sets, 11 chest sets, 11 back sets, 6 side-delt sets, 5 rear-delt sets (zero direct shoulder work on Sunday), 11 biceps/forearm sets (preacher, Bayesian, Sunday reverse EZ-bar, Sunday hammer curls), 7 direct triceps sets, 20 core sets (Tue, Thu, Sun — including 3 Sunday lower-ab Captain's Chair / Hanging Leg Raise sets), 3 Friday farmer walk rounds, 5 back extension sets (2 Tue + 3 Thu), and 1 optional Friday Kettlebell Warrior Flow.
+## Recurring weekly volume
+
+- **Lower body** — 14 quad sets, 17 direct glute sets, 3 hip adduction sets, 8 hamstring curl sets and 6 seated calf sets. The 6 lunge and split-squat sets also train glutes and count once toward the weekly total.
+- **Upper body** — 11 chest sets, 11 back sets, 6 side-delt sets, 5 rear-delt sets, 11 biceps and forearm sets, 7 direct triceps sets and 3 Friday farmer walk rounds.
+- **Core and lower back** — 17 core sets (9 crunches and 8 rotary torso sets across Tuesday, Thursday and Saturday) and 5 back extension sets (2 Tuesday and 3 Thursday).
+- **Optional** — 1 Friday Kettlebell Warrior Flow.

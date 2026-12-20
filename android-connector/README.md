@@ -1,6 +1,18 @@
 # Athanor for Android
 
-Source version **1.2.0** (`versionCode = 4`) hardens automatic background step sync
+Source version **1.3.0** (`versionCode = 5`) distinguishes scheduled and restart
+uploads from manual, setup and foreground syncs. The readiness card keeps
+the last confirmed background total when a later check skips every date.
+Earlier versions have no source label. The card starts tracking background
+uploads after the upgrade. Step connection also links to Training and asks for
+confirmation before disconnecting the phone.
+
+The Android app and website share the same live workout logger. Tap **Edit last**
+or any logged set under **Session exercises** to edit it and return to the
+current entry. The rest timer continues while editing. Press **E** on a keyboard
+outside an input field to edit the most recent set.
+
+Version 1.2.0 added automatic background step sync
 with a `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` receiver, foreground catch-up
 when the last confirmation is at least 30 minutes old, and an **Auto-Sync Readiness Card** (Health Connect
 permissions, Android battery optimization status, last saved day and steps,
@@ -11,7 +23,7 @@ Settings use the same server-rendered pages and existing account. Loading and sa
 require an internet connection. Keep Chrome updated.
 
 The package remains `app.athanor.steps` and must be signed with the existing
-private key. Version code 4 installs over versions 1, 2, and 3, retaining Health Connect
+private key. Version code 5 installs over versions 1 through 4, retaining Health Connect
 permissions, Keystore credentials, preferences and the existing WorkManager job.
 Do not uninstall the previous companion as part of an upgrade.
 
@@ -53,7 +65,7 @@ Set `ANDROID_SDK_ROOT`, then run from this directory:
 gradle --no-daemon assembleRelease testReleaseUnitTest lintRelease
 ```
 
-The minified release build is initially unsigned. Version code 4 is already set
+The minified release build is initially unsigned. Version code 5 is already set
 for this update. On Windows, set `JAVA_HOME` and `ANDROID_HOME`, then run the
 following from `android-connector` after the build.
 
@@ -61,7 +73,7 @@ following from `android-connector` after the build.
 .\Prepare-Release.ps1
 ```
 
-This checks the existing signed 1.1.1 APK, checksum, website association, package,
+This checks the existing signed APK, checksum, website association, package,
 versions and health permissions. It aligns the unsigned candidate in a fresh
 directory below `app/build/outputs/apk/release`. To sign, make the original
 keystore path and password available to the signing process through
@@ -71,7 +83,7 @@ out of shell history and logs. The script checks the certificate for alias
 `athanor` before signing and verifies the resulting signature and alignment.
 It never modifies public files, installs the APK or deploys the site.
 
-Keep the verified signed 1.1.1 download in place until these checks pass.
+Keep the verified signed 1.2.0 download in place until these checks pass.
 Only promote the verified `athanor-steps.apk` and `athanor-steps.apk.sha256`
 from the same signed candidate directory to `public/downloads`. Change the
 version label in `src/app/android/page.tsx` at the same time. The website
@@ -95,8 +107,9 @@ deployment. Keep signing material and build directories out of Git.
    Samsung Health entry in Health Connect. Pick a date without a manual
    Athanor entry. Run **Sync now** twice and check one matching daily total.
 5. Check a later upload with the app closed, then after reboot and after a
-   local midnight. Check the website first the next morning, before opening
-   the connector, to distinguish overnight sync from foreground catch-up.
+   local midnight. Check **Last background upload** for **Scheduled** with
+   a time during the night. Verify that opening the app and using **Sync now**
+   preserve this row. A skipped background check does not count as a saved total.
 
 ## Behavior and operational limits
 

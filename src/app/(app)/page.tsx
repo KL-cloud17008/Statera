@@ -35,8 +35,8 @@ export default async function DashboardPage() {
   const hasOpenSession = workoutDayStatuses.some((d) => d.status === "resume");
   const isRestDayToday = getPlanDayForDate(ledgerBrief.todayDate, trainingDayOfWeek) == null;
   const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
-  const showSaturdayCatchUp = Boolean(
-    trainingDayOfWeek === 6 &&
+  const showSundayCatchUp = Boolean(
+    trainingDayOfWeek === 0 &&
       isRestDayToday &&
       !hasOpenSession &&
       catchUpReport &&
@@ -53,8 +53,11 @@ export default async function DashboardPage() {
       ledgerBrief={ledgerBrief}
       weekDayStatuses={catchUpReport?.dayBreakdown ?? null}
       catchUpSlot={
-        showSaturdayCatchUp && catchUpReport ? (
-          <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+        showSundayCatchUp && catchUpReport ? (
+          <details className="mt-3">
+            <summary className="flex min-h-12 cursor-pointer items-center text-caption text-secondary">Review missed sets (optional)</summary>
+            <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+          </details>
         ) : null
       }
       restCheckInSlot={

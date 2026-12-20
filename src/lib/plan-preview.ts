@@ -33,8 +33,7 @@ export function getPlanDayForDate(dateStr: string, dayOfWeek?: number): DefaultW
  * suspend the step goal so recovery days never chase extra steps.
  */
 export function isStepGoalSuspendedByPlan(date: string): boolean {
-  const dayOfWeek = parseDate(date).getDay();
-  return getPlanDay(dayOfWeek) == null;
+  return getPlanDayForDate(date) == null;
 }
 
 export function buildPlanDayStats(day: DefaultWorkoutDay): PlanDayStats {

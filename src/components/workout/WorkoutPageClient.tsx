@@ -31,6 +31,7 @@ type Exercise = {
 
 type TodayPlan = {
   id: string;
+  completedSessionId?: string;
   dayOfWeek?: number;
   sessionName: string;
   exercises: Exercise[];
@@ -70,6 +71,14 @@ export function WorkoutPageClient({
   const nextTrainingStats = nextTrainingDay ? buildPlanDayStats(nextTrainingDay.day) : null;
   const hasCatchUpDeficits = Boolean(
     catchUpReport && (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
+  );
+
+  const trainingTools = (
+    <nav aria-label="Training tools" className="mt-4 flex flex-wrap gap-2">
+      <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/analytics"><BarChart3 className="size-4" />Training analytics</Link></Button>
+      <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/suggestions">Workout suggestions</Link></Button>
+      <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/journal">Recovery &amp; supplements</Link></Button>
+    </nav>
   );
 
   return (
@@ -117,11 +126,7 @@ export function WorkoutPageClient({
         />
       )}
 
-      <nav aria-label="Training tools" className="mt-4 flex flex-wrap gap-2">
-        <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/analytics"><BarChart3 className="size-4" />Training analytics</Link></Button>
-        <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/suggestions">Workout suggestions</Link></Button>
-        <Button asChild variant="secondary" size="sm" className="min-h-11"><Link href="/workout/journal">Recovery &amp; supplements</Link></Button>
-      </nav>
+      {!activeSession ? trainingTools : null}
 
       <OfflineWorkoutControls accountId={offlineAccountId} session={activeSession} backPainGateActive={backPainGateActive} footPainGateActive={footPainGateActive} />
 
@@ -138,21 +143,24 @@ export function WorkoutPageClient({
       ) : null}
 
       {activeSession ? (
-        <SessionLogger
-          key={activeSession.id}
-          sessionId={activeSession.id}
-          sessionName={activeSession.sessionName}
-          exercises={activeSession.exercises}
-          existingSets={activeSession.sets}
-          previousSets={activeSession.previousSets}
-          initialFlexibility={activeSession.initialFlexibility ?? null}
-          startTime={activeSession.startTime}
-          trainingDate={activeSession.trainingDate}
-          isStale={activeSession.isStale}
-          backPainGateActive={backPainGateActive}
-          footPainGateActive={footPainGateActive}
-          offlineLogging
-        />
+        <>
+          <SessionLogger
+            key={activeSession.id}
+            sessionId={activeSession.id}
+            sessionName={activeSession.sessionName}
+            exercises={activeSession.exercises}
+            existingSets={activeSession.sets}
+            previousSets={activeSession.previousSets}
+            initialFlexibility={activeSession.initialFlexibility ?? null}
+            startTime={activeSession.startTime}
+            trainingDate={activeSession.trainingDate}
+            isStale={activeSession.isStale}
+            backPainGateActive={backPainGateActive}
+            footPainGateActive={footPainGateActive}
+            offlineLogging
+          />
+          {trainingTools}
+        </>
       ) : todayPlan ? (
         <>
           <WorkoutDayPreview

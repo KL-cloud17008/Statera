@@ -17,6 +17,8 @@ import {
 import { isContinuousTrainingExercise } from "@/lib/training-session";
 import {
   acknowledgeSubmittedDraft,
+  discardWorkoutEdit,
+  editWorkoutDraft,
   entryFields,
   isWorkoutStorageDurable,
   parseEntry,
@@ -67,6 +69,7 @@ export function SetInput({
   offlineMode = false,
   onSaved,
   onMissing,
+  onCancelEdit,
   onPendingChange,
   className,
 }: {
@@ -95,6 +98,8 @@ export function SetInput({
     previousLogged?: SavedEntry | null
   ) => void;
   onMissing?: () => void;
+  /** In-session correction. The live set remains mounted behind this form. */
+  onCancelEdit?: () => void;
   onPendingChange?: (pending: boolean) => void;
   className?: string;
 }) {
@@ -145,20 +150,27 @@ export function SetInput({
   const [error, setError] = useState<string | null>(null);
   const [localConflict, setConflict] = useState<{ savedSet: SavedEntry | null } | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(!isWorkoutStorageDurable(key));
-  const [showNotes, setShowNotes] = useState(Boolean(note));
+  const [showNotes, setShowNotes] = useState(Boolean(note || onCancelEdit));
   const [showWarmup, setShowWarmup] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const confirmCtrl = useConfirmAction();
   const weightRef = useRef<HTMLInputElement>(null);
   const repsRef = useRef<HTMLInputElement>(null);
   const rpeRef = useRef<HTMLInputElement>(null);
-  const statusId = `set-status-${planExerciseId ?? "custom"}-${setNumber}`;
-  const weightInputId = `set-weight-${planExerciseId ?? "custom"}-${setNumber}`;
-  const repsInputId = `set-reps-${planExerciseId ?? "custom"}-${setNumber}`;
-  const rpeInputId = `set-rpe-${planExerciseId ?? "custom"}-${setNumber}`;
+  const idSuffix = `${planExerciseId ?? "custom"}-${setNumber}${onCancelEdit ? "-edit" : ""}`;
+  const statusId = `set-status-${idSuffix}`;
+  const weightInputId = `set-weight-${idSuffix}`;
+  const repsInputId = `set-reps-${idSuffix}`;
+  const rpeInputId = `set-rpe-${idSuffix}`;
   const hasValue = Object.values({ ...fields, notes: note }).some((value) => value.trim());
   const isSaved = Boolean(logged) && !draft;
-  const queued = draft?.status === "queued";
+  const queued = draft?.status === "queued" && !onCancelEdit;
+  const unchanged = isSaved || draft?.status === "queued";
+  const [hadDraft] = useState(() => Boolean(draft && draft.status !== "queued"));
+  const [lastEdit, setLastEdit] = useState<string | null>(null);
+  const keepDraft = draft && !unchanged && (
+    hadDraft || draft.revision !== lastEdit || draft.status !== "draft"
+  );
   const conflict = localConflict ?? draft?.conflict;
   const entryName = `${exerciseName} ${isFlow ? "flow" : `set ${setNumber}`}`;
   const weightLabel = isFinisher
@@ -186,7 +198,7 @@ export function SetInput({
   }, [shouldAdvance]);
 
   useEffect(() => {
-    if (saveMode !== "live") return;
+    if (saveMode !== "live" || onCancelEdit) return;
     const onShortcutCopy = () => {
       if (!previous || pending || disabled || queued) return;
       updateFields({
@@ -200,10 +212,10 @@ export function SetInput({
     window.addEventListener(COPY_PREVIOUS_SHORTCUT_EVENT, onShortcutCopy);
     return () => window.removeEventListener(COPY_PREVIOUS_SHORTCUT_EVENT, onShortcutCopy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saveMode, previous, pending, disabled, queued, fields.weight, fields.reps, fields.duration, fields.rpe, fields.notes]);
+  }, [saveMode, onCancelEdit, previous, pending, disabled, queued, fields.weight, fields.reps, fields.duration, fields.rpe, fields.notes]);
 
   function store(next: WorkoutDraft) {
-    const durable = writeWorkoutStorage(key, JSON.stringify(next));
+    const durable = writeWorkoutStorage(key, JSON.stringify(editWorkoutDraft(draft, next)));
     setStorageUnavailable(!durable);
     return durable;
   }
@@ -211,11 +223,13 @@ export function SetInput({
   function updateFields(next: EntryFields) {
     setError(null);
     setConflict(null);
+    const revision = crypto.randomUUID();
+    setLastEdit(revision);
     store({
       version: 1,
       fields: next,
       baseline: draft ? draft.baseline : logged ? savedValues(logged, timed) : null,
-      revision: crypto.randomUUID(),
+      revision,
       status: "draft",
     });
   }
@@ -243,7 +257,7 @@ export function SetInput({
   }
 
   async function handleSave(overrideBaseline?: SavedEntry | null) {
-    if (requestInFlight.current || disabled || queued || !hasValue) return;
+    if (requestInFlight.current || disabled || unchanged || !hasValue) return;
     const parsed = parseEntry(fields, isFinisher, timed);
     if ("error" in parsed) {
       setError(parsed.error);
@@ -263,10 +277,10 @@ export function SetInput({
               ? savedValues(logged, timed)
               : null,
     };
-    const previousLoggedSnapshot = logged ? savedValues(logged, timed) : null;
+    const previousLoggedSnapshot = overrideBaseline !== undefined ? overrideBaseline : logged ? savedValues(logged, timed) : null;
     const setKey = `${exerciseName}:${setNumber}`;
     function persistRememberedVariation() {
-      if (hasVariationPicker && variation && saveMode === "live") {
+      if (hasVariationPicker && variation && saveMode === "live" && !onCancelEdit) {
         rememberLastExerciseVariation(exerciseName, variation);
       }
     }
@@ -311,7 +325,7 @@ export function SetInput({
       const values = result.savedSet ?? parsed.values;
       persistRememberedVariation();
       // A second tab or a newer edit may have changed this draft while saving.
-      const cleared = acknowledgeSubmittedDraft(key, submitted.revision, values);
+      const cleared = acknowledgeSubmittedDraft(key, submitted.revision, values, draft?.previousQueued?.revision);
       if (typeof document !== "undefined" && document.body) {
         setJustSaved(true);
         window.setTimeout(() => setJustSaved(false), 900);
@@ -337,7 +351,7 @@ export function SetInput({
 
   const statusText = pending
     ? "Saving…"
-    : queued
+    : draft?.status === "queued"
       ? "Saved on this device · waiting to sync"
       : (error ??
         draft?.error ??
@@ -346,7 +360,7 @@ export function SetInput({
           : draft
             ? "Draft saved on this device"
             : isSaved
-              ? "Saved"
+              ? onCancelEdit ? "Change a value to update this set." : "Saved"
               : "Ready to log"));
 
   return (
@@ -665,7 +679,7 @@ export function SetInput({
         </label>
       </fieldset>
 
-      {isMainLift && !timed && !isFinisher ? (
+      {isMainLift && !timed && !isFinisher && !onCancelEdit ? (
         <div>
           <button
             type="button"
@@ -769,9 +783,14 @@ export function SetInput({
             variant="link"
             disabled={pending || disabled}
             onClick={() => {
+              if (!draft || parseWorkoutDraft(readWorkoutStorage(key))?.revision !== draft.revision) {
+                setError("This draft changed. Review the latest values before continuing.");
+                return;
+              }
               writeWorkoutStorage(key, null);
               if (conflict.savedSet) onSaved(`${exerciseName}:${setNumber}`, conflict.savedSet, false);
               else onMissing?.();
+              onCancelEdit?.();
               setConflict(null);
               setError(null);
             }}
@@ -792,7 +811,22 @@ export function SetInput({
               Add note
             </Button>
           ) : null}
-          <Button type="submit" variant="primary" disabled={!hasValue || pending || disabled || isSaved} className="min-h-12 flex-1 text-body">
+          {onCancelEdit ? (
+            <Button
+              type="button"
+              disabled={pending || disabled}
+              onClick={() => {
+                if (draft && !unchanged && !keepDraft && !discardWorkoutEdit(key, draft.revision)) {
+                  setError("The draft changed or storage is unavailable. Review this set before closing.");
+                  return;
+                }
+                onCancelEdit();
+              }}
+            >
+              {keepDraft ? "Keep draft" : "Cancel"}
+            </Button>
+          ) : null}
+          <Button type="submit" variant="primary" disabled={!hasValue || pending || disabled || unchanged} className="min-h-12 flex-1 text-body">
             {pending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : error || draft?.status === "pending" ? (
@@ -802,7 +836,7 @@ export function SetInput({
             )}
             {pending
               ? "Saving…"
-              : isSaved
+              : isSaved && !onCancelEdit
                 ? "Saved"
                 : error || draft?.status === "pending"
                   ? "Retry save"
@@ -815,7 +849,7 @@ export function SetInput({
         </div>
       )}
 
-      {draft && !pending ? (
+      {draft && !pending && (!onCancelEdit || keepDraft) ? (
         <Button
           type="button"
           variant="link"
@@ -824,13 +858,23 @@ export function SetInput({
           onClick={() => {
             confirmCtrl.requestConfirm({
               title: queued ? "Discard queued set?" : "Discard draft?",
-              description: "Discard this draft and return to the saved set?",
+              description: draft.previousQueued
+                ? "Restore the original set on this device and resume its upload?"
+                : "Discard this draft and return to the saved set?",
               confirmLabel: queued ? "Discard queued set" : "Discard draft",
               variant: "critical",
               onConfirm: () => {
-                writeWorkoutStorage(key, null);
+                if (queued) {
+                  const current = parseWorkoutDraft(readWorkoutStorage(key));
+                  if (current?.status !== "queued" || current.revision !== draft.revision) return;
+                  writeWorkoutStorage(key, null);
+                } else if (!discardWorkoutEdit(key, draft.revision)) {
+                  setError("Could not confirm the discard. Review this set before continuing.");
+                  return;
+                }
                 setError(null);
                 setConflict(null);
+                onCancelEdit?.();
               },
             });
           }}

@@ -50,19 +50,21 @@ if ((Get-Content -LiteralPath "$previous.sha256" -Raw).Trim() -ne "$oldHash  ath
 }
 if ($oldHash -eq '6c7ebdde8222a8cbf3625ce3c260f696540201bdd5d55b247b3116cb91cd9db3') {
     Assert-AthanorPackage $previous 3 '1.1.1'
+} elseif ($oldHash -eq '1e614ded204f194d2aa684c8629db11b77e002b0835f54c58591b0ca15f4146f') {
+    Assert-AthanorPackage $previous 4 '1.2.0'
 } else {
     # Support repeat checks once the signed update is staged locally.
-    Assert-AthanorPackage $previous 4 '1.2.0'
+    Assert-AthanorPackage $previous 5 '1.3.0'
 }
 Assert-AthanorSignature $previous
-Assert-AthanorPackage $unsigned 4 '1.2.0'
+Assert-AthanorPackage $unsigned 5 '1.3.0'
 $stage = New-Item -ItemType Directory -Path "$build\candidate-$(New-Guid)"
-$aligned = Join-Path $stage.FullName 'athanor-1.2.0-unsigned.apk'
+$aligned = Join-Path $stage.FullName 'athanor-1.3.0-unsigned.apk'
 & "$tools\zipalign.exe" -P 16 4 $unsigned $aligned
 if ($LASTEXITCODE -ne 0) { throw 'APK alignment failed.' }
 & "$tools\zipalign.exe" -c -P 16 4 $aligned
 if ($LASTEXITCODE -ne 0) { throw 'APK alignment verification failed.' }
-Write-Output "Verified current download and prepared unsigned v1.2.0 at $aligned"
+Write-Output "Verified current download and prepared unsigned v1.3.0 at $aligned"
 if (!$Sign) { return }
 
 if (!$env:ATHANOR_SIGNING_KEY -or !$env:ATHANOR_SIGNING_PASSWORD -or
@@ -81,9 +83,9 @@ $signed = Join-Path $stage.FullName 'athanor-steps.apk'
     --v4-signing-enabled false --out $signed $aligned *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Signing failed. The download has not changed.' }
 Assert-AthanorSignature $signed
-Assert-AthanorPackage $signed 4 '1.2.0'
+Assert-AthanorPackage $signed 5 '1.3.0'
 & "$tools\zipalign.exe" -c -P 16 4 $signed
 if ($LASTEXITCODE -ne 0) { throw 'Signed APK alignment verification failed.' }
 $hash = (Get-FileHash -LiteralPath $signed -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath "$signed.sha256" -Encoding ascii -Value "$hash  athanor-steps.apk"
-Write-Output "Verified signed v1.2.0 at $signed. Public files are unchanged."
+Write-Output "Verified signed v1.3.0 at $signed. Public files are unchanged."

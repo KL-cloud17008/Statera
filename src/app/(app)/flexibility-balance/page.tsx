@@ -66,7 +66,7 @@ export default function FlexibilityBalancePage() {
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Figure label="Daily minimum" value={dailyMinimum.duration} detail="Lower-leg base" />
           <Figure label="Balance" value={balanceDrills.length} detail="Supported drills" />
-          <Figure label="Later recovery" value="8-16 min" detail="Every training day" />
+          <Figure label="Later recovery" value="6-16 min" detail="Every training day" />
           <Figure label="Foot comfort" value={footFlareBlock.duration} detail="As needed" />
         </dl>
       </Section>
@@ -76,7 +76,7 @@ export default function FlexibilityBalancePage() {
           <ContextLine label="Before lower-body" value="Daily base + hip / hinge prep" href="/mobility#session" />
           <ContextLine label="Before upper-body" value="Daily base + thoracic / shoulder mobility" href="/mobility#session" />
           <ContextLine label="After long walking" value="Ankle motion + gentle calf / soleus reset" href="/mobility#later-recovery" />
-          <ContextLine label="Saturday rest" value="Optional easy reset for 0–8 min" href="/mobility#session" />
+          <ContextLine label="Sunday rest" value="Optional easy reset for 0–8 min" href="/mobility#session" />
         </div>
       </Section>
 

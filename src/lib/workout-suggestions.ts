@@ -7,11 +7,11 @@ export function suggestWorkout({ plans, statuses, dayOfWeek, active, recovery, f
   recovery: Recovery | null; footPain: number | null; backPain: number | null;
 }) {
   if (active) return { title: "Resume your open workout", details: "Return to the workout you started and review your saved sets.", href: "/workout", action: "Resume training" };
-  // When the plan wraps after Saturday, Sunday's session starts a fresh week.
-  const remaining = [...plans].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+  // Keep any one-off Sunday at the end of this week.
+  const remaining = [...plans].sort((a, b) => (a.dayOfWeek || 7) - (b.dayOfWeek || 7));
   const isIncomplete = (plan: Plan) => statuses.find(status => status.planId === plan.id)?.status !== "view";
   const today = remaining.find(plan => plan.dayOfWeek === dayOfWeek && isIncomplete(plan));
-  const next = remaining.find(plan => plan.dayOfWeek > dayOfWeek && isIncomplete(plan)) ?? remaining[0];
+  const next = remaining.find(plan => (plan.dayOfWeek || 7) > (dayOfWeek || 7) && isIncomplete(plan)) ?? remaining[0];
   const nextLine = next ? `Next in your plan: ${next.sessionName}.` : "Open the full plan to choose your next session.";
   if (today && ((backPain ?? 0) >= 3 || (footPain ?? 0) >= 3)) return {
     title: "Review your readiness before lifting",

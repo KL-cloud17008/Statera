@@ -5,7 +5,12 @@ import { revalidatePath } from "next/cache";
 import { getTrainingDate, getTrainingDayNumber, isValidISODateString } from "@/lib/dates";
 import { formText, measurementDate, validateMeasurementDate } from "@/lib/measurement-input";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
-import { DEFAULT_WORKOUT_PLAN_VERSION } from "@/lib/default-workout-plan";
+import {
+  DEFAULT_WORKOUT_PLAN_VERSION,
+  isOptionalPlanExercise,
+  isSaturdayPumpFromLegacySunday,
+  SATURDAY_ACCESSORY_TITLE,
+} from "@/lib/default-workout-plan";
 import {
   buildOneOffPlanPreview,
   getOneOffPlanIdForDate,
@@ -58,6 +63,7 @@ export type WorkoutPlanDaySessionStatus = {
   dayOfWeek: number;
   status: "start" | "resume" | "view";
   sessionId?: string;
+  oneOffDate?: string;
 };
 
 type PlanStatusMatch = {
@@ -80,6 +86,7 @@ type PlanStatusMatch = {
 
 type CompletedPlanSessionForStatus = {
   id: string;
+  trainingDate: Date;
   workoutPlanId: string | null;
   notes: string | null;
   workoutPlan: PlanStatusMatch | null;
@@ -119,6 +126,11 @@ function completedSessionMatchesCurrentPlan(
 
   const meta = parseWorkoutSessionMeta(session.notes);
   const sessionDayOfWeek = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
+  // Show the original session on Saturday without rewriting its saved plan or date.
+  if (plan.dayOfWeek === 6 && plan.sessionName === SATURDAY_ACCESSORY_TITLE &&
+      isSaturdayPumpFromLegacySunday(sessionDayOfWeek, session.workoutPlan?.sessionName, session.trainingDate)) {
+    return true;
+  }
   if (sessionDayOfWeek !== plan.dayOfWeek) {
     return false;
   }
@@ -127,7 +139,14 @@ function completedSessionMatchesCurrentPlan(
     return true;
   }
 
-  return false;
+  // Schedule guidance changed in v31. Keep completed days when the actual
+  // prescription (including optional status) is identical.
+  if (!session.workoutPlan || meta?.planTemplateVersion !== "six-day-sun-fri-v30") return false;
+  const prescriptionHash = (day: PlanStatusMatch) => getWorkoutPlanContentHash({
+    ...day,
+    exercises: day.exercises.map((ex) => ({ ...ex, cues: isOptionalPlanExercise(ex) ? "Optional" : null })),
+  });
+  return prescriptionHash(session.workoutPlan) === prescriptionHash(plan);
 }
 
 export async function getWorkoutPlans(userId: string) {
@@ -177,7 +196,7 @@ export async function getWorkoutPlanDayStatuses(
     prisma.workoutSession.findMany({
       where: {
         userId,
-        workoutPlanId: { in: planIds },
+        workoutPlanId: { not: null },
         completed: false,
       },
       include: {
@@ -280,6 +299,17 @@ export async function getWorkoutPlanDayStatuses(
     }
   }
 
+  // A one-off on a regular rest day can still be in progress after midnight.
+  // Retain its own local date so the dashboard can use the right warm-up.
+  for (const session of openSessions) {
+    const oneOffDate = parseWorkoutSessionMeta(session.notes)?.oneOffDate;
+    if (!oneOffDate || !session.workoutPlan || !isCurrentPlanBackedWorkoutSession(session)) continue;
+    const { id, dayOfWeek } = session.workoutPlan;
+    if (!statuses.some((entry) => entry.dayOfWeek === dayOfWeek)) {
+      statuses.push({ planId: id, dayOfWeek, oneOffDate, status: "resume", sessionId: session.id });
+      break;
+    }
+  }
   return statuses;
 }
 
@@ -301,8 +331,13 @@ export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
   });
   const matched = existingPlans.find((candidate) => getWorkoutPlanContentHash(candidate) === targetHash);
   if (matched) {
+    const completed = await prisma.workoutSession.findFirst({
+      where: { userId, workoutPlanId: matched.id, trainingDate: currentTrainingDate, completed: true },
+      select: { id: true },
+    });
     return {
       ...matched,
+      completedSessionId: completed?.id,
       exercises: matched.exercises.filter(isLoggableTrainingExercise),
     };
   }
@@ -311,6 +346,7 @@ export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
   return preview
     ? {
         ...preview,
+        completedSessionId: undefined,
         exercises: preview.exercises.filter(isLoggableTrainingExercise),
       }
     : null;
@@ -584,8 +620,10 @@ async function saveWorkoutSet(formData: FormData, editingHistory: boolean): Prom
     const identical = sameSavedWorkoutSet(current, savedSet) && existingSet?.duration === savedDuration && existingSet.isAMRAP === savedAMRAP;
     // A retry after a lost response is successful; a different edit from another tab requires review.
     if (identical) return { savedSet };
-    if (expectedSet !== undefined && (!sameSavedWorkoutSet(current, expectedSet) ||
-      (expectedSet?.duration !== undefined && current?.duration !== expectedSet.duration))) {
+    // A missing baseline can create a set, but cannot overwrite an existing one.
+    // The current snapshot includes timing only when the editor uses it.
+    if (!sameSavedWorkoutSet(current, expectedSet ?? null) ||
+      (current?.duration ?? null) !== (expectedSet?.duration ?? null)) {
       return { error: "This set changed in another tab or device. Review the saved values before replacing them.", conflict: true, savedSet: current };
     }
     if (loadUnit !== WORKOUT_LOAD_UNIT) {
@@ -778,7 +816,8 @@ export async function getPreviousSessionSets(
   });
   if (!plan) return [];
 
-  if (plan.dayOfWeek === 6) {
+  // Saturday moved from Sunday. One-off plans also draw lifts from multiple days.
+  if (plan.dayOfWeek === 6 || (plan.dayOfWeek === 0 && !plan.isActive)) {
     const recentSessions = await prisma.workoutSession.findMany({
       where: { userId, completed: true },
       orderBy: { trainingDate: "desc" },
@@ -1084,38 +1123,38 @@ export async function updateOpenSessionFlexibility(formData: FormData): Promise<
   return result;
 }
 
-/**
- * Reverts a single set save inside an open workout session (used by the 5-second Undo toast).
- * Deletes the set when `restoreSet` is null, or restores the previous saved values.
- */
+/** Undo only the save that produced this toast. A later correction must win. */
 export async function undoOpenWorkoutSet(formData: FormData): Promise<WorkoutMutationResult> {
-  const user = await getOrCreateCurrentUser();
-  if (!user) return { error: "Not authenticated" };
   const target = parseWorkoutSetTarget(formData);
   if (!target.value) return { error: target.error };
-
+  const { sessionId, exerciseName, setNumber } = target.value;
+  const { expectedSet } = parseWorkoutSetBaseline(formData);
   const rawRestore = formData.get("restoreSet");
-  let restoreSet: SavedWorkoutSet | null = null;
-  if (typeof rawRestore === "string" && rawRestore.trim() && rawRestore !== "null") {
-    try {
-      const parsed = JSON.parse(rawRestore) as SavedWorkoutSet;
-      if (parsed && typeof parsed === "object") {
-        restoreSet = {
-          weightUsed: typeof parsed.weightUsed === "number" && Number.isFinite(parsed.weightUsed) ? parsed.weightUsed : null,
-          repsCompleted: typeof parsed.repsCompleted === "number" && Number.isInteger(parsed.repsCompleted) ? parsed.repsCompleted : null,
-          actualRPE: typeof parsed.actualRPE === "number" && Number.isInteger(parsed.actualRPE) ? parsed.actualRPE : null,
-          notes: typeof parsed.notes === "string" ? parsed.notes.slice(0, 240) : null,
-          ...(parsed.duration !== undefined
-            ? { duration: typeof parsed.duration === "number" && Number.isInteger(parsed.duration) ? parsed.duration : null }
-            : {}),
-        };
-      }
-    } catch {
-      return { error: "Could not parse previous set values." };
+  if (!expectedSet || typeof rawRestore !== "string") {
+    return { error: "Could not verify this save. Review the set before changing it." };
+  }
+  if (rawRestore !== "null") {
+    // Restoring an edit is another in-place correction. Use the same validation,
+    // owner lock and baseline check as logging, including timed and legacy sets.
+    const form = new FormData();
+    form.set("expectedSet", rawRestore);
+    const { expectedSet: previous } = parseWorkoutSetBaseline(form);
+    if (!previous) return { error: "Could not verify the previous set values." };
+    form.set("sessionId", sessionId);
+    form.set("exerciseName", exerciseName);
+    form.set("setNumber", String(setNumber));
+    form.set("expectedSet", JSON.stringify(expectedSet));
+    for (const field of ["weightUsed", "repsCompleted", "actualRPE", "notes"] as const) {
+      if (previous[field] != null) form.set(field, String(previous[field]));
     }
+    if (expectedSet.duration !== undefined && previous.duration !== undefined) {
+      form.set("duration", String(previous.duration ?? ""));
+    }
+    return logSet(form);
   }
 
-  const { sessionId, exerciseName, setNumber } = target.value;
+  const user = await getOrCreateCurrentUser();
+  if (!user) return { error: "Not authenticated" };
   const result = await withWorkoutTransaction(prisma, user.id, async (tx): Promise<WorkoutMutationResult> => {
     const session = await tx.workoutSession.findFirst({
       where: { id: sessionId, userId: user.id },
@@ -1125,28 +1164,19 @@ export async function undoOpenWorkoutSet(formData: FormData): Promise<WorkoutMut
     if (session.completed) return { error: "This session is already complete." };
 
     const existing = session.sets.find((s) => s.exerciseName === exerciseName && s.setNumber === setNumber);
-    if (!restoreSet) {
-      if (existing) {
-        await tx.sessionSet.delete({ where: { id: existing.id } });
-      }
-      return { savedSet: undefined };
-    }
-
-    const data = {
-      weightUsed: restoreSet.weightUsed,
-      repsCompleted: restoreSet.repsCompleted,
-      actualRPE: restoreSet.actualRPE,
-      duration: restoreSet.duration ?? null,
-      notes: restoreSet.notes,
+    if (!existing) return {}; // Already removed after a lost response.
+    const current: SavedWorkoutSet = {
+      weightUsed: workoutLoadToKg(existing.weightUsed, getWorkoutSessionLoadUnit(session.notes)),
+      repsCompleted: existing.repsCompleted,
+      actualRPE: existing.actualRPE,
+      duration: existing.duration,
+      notes: existing.notes,
     };
-    if (existing) {
-      await tx.sessionSet.update({ where: { id: existing.id }, data });
-    } else {
-      await tx.sessionSet.create({
-        data: { workoutSessionId: session.id, exerciseName, setNumber, ...data },
-      });
+    if (!sameSavedWorkoutSet(current, expectedSet) || (current.duration ?? null) !== (expectedSet.duration ?? null)) {
+      return { error: "This set changed after you saved it. The newer values were kept.", conflict: true, savedSet: current };
     }
-    return { savedSet: restoreSet };
+    await tx.sessionSet.delete({ where: { id: existing.id } });
+    return {};
   });
 
   if (!result.error) revalidateWorkoutSessionPaths();

@@ -1,5 +1,6 @@
 package app.athanor.steps
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -15,6 +16,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +36,8 @@ import java.time.format.FormatStyle
 
 class StepConnectionActivity : ComponentActivity() {
     private lateinit var body: LinearLayout
+    private var page: ScrollView? = null
+    private var disconnectDialog: AlertDialog? = null
     private var busy = false
     private var codeInput: EditText? = null
     private var codeDraft = ""
@@ -54,7 +58,7 @@ class StepConnectionActivity : ComponentActivity() {
                 else -> "Steps and background reading allowed."
             }
             if (store.read()?.timezoneAccepted == true && current.contains(HealthSteps.READ_STEPS)) {
-                SyncEngine.sync(this, background = false)
+                SyncEngine.sync(this, SyncTrigger.SETUP)
             }
         }
     }
@@ -81,6 +85,11 @@ class StepConnectionActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshReadinessAndMaybeSync()
+    }
+
+    override fun onDestroy() {
+        disconnectDialog?.dismiss()
+        super.onDestroy()
     }
 
     private fun refreshReadinessAndMaybeSync() {
@@ -117,7 +126,7 @@ class StepConnectionActivity : ComponentActivity() {
                 }
             }
             WorkInfo.State.BLOCKED -> "Waiting for network connection"
-            WorkInfo.State.CANCELLED -> "Paused (grant permissions to resume)"
+            WorkInfo.State.CANCELLED -> "Paused · check pairing and permissions"
             WorkInfo.State.SUCCEEDED -> "Completed · no active schedule"
             WorkInfo.State.FAILED -> "Stopped · tap Sync now to reset"
         }
@@ -180,7 +189,9 @@ class StepConnectionActivity : ComponentActivity() {
             minHeight = dp(52)
             isEnabled = !busy
             setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+            layoutParams = if (parent.orientation == LinearLayout.HORIZONTAL) {
+                LinearLayout.LayoutParams(0, -2, 1f)
+            } else LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         })
     }
 
@@ -219,9 +230,56 @@ class StepConnectionActivity : ComponentActivity() {
         }
     }
 
+    private fun uploadHistory(card: LinearLayout, history: PrivateStore) {
+        val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withZone(ZoneId.systemDefault())
+        fun receipt(iso: String, trigger: SyncTrigger?): String {
+            val source = when (trigger) {
+                SyncTrigger.MANUAL -> "Manual"
+                SyncTrigger.APP_OPEN -> "App opened"
+                SyncTrigger.SETUP -> "Setup"
+                SyncTrigger.PERIODIC -> "Scheduled"
+                SyncTrigger.RESTORE -> "After restart or update"
+                null -> "Source unknown"
+            }
+            val time = runCatching { formatter.format(Instant.parse(iso)) }.getOrDefault("Time unavailable")
+            return "$source · $time"
+        }
+        fun total(date: String?, steps: Int?): String {
+            if (date == null || steps == null) return ""
+            return "\n${NumberFormat.getIntegerInstance().format(steps)} steps · $date"
+        }
+
+        val cause = history.lastSyncTrigger
+        val savedAt = history.lastBackgroundSavedAt
+        val skippedAt = history.lastBackgroundSkippedAt
+        val background = buildString {
+            if (savedAt == null) {
+                append("Waiting for the first background total.")
+            } else {
+                append(receipt(savedAt, history.lastBackgroundSavedTrigger))
+                append(total(history.lastBackgroundDate, history.lastBackgroundSteps))
+            }
+            if (skippedAt != null) {
+                append("\n${receipt(skippedAt, history.lastBackgroundSkippedTrigger)}\nNo totals saved in that check.")
+            }
+        }
+        readinessRow(card, "Last background upload", background, ok = savedAt != null)
+
+        // Old releases stored one timestamp for every sync. Keep it, without
+        // claiming Android ran in the background or guessing how it was triggered.
+        val latestAt = history.lastSuccess
+        if (latestAt != null && cause?.background != true) {
+            val detail = if (history.lastUploadSkipped) "\nNo totals saved in this upload."
+                else total(history.lastSyncedDate, history.lastSyncedSteps)
+            readinessRow(card, "Last confirmed sync", receipt(latestAt, cause) + detail, ok = true)
+        }
+    }
+
     private fun render() {
         codeDraft = codeInput?.text?.toString() ?: codeDraft
         codeInput = null
+        val previousScroll = page?.scrollY ?: 0
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.rgb(247, 245, 238))
             isFillViewport = true
@@ -236,13 +294,19 @@ class StepConnectionActivity : ComponentActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+        page = scroll
         setContentView(scroll)
+        if (previousScroll > 0) scroll.doOnLayout { it.scrollTo(0, previousScroll) }
 
-        button("Open Athanor") { open(SyncApi.ORIGIN + "/") }
-        text("ATHANOR / STEP CONNECTION", 13f, true)
-        text("Your daily movement,\nautomatically recorded.", 28f, true)
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) }
+        }
+        body.addView(navigation)
+        button("Dashboard", navigation) { open(SyncApi.ORIGIN + "/") }
+        button("Training", navigation) { open(SyncApi.ORIGIN + "/workout") }
+        text("Step connection", 28f, true, bottomDp = 4)
         text("Samsung Health → Health Connect → Athanor", 14f, color = Color.rgb(90, 102, 96))
-        rule()
 
         val connection = try {
             store.read()
@@ -262,6 +326,9 @@ class StepConnectionActivity : ComponentActivity() {
         val hasBgPerm = bgSupported && grantedPermissions.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
         val batteryUnrestricted = SyncEngine.isBatteryUnrestricted(this)
         val pairedReady = connection?.timezoneAccepted == true && !store.paused
+        if (connection?.timezoneAccepted == true) {
+            button("Sync now") { operate { SyncEngine.sync(this, SyncTrigger.MANUAL) } }
+        }
 
         // Auto-Sync Readiness Card (Samsung One UI / Doze + Health Connect diagnostics)
         val card = LinearLayout(this).apply {
@@ -289,15 +356,20 @@ class StepConnectionActivity : ComponentActivity() {
             },
             ok = pairedReady
         )
+        if (connection != null || store.lastSuccess != null) uploadHistory(card, store)
+        readinessRow(card, "Background worker", workerSummary, ok = scheduled && pairedReady && hasStepsPerm && hasBgPerm)
+        store.lastError?.let { reason ->
+            readinessRow(card, "Last skip / retry note", reason, ok = false)
+        }
         readinessRow(
             card,
-            "Steps permission (READ_STEPS)",
+            "Steps permission",
             if (!hcAvailable) "Health Connect unavailable" else if (hasStepsPerm) "Granted" else "Missing — tap Allow below",
             ok = hasStepsPerm
         )
         readinessRow(
             card,
-            "Background sync (READ_HEALTH_DATA_IN_BACKGROUND)",
+            "Background access",
             when {
                 !hcAvailable -> "Health Connect unavailable"
                 !bgSupported -> "Unsupported on this Health Connect version"
@@ -333,31 +405,6 @@ class StepConnectionActivity : ComponentActivity() {
             button("Open app battery settings (set Unrestricted)", parent = card) {
                 openAppBatterySettings()
             }
-        }
-
-        val lastSyncLabel = store.lastSuccess?.let { time ->
-            try {
-                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                    .withZone(ZoneId.systemDefault())
-                    .format(Instant.parse(time))
-            } catch (_: Exception) {
-                time
-            }
-        } ?: "No upload confirmed yet"
-
-        val savedDate = store.lastSyncedDate
-        val savedSteps = store.lastSyncedSteps
-        val latestDayDetail = if (savedDate != null && savedSteps != null) {
-            " ($savedDate · ${NumberFormat.getIntegerInstance().format(savedSteps)} steps)"
-        } else if (store.lastUploadSkipped) {
-            " (No totals saved in this upload)"
-        } else ""
-
-        readinessRow(card, "Last confirmed sync", "$lastSyncLabel$latestDayDetail", ok = store.lastSuccess != null)
-        readinessRow(card, "Background worker", workerSummary, ok = scheduled && pairedReady && hasStepsPerm && hasBgPerm)
-
-        store.lastError?.let { reason ->
-            readinessRow(card, "Last skip / retry note", reason, ok = false)
         }
 
         if (!hcAvailable) {
@@ -410,7 +457,7 @@ class StepConnectionActivity : ComponentActivity() {
                     codeDraft = ""
                     codeInput?.setText("")
                     store.status = "Paired. Confirm permissions and time zone to begin."
-                    if (sameZone) SyncEngine.sync(this)
+                    if (sameZone) SyncEngine.sync(this, SyncTrigger.SETUP)
                 }
             }
         } else {
@@ -422,14 +469,12 @@ class StepConnectionActivity : ComponentActivity() {
                 button("Use ${connection.timezone} for daily totals") {
                     operate {
                         store.save(connection.copy(timezoneAccepted = true))
-                        SyncEngine.sync(this)
+                        SyncEngine.sync(this, SyncTrigger.SETUP)
                     }
                 }
-            } else {
-                button("Sync now") { operate { SyncEngine.sync(this) } }
             }
             button("View steps in Athanor") { open(SyncApi.ORIGIN + "/steps") }
-            button("Disconnect this phone") { operate { SyncEngine.disconnect(this) } }
+            button("Disconnect this phone") { confirmDisconnect() }
         }
         rule()
         text("Steps only. Your choice.", 18f, true)
@@ -438,6 +483,17 @@ class StepConnectionActivity : ComponentActivity() {
             14f
         )
         button("Permissions and privacy") { startActivity(Intent(this, PermissionsActivity::class.java)) }
+    }
+
+    internal fun confirmDisconnect() {
+        if (busy || disconnectDialog?.isShowing == true) return
+        disconnectDialog = AlertDialog.Builder(this)
+            .setTitle("Disconnect this phone?")
+            .setMessage("Automatic uploads will stop. Your saved steps and workouts will stay in Athanor. You’ll need a new pairing code to reconnect.")
+            .setNegativeButton("Keep paired", null)
+            .setPositiveButton("Disconnect") { _, _ -> operate { SyncEngine.disconnect(this) } }
+            .setOnDismissListener { disconnectDialog = null }
+            .show()
     }
 
     private fun operate(operation: suspend () -> Unit) {

@@ -77,10 +77,6 @@ const EQUIPMENT_SWAP_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
     "Hammer Curl",
   ],
   [
-    "Captain's Chair / Hanging Leg Raise",
-    "Hanging Knee Raise",
-  ],
-  [
     "Rotary Torso Machine",
     "Abdominal Crunch Machine",
   ],

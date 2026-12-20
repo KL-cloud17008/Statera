@@ -8,6 +8,7 @@ import { PageTitle, Section } from "@/components/ui/ledger";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getTodayDateString, getTrainingDayOfWeek } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { buildOneOffPlanPreview } from "@/lib/one-off-workout-plans";
 import { suggestWorkout } from "@/lib/workout-suggestions";
 
 export const metadata: Metadata = { title: "Workout suggestions | Athanor" };
@@ -22,10 +23,16 @@ export default async function WorkoutSuggestionsPage() {
     getLatestPainCheckIn(user.id),
     prisma.workoutSession.findFirst({ where: { userId: user.id, completed: false }, select: { id: true } }),
   ]);
-  const pain = latestPain?.date === getTodayDateString(user.timezone) ? latestPain : null;
+  const today = getTodayDateString(user.timezone);
+  const pain = latestPain?.date === today ? latestPain : null;
+  const special = buildOneOffPlanPreview(today);
+  const todayPlans = special ? [
+    ...plans.filter((plan) => plan.dayOfWeek !== special.dayOfWeek),
+    { ...special, id: statuses.find((s) => s.dayOfWeek === special.dayOfWeek)?.planId ?? special.id },
+  ] : plans;
   const recovery = journal?.available ? journal.recovery : null;
   const suggestion = suggestWorkout({
-    plans, statuses, dayOfWeek: getTrainingDayOfWeek(new Date(), user.timezone), active: Boolean(active), recovery,
+    plans: todayPlans, statuses, dayOfWeek: getTrainingDayOfWeek(new Date(), user.timezone), active: Boolean(active), recovery,
     footPain: pain?.footPain ?? null, backPain: pain?.lowerBackPain ?? null,
   });
   return <>
