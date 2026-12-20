@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowRight, LogOut, Menu, Moon, Search, Smartphone, Sun } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { BrandMark } from "@/components/layout/BrandMark";
 import type { OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
 import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/command-events";
-import { NAV_ITEMS } from "@/components/layout/nav-items";
+import { currentNavItem, NAV_ITEMS } from "@/components/layout/nav-items";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -18,30 +17,25 @@ import { bindOfflineWorkoutAccount } from "@/lib/offline-workout";
 export function MobileHeader({ openSession = null }: { openSession?: OpenSessionIndicator }) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
-  const activeLabel = useMemo(() => {
-    const match = NAV_ITEMS.find((item) =>
-      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-    );
-    return match?.label ?? "Dashboard";
-  }, [pathname]);
+  const activeItem = currentNavItem(pathname);
 
   const showInlineResume = Boolean(openSession && pathname !== "/workout");
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-rule bg-raised md:hidden"
+      className="app-mobile-top sticky top-0 z-30 border-b border-rule bg-raised md:hidden"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="flex h-14 items-center justify-between gap-2 px-4">
         <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="flex size-8 shrink-0 items-center justify-center bg-ink text-ink-text">
-            <BrandMark className="size-3.5 shrink-0" />
+          <span className="app-symbol">
+            <BrandMark className="size-6" />
           </span>
           <span className="min-w-0">
             <span className="block truncate font-display text-base font-semibold leading-none text-primary">
               Athanor
             </span>
-            <span className="mt-0.5 block truncate text-caption text-tertiary">{activeLabel}</span>
+            <span className="mt-0.5 block truncate text-caption text-tertiary">{activeItem.label}</span>
           </span>
         </Link>
 
@@ -112,8 +106,8 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
 
               <nav aria-label="Primary" className="navigation-index flex-1 overflow-y-auto p-3">
                 <ul className="space-y-1">
-                  {NAV_ITEMS.map((item, index) => {
-                    const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  {NAV_ITEMS.map((item) => {
+                    const isActive = item === activeItem;
                     return (
                       <li key={item.href}>
                         <SheetClose asChild>
@@ -128,10 +122,8 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
                                 : "text-secondary hover:bg-sunken hover:text-primary"
                             )}
                           >
+                            <item.icon size={18} strokeWidth={1.8} aria-hidden />
                             <span>{item.label}</span>
-                            <span aria-hidden="true" className="nav-number">
-                              {String(index + 1).padStart(2, "0")}
-                            </span>
                           </Link>
                         </SheetClose>
                       </li>

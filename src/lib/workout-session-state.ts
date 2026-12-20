@@ -1,5 +1,6 @@
 import { DEFAULT_WORKOUT_PLAN_VERSION } from "@/lib/default-workout-plan";
-import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
+import { getOneOffWorkoutDayForDate, SUNDAY_DEC_20_2026_DATE } from "@/lib/one-off-workout-plans";
+import { KETTLEBELL_FLOWS } from "@/lib/training-session";
 import {
   getWorkoutPlanContentHash,
   isCurrentWorkoutPlanContent,
@@ -24,6 +25,10 @@ export function isCurrentPlanBackedWorkoutSession(session: SessionWithOptionalPl
   if (meta?.oneOffDate) {
     const oneOffDay = getOneOffWorkoutDayForDate(meta.oneOffDate);
     if (!plan || !oneOffDay) return false;
+    if (meta.oneOffDate === SUNDAY_DEC_20_2026_DATE && meta.planTemplateVersion === "six-day-mon-sat-v31") {
+      const exercises = plan.exercises.filter((ex) => ex.exerciseName !== KETTLEBELL_FLOWS.fridayWarrior);
+      return getWorkoutPlanContentHash({ ...plan, exercises }) === getWorkoutPlanContentHash(oneOffDay);
+    }
     return getWorkoutPlanContentHash(plan) === getWorkoutPlanContentHash(oneOffDay);
   }
 

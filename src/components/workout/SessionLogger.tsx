@@ -969,7 +969,7 @@ export function SessionLogger({
   }
 
   return (
-    <div className="mt-5 pb-36 xl:pb-0">
+    <div className="live-session mt-3 pb-40 xl:pb-0">
       {offlineMode || !online || queued.length ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-ember-line bg-ember-surface px-3.5 py-3 text-caption text-ember">
           <span role="status" className="flex items-center gap-2 font-medium">
@@ -1052,7 +1052,7 @@ export function SessionLogger({
 
       <div
         className={cn(
-          "sticky z-20 -mx-4 mb-5 space-y-2 border-b border-rule bg-raised/95 px-4 py-3 backdrop-blur-sm sm:static sm:mx-0 sm:border-b-0 sm:bg-transparent sm:p-0",
+          "live-progress sticky z-20 -mx-4 mb-3 space-y-2 border-b border-rule bg-raised/95 px-4 py-2 backdrop-blur-sm sm:static sm:mx-0 sm:border-b-0 sm:bg-transparent sm:p-0",
           offlineMode ? "top-0" : "top-[calc(3.5rem+env(safe-area-inset-top))]"
         )}
       >
@@ -1121,7 +1121,7 @@ export function SessionLogger({
             </button>
           </div>
         </div>
-        <Progress value={progressPercent} />
+        <Progress value={progressPercent} aria-label="Session progress" />
         {showShortcuts ? (
           <div className="hidden flex-wrap gap-x-5 gap-y-1.5 rounded-control border border-rule bg-sunken/70 px-3 py-2 text-caption text-secondary md:flex">
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">Enter</kbd> Advance / save set</span>
@@ -1138,14 +1138,15 @@ export function SessionLogger({
         <section
           ref={editorRef}
           id="current-set"
-          className="min-w-0 scroll-mt-32 border border-rule-strong bg-raised p-4 sm:scroll-mt-24 sm:p-6 xl:sticky xl:top-6"
+          className="min-w-0 scroll-mt-32 rounded-panel border border-rule bg-raised p-4 sm:scroll-mt-24 sm:p-6 xl:sticky xl:top-6"
         >
           {target && currentExercise ? (
             <FocusedSetPanel>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="text-caption font-medium text-accent">
+                <a className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-accent-subtle px-2.5 text-caption font-medium text-accent hover:underline" href="#session-exercises">
                   Exercise {currentIndex + 1} of {loggableExercises.length}
-                </p>
+                  <ChevronRight size={14} aria-hidden />
+                </a>
                 <span className="text-caption font-medium tabular-nums text-primary">
                   {currentIsFlow
                     ? "Continuous flow"
@@ -1224,7 +1225,7 @@ export function SessionLogger({
                   >
                     <Pin className={cn("size-3.5 shrink-0", currentExerciseSetupNote ? "text-accent" : "text-tertiary")} aria-hidden />
                     <span className="truncate">
-                      {currentExerciseSetupNote || "Pin machine / setup note (seat pin, pad, attachment)"}
+                      {currentExerciseSetupNote || "Pin setup note"}
                     </span>
                   </button>
                 )}
@@ -1245,12 +1246,15 @@ export function SessionLogger({
                 <button
                   type="button"
                   aria-haspopup="dialog"
+                  data-same-exercise={lastLogged.exerciseName === currentExercise.exerciseName}
                   onClick={() => openCorrection(lastLogged)}
                   disabled={controlsBusy}
                   className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-control border border-rule bg-sunken/60 px-3 py-2 text-left text-caption hover:border-control-border hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-primary">{lastLogged.exerciseName}</span>
+                    {lastLogged.exerciseName !== currentExercise.exerciseName ? (
+                      <span className="block truncate font-medium text-primary">{lastLogged.exerciseName}</span>
+                    ) : null}
                     <span className="block text-secondary tabular-nums">
                       {formatLoggedSet(lastLogged)}
                     </span>
@@ -1288,7 +1292,7 @@ export function SessionLogger({
               />
               {nextTarget && !currentLogged ? (
                 <p className="mt-3 text-caption text-secondary">
-                  After saving: <span className="font-medium text-primary">{nextTarget.exerciseName}</span>
+                  Up next · <span className="font-medium text-primary">{nextTarget.exerciseName}</span>
                   {isContinuousTrainingExercise(nextTarget.exerciseName) ? " · Flow" : ` · Set ${nextTarget.setNumber}`}
                 </p>
               ) : null}
@@ -1469,8 +1473,11 @@ export function SessionLogger({
           )}
         </section>
 
-        <section aria-label="Session exercises" className="min-w-0">
-          <h2 className="mb-2 text-body font-medium">Session exercises</h2>
+        <section aria-label="Session exercises" id="session-exercises" className="min-w-0 scroll-mt-44 sm:scroll-mt-8">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold tracking-tight text-primary">Session exercises</h2>
+            <a className="inline-flex min-h-11 items-center text-row font-medium text-accent hover:underline xl:hidden" href="#current-set">Back to set ↑</a>
+          </div>
           {loggedSets.length > 0 ? (
             <p className="mb-2 text-caption text-secondary">Tap a logged set to edit it without leaving your current set.</p>
           ) : null}
@@ -1566,7 +1573,8 @@ export function SessionLogger({
 
       <aside
         aria-label="Mobile session action bar"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-rule-strong bg-raised/95 px-3 pt-2 shadow-overlay backdrop-blur-sm xl:hidden"
+        data-rest={mobileRestRemaining > 0 && activeRestState ? "running" : undefined}
+        className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised/95 px-3 pt-2 shadow-overlay backdrop-blur-sm xl:hidden", !offlineMode && "md:left-rail")}
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         {mobileRestRemaining > 0 && activeRestState ? (

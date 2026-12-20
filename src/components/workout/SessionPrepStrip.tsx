@@ -12,7 +12,7 @@ export function SessionPrepStrip({ note }: { note: string }) {
   return (
     <>
       <p className="text-body text-secondary">{note}</p>
-      <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 md:grid-cols-4">
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-4">
         {SESSION_PREP_ITEMS.map((item) => (
           <div key={item.label} className="border-t border-rule pt-3">
             <p className="text-row font-medium text-primary">{item.label}</p>

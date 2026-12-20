@@ -29,14 +29,14 @@ export type RestDayGuidanceInfo = {
 };
 
 export const NEXT_WEEK_TAPER_TITLE = "Revised Training Programme";
-export const DEFAULT_WORKOUT_PLAN_VERSION = "six-day-mon-sat-v31";
+export const DEFAULT_WORKOUT_PLAN_VERSION = "six-day-mon-sat-v32";
 export const ADJUSTED_WEEK_HEADER_COPY =
   "Train Monday through Saturday. Allow 45–55 minutes on weekdays and 30–35 minutes on Saturday including setup. Sunday is a rest day with an optional sauna.";
 export const LOWER_A_TAPER_TITLE = "Lower A — Walking lunges, pendulum/goblet squat and triceps";
 export const UPPER_A_TITLE = "Upper A — Chest press, pulldowns, row, delts and abs";
 export const LOWER_B_TAPER_TITLE = "Lower B — Bulgarian split squat, squat, glutes and biceps";
 export const UPPER_B_TITLE = "Upper B — Incline chest press, T-bar row, arms, side delts and abs";
-export const UPPER_ACCESSORY_TITLE = "Upper C — Chest, rear delts, glutes, carries and warrior flow";
+export const UPPER_ACCESSORY_TITLE = "Upper C — Chest, rear delts, glutes and carries";
 export const SATURDAY_ACCESSORY_TITLE = "Saturday — Weak-point pump: glutes, abs and forearms";
 export const REST_SAUNA_TITLE = "Rest & Recovery — Sauna Only";
 
@@ -73,7 +73,7 @@ export const GLUTE_KICKBACK_VARIATIONS = [
 ] as const;
 
 export const LOWER_B_BACK_PAIN_READINESS_NOTE =
-  "If lower-back pain is 3/10 or higher, skip overhead presses, loaded crunches, loaded torso rotations, Pallof presses, kettlebell flows and machine back extensions. Stop any movement that makes symptoms worse.";
+  "If lower-back pain is 3/10 or higher, skip overhead presses, loaded crunches, loaded torso rotations, Pallof presses and machine back extensions. Stop any movement that makes symptoms worse.";
 export const BACK_PAIN_STOP_RULE =
   "Stop for symptoms travelling down a leg, new weakness, numbness or tingling. Seek medical evaluation for new bowel or bladder changes, fever or trauma-related pain.";
 
@@ -165,7 +165,6 @@ export const PROGRESSIVE_OVERLOAD_RULES = [
   "On Monday and Wednesday, C1 / B3 Pendulum Squat / Goblet Squat is a mandatory 3-set compound paired with 3 sets of seated calves (120s rest after calves). Use Pendulum Squat (4–6 reps) when you have full time, Goblet Squat (8–12 reps) when short on time, or pick Hack Squat, Leg Press, or Heels-Elevated Dumbbell Squat.",
   "Alternate crunches and rotary torso in the Core superset on Tuesday, Thursday and Saturday. Rest 60 seconds after each pair. On the decline bench, log only the plate weight in kg (0 kg for bodyweight).",
   "Back Extension Machine runs Tuesday (2 sets) and Thursday (3 sets). Kettlebell Farmer Walk stays on Friday for three 60-second rounds.",
-  "On Friday, Kettlebell Warrior Flow is an optional self-paced finisher (up to 5 minutes with one light bell). Skip cleanly if short on time.",
   "On Saturday, work through three supersets for glutes, core and forearms. Complete three rounds of each pair, resting 60 seconds after each round.",
 ] as const;
 
@@ -192,13 +191,13 @@ export const WEEKLY_SET_SUMMARY = [
   "Shoulders: 6 direct side-delt cable lateral raise sets (3 Tue + 3 Thu) and 5 rear-delt reverse pec deck sets (2 Tue + 3 Fri).",
   "Arms & grip: 11 biceps/forearm sets (2 preacher curl, 3 Bayesian curl, 3 Saturday reverse EZ-bar curl, 3 Saturday hammer curl), 7 direct triceps sets (2 Mon bar pressdown, 3 Thu overhead extension, 2 Fri pressdown), and 3 Friday farmer walk rounds.",
   "Core: 17 sets across Tuesday (5), Thursday (6) and Saturday (6) — 9 abdominal crunch sets and 8 rotary torso sets.",
-  "Lower back & finisher: 5 back extension machine sets (2 Tue + 3 Thu) plus 1 optional Friday Kettlebell Warrior Flow (up to 5 min).",
+  "Five back extension machine sets each week (2 Tuesday and 3 Thursday).",
 ] as const;
 
 export const DEFAULT_WORKOUT_PLAN_NOTES = [
   ADJUSTED_WEEK_HEADER_COPY,
   "Log training loads in kg and bodyweight in lb.",
-  "The weekly plan includes 124 mandatory sets and carry rounds plus one optional Friday flow.",
+  "The weekly plan includes 124 mandatory sets and carry rounds.",
 ] as const;
 
 export const DEFAULT_WEEKLY_RHYTHM = [
@@ -619,17 +618,6 @@ export const DEFAULT_WORKOUT_PLAN: DefaultWorkoutDay[] = [
         "Use two matching kettlebells and log the load per hand. Walk for 60 seconds and rest 60 seconds across 3 rounds. Skip if sole or ankle pain reaches 3/10, gait changes, or symptoms increase.",
         null,
         "TIMED"
-      ),
-      exercise(
-        KETTLEBELL_FLOWS.fridayWarrior,
-        1,
-        "Up to 5 min · self-paced",
-        0,
-        "5-6",
-        "Optional continuous finisher when time allows: flow from two-hand swings to goblet squats to two-hand floor presses. Use one light bell and a few controlled reps of each before moving on. If you are learning the swing, use kettlebell deadlifts. Pause as needed and finish while your form is steady. Log the bell weight and total time once.",
-        null,
-        "TIMED",
-        true
       ),
     ],
   },

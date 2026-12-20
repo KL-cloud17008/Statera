@@ -8,7 +8,7 @@ import { routeTone } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 
 const BOTTOM_TABS = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard, match: (p: string) => p === "/" },
+  { label: "Home", href: "/", icon: LayoutDashboard, match: (p: string) => p === "/" },
   {
     label: "Workout",
     href: "/workout",
@@ -49,7 +49,7 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-rule-strong bg-raised/95 backdrop-blur-md md:hidden"
+      className="app-tabs fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised/95 backdrop-blur-md md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="grid h-16 grid-cols-5 items-stretch">
@@ -68,13 +68,7 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                   isActive ? "text-accent" : "text-tertiary hover:text-primary"
                 )}
               >
-                {isActive ? (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-3 top-0 h-0.5 rounded-b-full bg-accent"
-                  />
-                ) : null}
-                <span className="relative inline-flex items-center justify-center">
+                <span className="app-tab-icon relative inline-flex items-center justify-center">
                   <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2.2 : 1.75} aria-hidden />
                   {isWorkoutWithLiveSession ? (
                     <span

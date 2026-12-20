@@ -1,21 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, CheckCircle2, Clock, Dumbbell, Flame, Footprints } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Flame, Footprints } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
+import { SessionBanner } from "@/components/workout/SessionBanner";
 import { Button } from "@/components/ui/button";
 import { Figure, Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { Progress } from "@/components/ui/progress";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import type { DashboardLedgerBrief } from "@/lib/dashboard-brief";
-import { getTodayDateString } from "@/lib/dates";
+import { addDaysToDateString, getTodayDateString } from "@/lib/dates";
 import { getRestDayInfo, isOptionalPlanExercise } from "@/lib/default-workout-plan";
 import { getMobilityProgram } from "@/lib/mobility";
 import { getPainGuidance } from "@/lib/movement-guidance";
 import { DAY_NAMES, buildPlanDayStats, getPlanDay, getPlanDayForDate } from "@/lib/plan-preview";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { getProtocolMuscleChips, type CatchUpDaySummary } from "@/lib/weekly-catch-up";
-import { formatSetPrescription, getIntroductorySets } from "@/lib/workout-prescription";
+import { formatExerciseDose, getIntroductorySets } from "@/lib/workout-prescription";
 import { cn } from "@/lib/utils";
 
 type WorkoutDayStatus = { planId: string; dayOfWeek: number; status: "start" | "resume" | "view"; sessionId?: string; oneOffDate?: string };
@@ -45,7 +46,7 @@ export function DashboardPageClient({
   restCheckInSlot?: React.ReactNode;
   quickCheckInSlot?: React.ReactNode;
 }) {
-  const today = getTodayDateString(timezone);
+  const today = ledgerBrief?.todayDate ?? getTodayDateString(timezone);
   const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -62,10 +63,10 @@ export function DashboardPageClient({
   const mandatorySets = exercises
     .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
-  const muscleChips = getProtocolMuscleChips(exercises, 4);
-  const openingLifts = exercises
-    .filter((ex) => !isOptionalPlanExercise(ex) && !isContinuousTrainingExercise(ex.exerciseName))
-    .slice(0, 3);
+  const optionalSets = exercises
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
+    .reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
+  const monday = addDaysToDateString(today, -((trainingDayOfWeek + 6) % 7));
   const status = active?.status ?? todayStatus?.status ?? "start";
   const todayPain = painCheckIn?.date === today ? painCheckIn : null;
   const guidance = getPainGuidance(todayPain ? todayPain.footPain : null);
@@ -82,218 +83,118 @@ export function DashboardPageClient({
     <>
       <PageTitle
         title="Dashboard"
+        className="dashboard-heading"
         action={
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-row text-tertiary tabular-nums">{dateLabel}</p>
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/workout/analytics">
-                <BarChart3 className="size-4" aria-hidden />
-                Analytics
-              </Link>
-            </Button>
+          <div className="view-links">
+            <time dateTime={today}>{dateLabel}</time>
+            <Link href="/workout/analytics"><BarChart3 size={16} aria-hidden /> Analytics</Link>
           </div>
         }
       />
-
-      <div className="dashboard-grid">
-        <section className="dashboard-training min-w-0" aria-label="Today's training" data-tone="training">
-          <div className="command-surface training-overview">
-            <div className="training-caption flex flex-wrap items-center justify-between gap-2 text-row text-tertiary">
-              <span className="flex items-center gap-2 font-semibold text-accent">
-                {plan || active ? (
-                  <Dumbbell className="size-4" aria-hidden />
-                ) : (
-                  <Flame className="size-4" aria-hidden />
-                )}
-                {active ? "Session in progress" : plan ? "Today's training" : "Rest & Recovery"}
+      <div className="dashboard-top">
+        <div className="min-w-0" data-tone="training">
+          {plan && planStats ? (
+            <SessionBanner
+              label={active ? "Session in progress" : status === "view" ? "Session complete" : "Today's training"}
+              title={plan.sessionName}
+              detail={getProtocolMuscleChips(exercises, 4).join(" · ")}
+              minutes={planStats.estimatedMinutes}
+              mandatorySets={mandatorySets}
+              optionalSets={optionalSets}
+              movementCount={exercises.length}
+            >
+              <WorkoutSessionActionButton
+                planId={active?.planId ?? todayStatus?.planId}
+                sessionId={active?.sessionId ?? todayStatus?.sessionId}
+                status={status}
+                prominent
+              />
+              <Link href="/workout/plan" className="session-companion">Full plan <ArrowUpRight size={16} aria-hidden /></Link>
+            </SessionBanner>
+          ) : (
+            <section className="session-banner rest-banner" aria-label="Rest day">
+              <p className="session-kicker"><Flame size={16} aria-hidden /> Rest day</p>
+              <h2>{restInfo?.title}</h2>
+              <p className="session-summary">{restInfo?.description}</p>
+              <div className="session-actions">
+                {restCheckInSlot}
+                <Link className="session-companion" href="/workout/plan">Full plan <ArrowUpRight size={16} aria-hidden /></Link>
+              </div>
+            </section>
+          )}
+        </div>
+        {ledgerBrief ? (
+          <section className="week-overview" aria-label="Weekly training progress">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2>Weekly progress</h2>
+              <span className="week-percent">{setProgressPct}%</span>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="week-count"><strong>{ledgerBrief.completedWorkingSets}</strong> / {ledgerBrief.plannedWorkingSets} sets</p>
+              <span className="text-caption text-secondary">
+                {ledgerBrief.completedWorkingSets >= ledgerBrief.plannedWorkingSets
+                  ? "Target reached"
+                  : `${ledgerBrief.plannedWorkingSets - ledgerBrief.completedWorkingSets} to target`}
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {planStats ? (
-                  <>
-                    <span className="num inline-flex items-center gap-1 rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-primary">
-                      <Clock className="size-3 text-accent" aria-hidden />
-                      ~{planStats.estimatedMinutes} min
-                    </span>
-                    <span className="num rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-primary">
-                      {mandatorySets} sets
-                    </span>
-                  </>
-                ) : (
-                  <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
-                    Zero lifting · Optional sauna
-                  </span>
-                )}
-                <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
-                  {active ? DAY_NAMES[focusDay] : status === "view" ? "Completed" : plan ? DAY_NAMES[focusDay] : "Rest day"}
-                </span>
-              </div>
             </div>
-
-            <h2 className="mt-4 text-2xl font-semibold tracking-tight text-primary">
-              {plan?.sessionName.split(" — ")[0] ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
-            </h2>
-            <p className="mt-1.5 text-body text-secondary">
-              {plan?.sessionName.split(" — ").slice(1).join(" — ") ??
-                restInfo?.description ??
-                "No strength session scheduled today."}
-            </p>
-
-            {muscleChips.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Muscle focus">
-                {muscleChips.map((chip) => (
-                  <span
-                    key={chip}
-                    className="rounded-control border border-accent/25 bg-raised/90 px-2 py-0.5 text-[11px] font-medium text-secondary"
+            <Progress value={setProgressPct} aria-label="Working sets completed" />
+            <nav className="week-days" aria-label="Weekly schedule at a glance">
+              {MON_TO_SUN_DAYS.map((dayNum, index) => {
+                const dayState = workoutDayStatuses.find((day) => day.dayOfWeek === dayNum);
+                const breakdown = weekDayStatuses?.find((day) => day.dayOfWeek === dayNum);
+                const isToday = dayNum === trainingDayOfWeek;
+                const date = addDaysToDateString(monday, index);
+                const isRest = getPlanDayForDate(date, dayNum) == null && !dayState;
+                const done = breakdown?.status === "completed" ||
+                  (dayState?.status === "view" && (!breakdown || breakdown.status === "rest"));
+                const state = isRest ? "Rest" : dayState?.status === "resume" ? "Open" : done ? "Done" :
+                  breakdown?.status === "partial" ? "Partial" : isToday ? "Today" :
+                    date < today ? "Missed" : "Planned";
+                const href = dayState?.status === "view" && dayState.sessionId
+                  ? `/workout/history/${dayState.sessionId}`
+                  : dayState?.status === "resume" || (isToday && !isRest)
+                    ? "/workout"
+                    : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
+                return (
+                  <Link key={dayNum} href={href}
+                    aria-current={isToday ? "date" : undefined}
+                    aria-label={`${DAY_NAMES[dayNum]} ${Number(date.slice(8))}, ${state}`}
+                    data-state={state}
                   >
-                    {chip}
+                    <span>{DAY_NAMES[dayNum].slice(0, 3)}</span>
+                    <time dateTime={date}>{Number(date.slice(8))}</time>
+                    <span className="week-state">{state === "Done" ? <Check size={14} strokeWidth={3} aria-hidden /> : state === "Planned" ? "·" : state}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </section>
+        ) : null}
+      </div>
+
+      {guidance.attention ? <Notice className="mt-4">Foot pain {guidance.text}</Notice> : null}
+      {catchUpSlot}
+      <div className="day-resources">
+        {exercises.length > 0 ? (
+          <section className="dashboard-lineup" aria-label="Today's training exercises">
+            <header>
+              <h2>Exercise list</h2>
+              <Link href="/workout" aria-label="View today's exercises">Training <ArrowRight size={16} aria-hidden /></Link>
+            </header>
+            <ol>
+              {exercises.map((exercise, index) => (
+                <li key={exercise.exerciseName}>
+                  <span className="exercise-index">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0">
+                    <span className="exercise-name">{exercise.exerciseName}</span>
+                    {isOptionalPlanExercise(exercise) ? <span className="block text-caption text-accent">Optional</span> : null}
                   </span>
-                ))}
-              </div>
-            ) : null}
-
-            {openingLifts.length > 0 ? (
-              <div className="mt-4 border-t border-command-line pt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">Opening lifts</p>
-                <ul className="mt-1.5 grid gap-1 sm:grid-cols-3">
-                  {openingLifts.map((lift, index) => (
-                    <li key={lift.exerciseName} className="truncate text-caption text-secondary">
-                      <span className="num mr-1 text-tertiary">{index + 1}.</span>
-                      <span className="font-medium text-primary">{lift.exerciseName}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {ledgerBrief ? (
-              <div className="mt-5 space-y-3 border-t border-command-line pt-4">
-                <div className="grid grid-cols-7 gap-1" aria-label="Weekly schedule at a glance">
-                  {MON_TO_SUN_DAYS.map((dayNum) => {
-                    const dayState = workoutDayStatuses.find((d) => d.dayOfWeek === dayNum);
-                    const breakdown = weekDayStatuses?.find((d) => d.dayOfWeek === dayNum);
-                    const isRestDay = getPlanDay(dayNum) == null && !dayState;
-                    const inProg = dayState?.status === "resume";
-                    const completed =
-                      breakdown?.status === "completed" ||
-                      (dayState?.status === "view" && (!breakdown || breakdown.status === "rest"));
-                    const partial = breakdown?.status === "partial" || inProg;
-                    const isToday = dayNum === trainingDayOfWeek;
-                    const href = `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
-                    const statusLabel = isRestDay
-                      ? "Rest"
-                      : inProg
-                        ? "Open"
-                        : completed
-                          ? "Done"
-                          : partial
-                            ? "Partial"
-                            : isToday
-                              ? "Today"
-                              : "—";
-
-                    return (
-                      <Link
-                        key={dayNum}
-                        href={href}
-                        className={cn(
-                          "flex flex-col items-center rounded-control border px-1 py-1.5 text-center transition-colors",
-                          inProg
-                            ? "border-accent bg-raised text-accent"
-                            : completed
-                              ? "border-accent/40 bg-raised/90 text-primary"
-                              : isToday
-                                ? "border-control-border bg-raised text-primary"
-                                : "border-transparent bg-raised/50 text-tertiary hover:bg-raised"
-                        )}
-                      >
-                        <span className="text-[11px] font-semibold">{DAY_NAMES[dayNum].slice(0, 3)}</span>
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "my-1 size-2 rounded-full",
-                            completed
-                              ? "bg-accent"
-                              : partial
-                                ? "border border-accent bg-accent/35"
-                                : isToday
-                                  ? "border border-primary bg-raised"
-                                  : isRestDay
-                                    ? "bg-rule-strong"
-                                    : "bg-rule"
-                          )}
-                        />
-                        <span className="text-[10px] tabular-nums leading-none">{statusLabel}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-caption text-secondary">
-                    <span>Programme working sets</span>
-                    <span className="num font-medium text-primary">
-                      {ledgerBrief.completedWorkingSets} / {ledgerBrief.plannedWorkingSets} sets
-                      {ledgerBrief.plannedFlows > 0
-                        ? ` · ${ledgerBrief.completedFlows}/${ledgerBrief.plannedFlows} flow`
-                        : ""}
-                    </span>
-                  </div>
-                  <Progress value={setProgressPct} />
-                </div>
-              </div>
-            ) : null}
-
-            <div className="training-action mt-6 flex flex-wrap items-center gap-3">
-              {plan ? (
-                <WorkoutSessionActionButton
-                  planId={active?.planId ?? todayStatus?.planId}
-                  sessionId={active?.sessionId ?? todayStatus?.sessionId}
-                  status={status}
-                  prominent
-                  className="min-h-touch px-5 text-body"
-                />
-              ) : (
-                restCheckInSlot ?? (
-                  <Button asChild variant="secondary">
-                    <Link href="/workout/plan">View training plan</Link>
-                  </Button>
-                )
-              )}
-              <Button asChild variant="secondary">
-                <Link href="/workout/plan">Full plan</Link>
-              </Button>
-            </div>
-          </div>
-
-          {catchUpSlot ? <div className="mt-4">{catchUpSlot}</div> : null}
-
-          {exercises.length > 0 ? (
-            <details className="mt-3 border-b border-rule">
-              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-2 text-row font-medium focus-visible:outline-2 focus-visible:outline-accent">
-                View today&apos;s exercises{" "}
-                <span className="text-caption text-tertiary tabular-nums">{exercises.length} exercises</span>
-              </summary>
-              <ol className="divide-y divide-rule" aria-label="Today's training exercises">
-                {exercises.map((exercise, index) => (
-                  <li key={exercise.exerciseName} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-3 px-2 py-3">
-                    <span className="pt-0.5 text-caption tabular-nums text-tertiary">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-row font-medium text-primary">{exercise.exerciseName}</p>
-                      <p className="mt-1 text-caption text-secondary tabular-nums">
-                        {formatSetPrescription(exercise)} × {exercise.reps}
-                        {exercise.targetRPE ? ` · RPE ${exercise.targetRPE}` : ""}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          ) : null}
-
-          {guidance.attention ? <Notice className="mt-4">Foot pain {guidance.text}</Notice> : null}
-        </section>
+                  <span className="exercise-dose">{formatExerciseDose(exercise)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
 
         <Section title="Today's mobility" tone="movement" className="dashboard-mobility">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -344,7 +245,7 @@ export function DashboardPageClient({
       </div>
 
       {ledgerBrief ? (
-        <div className="mt-8 grid items-start gap-8 lg:grid-cols-12">
+        <div className="dashboard-support mt-6 grid items-start gap-6 lg:grid-cols-12">
           <Section
             title="Check-in & recovery notes"
             tone="recovery"

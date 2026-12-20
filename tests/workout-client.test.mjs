@@ -1007,7 +1007,7 @@ test("pinned setup notes, remembered crunch variation, Do later deferral, and el
   assert.match(text(logger.tree), /0m elapsed · ~\d+m left/);
 
   // Pin setup note on Machine Row
-  logger.button("Pin machine / setup note (seat pin, pad, attachment)").props.onClick();
+  logger.button("Pin setup note").props.onClick();
   logger.render();
   logger.change("setup note", "Seat pin 4 · chest pad 2");
   logger.button("Save").props.onClick();
@@ -1032,9 +1032,11 @@ test("Sunday preview keeps optional movements separate after storage and links t
   assert.equal(isStepGoalSuspendedByPlan("2026-12-27"), true);
   for (const ex of plan.exercises) delete ex.optional;
   const preview = env.mount("WorkoutDayPreview", { plan, dayOfWeek: 0 });
-  assert.match(text(preview.tree), /11 sets \(\+4 opt\) \+ 1 flow/);
+  const banner = env.mount("SessionBanner", preview.nodes("SessionBanner")[0].props);
+  assert.match(text(banner.tree), /11 sets.*4 optional/);
+  assert.equal(preview.nodes("summary").length, 8);
   assert.match(text(preview.tree), /Cable External Rotation.*Pallof Press/);
-  assert.doesNotMatch(text(preview.tree), /Hanging Leg Raise|Captain.s Chair/);
+  assert.doesNotMatch(text(preview.tree), /Hanging Leg Raise|Captain.s Chair|Warrior Flow|1 flow/);
   assert.equal(preview.nodes("WorkoutSessionActionButton")[0].props.status, "start");
   preview.render({ plan: { ...plan, completedSessionId: "finished" } });
   const button = env.mount("WorkoutSessionActionButton", preview.nodes("WorkoutSessionActionButton")[0].props);

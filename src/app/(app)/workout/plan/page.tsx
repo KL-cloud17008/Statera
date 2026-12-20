@@ -75,10 +75,6 @@ export default async function WorkoutPlanPage() {
   const weeklyOptionalSets = allLoggableNonFlow
     .filter((ex) => isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + ex.sets, 0);
-  const weeklyFlows = plans
-    .flatMap((p) => p.exercises)
-    .filter(isLoggableTrainingExercise)
-    .filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
   const trainingDayNames = PLAN_DAYS.filter((dayOfWeek) => plansByDay.has(dayOfWeek)).map((dayOfWeek) =>
     DAY_NAMES[dayOfWeek].slice(0, 3)
   );
@@ -97,9 +93,6 @@ export default async function WorkoutPlanPage() {
         lead={ADJUSTED_WEEK_HEADER_COPY}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono text-[11px]">
-              {DEFAULT_WORKOUT_PLAN_VERSION}
-            </Badge>
             <Button asChild variant="secondary" size="sm">
               <Link href="/workout/analytics">
                 <BarChart3 className="size-4" />
@@ -111,18 +104,17 @@ export default async function WorkoutPlanPage() {
       />
 
       {plans.length > 0 ? (
-        <div className="mb-4 grid grid-cols-2 gap-4 rounded-control border border-rule bg-raised p-4 sm:grid-cols-4">
+        <dl className="mb-4 grid grid-cols-3 gap-3 rounded-panel border border-rule bg-raised p-4 sm:gap-6">
           <Figure
-            label="Weekly working sets"
+            label="Weekly sets"
             value={weeklyWorkingSets}
             tone="accent"
             size="md"
             detail={weeklyOptionalSets > 0 ? `+ ${weeklyOptionalSets} optional · carries included` : "Carry rounds included"}
           />
-          <Figure label="Continuous flows" value={weeklyFlows} size="md" detail="Friday Warrior Flow (optional)" />
-          <Figure label="Training days" value={`${plans.length} / wk`} size="md" detail={trainingDaySummary} />
-          <Figure label="Rest & sauna" value={restDaySummary} size="md" detail="Optional sauna only" />
-        </div>
+          <Figure label="Training" value={`${plans.length} / wk`} size="md" detail={trainingDaySummary} />
+          <Figure label="Rest" value={restDaySummary} size="md" detail="Optional sauna only" />
+        </dl>
       ) : null}
 
       {plans.length === 0 ? (
@@ -200,6 +192,7 @@ export default async function WorkoutPlanPage() {
 
         <Section title="Plan management">
           <WorkoutPlanResetButton />
+          <p className="mt-2 font-mono text-caption text-tertiary">{DEFAULT_WORKOUT_PLAN_VERSION}</p>
         </Section>
       </details>
 

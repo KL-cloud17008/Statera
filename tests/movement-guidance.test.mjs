@@ -54,6 +54,34 @@ test('dashboard shows training and matching mobility without weight or step summ
     assert.doesNotMatch(html,/270\.0|122\.5|18,000|of 9,000|Weigh in|Training totals|Last session|This week/);
   }
 });
+test("the weekly calendar links to recorded days and today's catch-up, without the retired flow", () => {
+  const props = {
+    ...dashboardProps(),
+    trainingDayOfWeek: 0,
+    ledgerBrief: {todayDate: "2026-12-20", completedWorkingSets: 109, plannedWorkingSets: 124, recentStepDaysLogged: 6},
+    workoutDayStatuses: [
+      {dayOfWeek: 6, status: "view", sessionId: "earlier", planId: "sat"},
+      {dayOfWeek: 0, status: "start", planId: "today"},
+    ],
+    weekDayStatuses: [{dayOfWeek: 6, status: "partial"}, {dayOfWeek: 0, status: "rest"}],
+  };
+  const html = renderToStaticMarkup(React.createElement(DashboardPageClient, props));
+  assert.match(html,/href="\/workout\/history\/earlier"[^>]+aria-label="Saturday 19, Partial"/);
+  assert.match(html,/href="\/workout"[^>]+aria-current="date"[^>]+aria-label="Sunday 20, Today"/);
+  assert.match(html,/15 to target/);
+  assert.match(html,/aria-valuenow="88"/);
+  assert.doesNotMatch(html,/Warrior Flow/i);
+});
+
+test("navigation marks only the most specific training page as current", () => {
+  const {currentNavItem} = load("src/components/layout/nav-items.ts");
+  for (const [path, href] of [["/", "/"], ["/workout", "/workout"], ["/workout/plan", "/workout/plan"],
+    ["/workout/history/old", "/workout/history"], ["/workout/analytics", "/workout/analytics"],
+    ["/workout/journal", "/workout"], ["/steps/connect", "/steps"]]) {
+    assert.equal(currentNavItem(path).href,href);
+  }
+});
+
 test('reported pain protections distinguish stable 3 from above 3',()=>{
   assert.match(getPainGuidance(3).text,/only if stable/);assert.match(getPainGuidance(3).text,/gait and form stay normal/);
   assert.match(getPainGuidance(4).text,/Reduce load, range, or pace/);

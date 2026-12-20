@@ -54,7 +54,7 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   const days = workoutPlan.DEFAULT_WORKOUT_PLAN;
   const day = (number) => days.find((entry) => entry.dayOfWeek === number);
   const exerciseNames = (number) => Array.from(day(number).exercises, (exercise) => exercise.exerciseName);
-  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN_VERSION, "six-day-mon-sat-v31");
+  assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN_VERSION, "six-day-mon-sat-v32");
   assert.deepEqual(Array.from(days, (entry) => entry.dayOfWeek), [1, 2, 3, 4, 5, 6]);
   assert.equal(day(0), undefined, "Sunday is Rest & Recovery — Sauna Only");
   assert.equal(workoutPlan.getRestDayInfo(0).title, "Rest & Recovery — Sauna Only");
@@ -202,26 +202,18 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   assert.deepEqual(exerciseNames(5), [
     "A1 Seated Machine Chest Fly", "A2 Reverse Pec Deck / Seated Machine Reverse Fly",
     "High-to-Low Cable Chest Press", "Machine Glute Kickback", "Hip Abduction Machine",
-    workoutPlan.FRIDAY_TRICEPS_EXERCISE, "Kettlebell Farmer Walk", KETTLEBELL_FLOWS.fridayWarrior,
+    workoutPlan.FRIDAY_TRICEPS_EXERCISE, "Kettlebell Farmer Walk",
   ]);
-  assert.deepEqual(Array.from(friday, (exercise) => exercise.sets), [3, 3, 2, 3, 2, 2, 3, 1]);
+  assert.deepEqual(Array.from(friday, (exercise) => exercise.sets), [3, 3, 2, 3, 2, 2, 3]);
   assert.equal(friday[0].supersetGroup, "Pec deck");
   assert.equal(friday[1].supersetGroup, "Pec deck");
   assert.deepEqual(Array.from(friday.slice(0, 2), (exercise) => [exercise.sets, exercise.restSeconds]), [[3, 0], [3, 75]]);
   assert.equal(friday[3].supersetGroup, "Glutes");
   assert.equal(friday[4].supersetGroup, "Glutes");
   assert.deepEqual([friday[6].sets, friday[6].reps, friday[6].restSeconds, friday[6].exerciseType], [3, "60 sec", 60, "TIMED"]);
-  assert.equal(friday.at(-1).reps, "Up to 5 min · self-paced");
-  assert.equal(workoutPlan.isOptionalPlanExercise(friday.at(-1)), true);
-  assert.match(friday.at(-1).cues, /swings to goblet squats to two-hand floor presses/);
-  const flows = exercises.filter((exercise) => isContinuousTrainingExercise(exercise.exerciseName));
-  const { formatExerciseDose } = loadTypescriptModule("src/lib/workout-prescription.ts");
-  assert.equal(flows.length, 1);
-  assert.equal(flows[0].exerciseName, KETTLEBELL_FLOWS.fridayWarrior);
-  for (const flow of flows) {
-    assert.deepEqual([flow.sets, flow.restSeconds, flow.exerciseType, flow.supersetGroup], [1, 0, "TIMED", null]);
-    assert.equal(formatExerciseDose(flow), flow.reps);
-  }
+  assert.equal(friday.at(-1).exerciseName, "Kettlebell Farmer Walk");
+  assert.ok(exercises.every((exercise) => !isContinuousTrainingExercise(exercise.exerciseName)));
+  assert.doesNotMatch(JSON.stringify(workoutPlan.DEFAULT_WORKOUT_PLAN), /warrior flow/i);
   const saturday = day(6).exercises;
   assert.deepEqual(exerciseNames(6), [
     "Machine Glute Kickback",
@@ -429,16 +421,19 @@ test("nutrition remains removed from navigation and tracker routes", () => {
   const navLabels = Array.from(navItemsSource.matchAll(/label: "([^"]+)"/g), (match) => match[1]);
   assert.deepEqual(navLabels, [
     "Dashboard",
+    "Training",
+    "Weekly plan",
+    "History",
+    "Analytics",
     "Mobility",
     "Flexibility & Balance",
-    "Training",
     "Steps",
     "Weight",
     "Settings",
   ]);
   assert.doesNotMatch(navItemsSource, /Nutrition|\/nutrition/);
   assert.match(desktopSidebarSource, /NAV_ITEMS\.map/);
-  assert.match(mobileHeaderSource, /NAV_ITEMS\.find/);
+  assert.match(mobileHeaderSource, /currentNavItem\(pathname\)/);
   assert.match(mobileHeaderSource, /NAV_ITEMS\.map/);
   assert.match(mobileHeaderSource, /SheetContent/);
   assert.doesNotMatch(appLayoutSource, /MobileNav/);

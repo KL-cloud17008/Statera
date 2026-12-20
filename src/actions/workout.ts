@@ -10,6 +10,7 @@ import {
   isOptionalPlanExercise,
   isSaturdayPumpFromLegacySunday,
   SATURDAY_ACCESSORY_TITLE,
+  UPPER_ACCESSORY_TITLE,
 } from "@/lib/default-workout-plan";
 import {
   buildOneOffPlanPreview,
@@ -30,7 +31,7 @@ import {
   type WorkoutSessionMeta,
 } from "@/lib/workout-session-meta";
 import { createDefaultWorkoutPlans, ensureDefaultWorkoutPlans } from "@/lib/workout-plan-seed";
-import { isAtHomePrimerExerciseName, isLoggableTrainingExercise } from "@/lib/training-session";
+import { isAtHomePrimerExerciseName, isLoggableTrainingExercise, KETTLEBELL_FLOWS } from "@/lib/training-session";
 import { WORKOUT_LOAD_UNIT, poundsToKg, workoutLoadToKg } from "@/lib/units";
 import type { WorkoutTemplateExercise } from "@/lib/exercise-library";
 import { withWorkoutTransaction } from "@/lib/workout-transaction";
@@ -139,13 +140,20 @@ function completedSessionMatchesCurrentPlan(
     return true;
   }
 
-  // Schedule guidance changed in v31. Keep completed days when the actual
-  // prescription (including optional status) is identical.
-  if (!session.workoutPlan || meta?.planTemplateVersion !== "six-day-sun-fri-v30") return false;
-  const prescriptionHash = (day: PlanStatusMatch) => getWorkoutPlanContentHash({
-    ...day,
-    exercises: day.exercises.map((ex) => ({ ...ex, cues: isOptionalPlanExercise(ex) ? "Optional" : null })),
-  });
+  // A guidance edit or the retired Friday finisher must not reopen a finished workout.
+  if (!session.workoutPlan ||
+      !["six-day-sun-fri-v30", "six-day-mon-sat-v31"].includes(meta?.planTemplateVersion ?? "")) return false;
+  const prescriptionHash = (day: PlanStatusMatch) => {
+    const previousFriday = day.dayOfWeek === 5 &&
+      day.sessionName === "Upper C — Chest, rear delts, glutes, carries and warrior flow";
+    return getWorkoutPlanContentHash({
+      ...day,
+      sessionName: previousFriday ? UPPER_ACCESSORY_TITLE : day.sessionName,
+      exercises: day.exercises
+        .filter((ex) => !previousFriday || ex.exerciseName !== KETTLEBELL_FLOWS.fridayWarrior)
+        .map((ex) => ({ ...ex, cues: isOptionalPlanExercise(ex) ? "Optional" : null })),
+    });
+  };
   return prescriptionHash(session.workoutPlan) === prescriptionHash(plan);
 }
 
@@ -330,11 +338,15 @@ export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
     },
   });
   const matched = existingPlans.find((candidate) => getWorkoutPlanContentHash(candidate) === targetHash);
+  // A completed one-off stays linked to its original record after a plan revision.
+  const finished = await prisma.workoutSession.findMany({
+    where: { userId, trainingDate: currentTrainingDate, completed: true },
+    select: { id: true, notes: true, workoutPlanId: true },
+  });
+  const completed = finished.find((session) =>
+    session.workoutPlanId === matched?.id || parseWorkoutSessionMeta(session.notes)?.oneOffDate === dateStr
+  );
   if (matched) {
-    const completed = await prisma.workoutSession.findFirst({
-      where: { userId, workoutPlanId: matched.id, trainingDate: currentTrainingDate, completed: true },
-      select: { id: true },
-    });
     return {
       ...matched,
       completedSessionId: completed?.id,
@@ -346,7 +358,7 @@ export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
   return preview
     ? {
         ...preview,
-        completedSessionId: undefined,
+        completedSessionId: completed?.id,
         exercises: preview.exercises.filter(isLoggableTrainingExercise),
       }
     : null;

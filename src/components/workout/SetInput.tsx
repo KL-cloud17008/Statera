@@ -372,7 +372,7 @@ export function SetInput({
       }}
       aria-busy={pending}
     >
-      {showPrevious ? (
+      {showPrevious && (previous || prefill) ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
           <div className="flex flex-wrap items-center gap-2 text-caption text-secondary">
             {previous ? (
@@ -400,7 +400,7 @@ export function SetInput({
                 ) : null}
               </>
             ) : (
-              <span>No previous result</span>
+              <span>{prefill ? `Set ${setNumber - 1} · ${formatPerformance(prefill, timed)}` : null}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -751,6 +751,7 @@ export function SetInput({
         aria-live="polite"
         className={cn(
           "rounded-control text-caption transition-colors duration-(--duration-base) ease-(--ease-out) motion-reduce:transition-none",
+          statusText === "Ready to log" && !storageUnavailable && "sr-only",
           error || draft?.status === "error"
             ? "text-ember"
             : justSaved
@@ -805,7 +806,7 @@ export function SetInput({
           Edit queued set
         </Button>
       ) : (
-        <div className="flex items-center gap-3">
+        <div className="set-actions flex items-center gap-3">
           {!isFinisher && !showNotes && !note ? (
             <Button type="button" variant="link" className="min-h-12 text-caption" disabled={pending || disabled} onClick={() => setShowNotes(true)}>
               Add note

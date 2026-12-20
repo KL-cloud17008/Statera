@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, LogOut, Moon, Search, Sun } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { BrandMark } from "@/components/layout/BrandMark";
-import { NAV_ITEMS } from "@/components/layout/nav-items";
+import { currentNavItem, NAV_ITEMS } from "@/components/layout/nav-items";
 import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/layout/command-events";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { cn } from "@/lib/utils";
@@ -19,25 +19,25 @@ export type OpenSessionIndicator = {
 } | null;
 
 const SECTION_HEADINGS: Record<string, string> = {
-  "/": "Overview",
-  "/mobility": "Training & Movement",
-  "/steps": "Daily Ledger",
-  "/settings": "System",
+  "/workout": "Workouts",
+  "/mobility": "Daily log",
+  "/settings": "Account",
 };
 
 export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessionIndicator }) {
   const pathname = usePathname();
+  const activeItem = currentNavItem(pathname);
   const { resolvedTheme, toggleTheme } = useTheme();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-rule bg-raised md:flex">
+    <aside className="app-rail fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-rule bg-raised md:flex">
       <Link
         href="/"
         className="flex h-20 shrink-0 items-center gap-3 border-b border-rule px-5 text-primary transition-colors hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         aria-label="Athanor — dashboard"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center bg-ink text-ink-text">
-          <BrandMark className="size-4 shrink-0" />
+        <span className="app-symbol">
+          <BrandMark className="size-7" />
         </span>
         <span className="min-w-0">
           <span className="block truncate font-display text-xl font-semibold leading-none tracking-tight">Athanor</span>
@@ -54,7 +54,7 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
         >
           <span className="flex items-center gap-2">
             <Search className="size-3.5 shrink-0 text-tertiary" aria-hidden />
-            <span>Quick jump</span>
+                <span>Search</span>
           </span>
           <kbd className="rounded-control border border-rule bg-raised px-1.5 py-0.5 font-mono text-[11px] text-tertiary">
             Ctrl K
@@ -65,8 +65,7 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
       <nav aria-label="Primary" className="navigation-index flex-1 overflow-y-auto py-4">
         <ul className="space-y-0.5">
           {NAV_ITEMS.map((item, index) => {
-            const isActive =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const isActive = item === activeItem;
             const heading = SECTION_HEADINGS[item.href];
             return (
               <li key={item.href}>
@@ -87,8 +86,8 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
                       : "border-l-transparent text-secondary hover:bg-sunken hover:text-primary"
                   )}
                 >
-                  <span className="min-w-0 flex-1 truncate leading-snug">{item.label}</span>
-                  <span aria-hidden="true" className="nav-number tabular-nums">{String(index + 1).padStart(2, "0")}</span>
+                  <item.icon size={18} strokeWidth={1.8} aria-hidden />
+                  <span className="min-w-0 flex-1 leading-snug">{item.label}</span>
                 </Link>
               </li>
             );

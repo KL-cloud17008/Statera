@@ -22,7 +22,7 @@ export const TRAINING_DAY_LABELS: Record<number, string> = {
   2: "Tuesday • Upper A — Chest press, pulldowns, row, delts and abs",
   3: "Wednesday • Lower B — Bulgarian split squat, squat, glutes and biceps",
   4: "Thursday • Upper B — Incline chest press, T-bar row, arms, side delts and abs",
-  5: "Friday • Upper C — Chest, rear delts, glutes, carries and warrior flow",
+  5: "Friday • Upper C — Chest, rear delts, glutes and carries",
   6: "Saturday • Weak-point pump: glutes, abs and forearms",
 };
 

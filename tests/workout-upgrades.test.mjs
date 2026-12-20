@@ -197,7 +197,7 @@ test("training analytics counts timed continuous flows separately from working s
 
   assert.equal(report.plannedWeeklyWorkingSets, 124);
   assert.equal(report.plannedWeeklyOptionalSets, 0);
-  assert.equal(report.plannedWeeklyFlows, 1);
+  assert.equal(report.plannedWeeklyFlows, 0);
   assert.deepEqual(Array.from(report.byDay, (d) => d.dayOfWeek), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(Array.from(report.byDay, (d) => d.plannedWorkingSets), [20, 23, 21, 24, 18, 18]);
 

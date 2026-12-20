@@ -15,8 +15,8 @@ import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibili
 import type { TrainingAnalyticsReport } from "@/lib/training-analytics";
 import { cn } from "@/lib/utils";
 
-const WEEK_COLS = "minmax(0,1.2fr) minmax(0,1fr) minmax(0,0.8fr)";
-const WEEK_COLS_MD = "minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,0.8fr) minmax(0,1fr)";
+const WEEK_COLS = "minmax(0,1.2fr) minmax(0,1fr) auto";
+const WEEK_COLS_MD = "minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,1fr)";
 
 const MUSCLE_COLS = "minmax(0,1.3fr) auto auto";
 const DAY_COLS = "minmax(0,1.4fr) auto auto";
@@ -63,7 +63,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
       <PageTitle
         eyebrow="Training Intelligence"
         title="Training analytics"
-        lead={`Comparing logged workouts against your ${report.plannedWeeklyWorkingSets}-set${report.plannedWeeklyOptionalSets > 0 ? ` (+${report.plannedWeeklyOptionalSets} optional)` : ""} + ${report.plannedWeeklyFlows}-flow weekly programme over the last 6 weeks.`}
+        lead={`Your last six weeks against a weekly target of ${report.plannedWeeklyWorkingSets} working sets and carry rounds.`}
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="secondary" size="sm">
@@ -256,19 +256,13 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         <>
 
       <Section className="mt-2">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Figure
             label="Current week sets"
             size="lg"
             tone="accent"
             value={`${currentWeek?.completedWorkingSets ?? 0} / ${report.plannedWeeklyWorkingSets}`}
             detail="Working sets & carry rounds"
-          />
-          <Figure
-            label="Continuous flows"
-            size="lg"
-            value={`${currentWeek?.completedFlows ?? 0} / ${report.plannedWeeklyFlows}`}
-            detail="Tracked separately from sets"
           />
           <Figure
             label="6-wk adherence"
@@ -289,9 +283,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         title="Weekly volume & compliance (6 weeks)"
         action={
           <span className="text-caption text-tertiary">
-            Target: {report.plannedWeeklyWorkingSets} sets
-            {report.plannedWeeklyOptionalSets > 0 ? ` (+${report.plannedWeeklyOptionalSets} opt)` : ""} +{" "}
-            {report.plannedWeeklyFlows} flow / wk
+            {report.plannedWeeklyWorkingSets} sets per week
           </span>
         }
       >
@@ -314,9 +306,6 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                   />
                 </div>
                 <span className="text-[11px] font-medium text-secondary">{week.weekLabel}</span>
-                <span className="num text-[10px] text-tertiary">
-                  {week.completedFlows}/{week.plannedFlows} flow
-                </span>
               </div>
             );
           })}
@@ -330,22 +319,21 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
             <>
               <span>Week starting</span>
               <span className="text-right">Working sets</span>
-              <span className="text-right">Flows</span>
-              <span className="hidden text-right md:block">Sessions</span>
+              <span className="text-right">Sessions</span>
               <span className="hidden text-right md:block">Tonnage</span>
             </>
           }
         >
           {[...report.weeks].reverse().map((week) => (
             <Row key={week.weekStart} columns={WEEK_COLS} mdColumns={WEEK_COLS_MD}>
-              <span className="font-medium text-primary">{week.weekLabel}</span>
+              <span className="font-medium text-primary">
+                {week.weekLabel}
+                {week.completedFlows > 0 ? <Sub className="block">{week.completedFlows} timed {week.completedFlows === 1 ? "flow" : "flows"} logged</Sub> : null}
+              </span>
               <Num tone={week.completedWorkingSets >= week.plannedWorkingSets ? "accent" : "primary"}>
                 {week.completedWorkingSets} / {week.plannedWorkingSets}
               </Num>
               <Num tone="secondary">
-                {week.completedFlows} / {week.plannedFlows}
-              </Num>
-              <Num tone="secondary" className="hidden md:block">
                 {week.completedSessions} / {week.plannedSessions}
               </Num>
               <Num tone="secondary" className="hidden md:block">

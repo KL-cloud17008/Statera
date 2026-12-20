@@ -11,7 +11,6 @@ import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
 import { RestSaunaCheckInButton } from "./RestSaunaCheckInButton";
 import { WeeklyCatchUpBuilder } from "./WeeklyCatchUpBuilder";
-import { WorkoutPlanResetButton } from "./WorkoutPlanResetButton";
 import { OfflineWorkoutControls } from "./OfflineWorkout";
 import type { ActiveWorkout } from "@/lib/offline-workout";
 import type { WeeklyCatchUpReport } from "@/lib/weekly-catch-up";
@@ -86,49 +85,31 @@ export function WorkoutPageClient({
       {/* WorkoutDayPreview prints its own masthead, so the page-level title is
           suppressed in that branch rather than printing two. */}
       {activeSession ? (
-        <header className="border-b border-rule pb-3">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">Training</h1>
-            <nav aria-label="Training views" className="flex items-center gap-4 text-caption font-medium text-secondary">
-              <Link href="/workout/analytics" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Analytics</Link>
-              <Link href="/workout/history" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">History</Link>
-              <Link href="/workout/plan" className="inline-flex min-h-12 items-center underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Full plan</Link>
-            </nav>
+        <header className="live-heading">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight">{activeSession.sessionName.split(" — ")[0]}</h1>
+            <p className="text-caption leading-snug text-secondary">{activeSession.sessionName.split(" — ").slice(1).join(" — ") || "Training in progress"}</p>
           </div>
-          <p className="text-caption leading-relaxed text-secondary">{activeSession.sessionName}</p>
+          <nav aria-label="Training views" className="view-links">
+            <Link href="/workout/analytics" aria-label="Analytics"><BarChart3 size={17} aria-hidden /><span>Analytics</span></Link>
+            <Link href="/workout/history" aria-label="History"><History size={17} aria-hidden /><span>History</span></Link>
+            <Link href="/workout/plan" aria-label="Full plan"><ClipboardList size={17} aria-hidden /><span>Full plan</span></Link>
+          </nav>
+          <OfflineWorkoutControls accountId={offlineAccountId} session={activeSession} backPainGateActive={backPainGateActive} footPainGateActive={footPainGateActive} />
         </header>
       ) : todayPlan ? null : (
         <PageTitle
-          eyebrow={dayGuidance?.eyebrow ?? "Training"}
-          title={
-            dayGuidance ? dayGuidance.title : "Custom training"
-          }
-          lead={
-            dayGuidance ? dayGuidance.description : "Build or reuse a focused session."
-          }
+          title={dayGuidance ? "Training" : "Custom training"}
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              <WorkoutPlanResetButton />
-              <Button asChild variant="secondary" size="sm">
-                <Link href="/workout/history">
-                  <History className="size-4" />
-                  History
-                </Link>
-              </Button>
-              <Button asChild variant="secondary" size="sm">
-                <Link href="/workout/plan">
-                  <ClipboardList className="size-4" />
-                  Full plan
-                </Link>
-              </Button>
-            </div>
+            <nav className="view-links" aria-label="Training views">
+              <Link href="/workout/history"><History size={16} aria-hidden /> History</Link>
+              <Link href="/workout/plan"><ClipboardList size={16} aria-hidden /> Full plan</Link>
+            </nav>
           }
         />
       )}
 
-      {!activeSession ? trainingTools : null}
-
-      <OfflineWorkoutControls accountId={offlineAccountId} session={activeSession} backPainGateActive={backPainGateActive} footPainGateActive={footPainGateActive} />
+      {!activeSession ? <OfflineWorkoutControls accountId={offlineAccountId} session={null} backPainGateActive={backPainGateActive} footPainGateActive={footPainGateActive} /> : null}
 
       {backPainGateActive ? (
         <Notice className="mt-6">
@@ -168,6 +149,7 @@ export function WorkoutPageClient({
             dayOfWeek={todayPlan.dayOfWeek ?? trainingDayOfWeek}
             backPainGateActive={backPainGateActive}
           />
+          {trainingTools}
           {hasCatchUpDeficits && catchUpReport ? (
             <Section>
               <details className="group">
@@ -202,41 +184,19 @@ export function WorkoutPageClient({
         </>
       ) : dayGuidance ? (
         <>
-          <section
-            aria-label="Rest and recovery summary"
-            data-tone="recovery"
-            className="command-surface mt-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-tertiary">
-              <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-accent">
-                <Flame className="size-3.5" aria-hidden />
-                {dayGuidance.eyebrow}
-              </span>
-              <span className="rounded-pill border border-command-line bg-raised px-2.5 py-0.5 text-[11px] font-medium text-secondary">
-                Zero lifting · Optional sauna
-              </span>
-            </div>
-            <h2 className="mt-3 text-xl font-semibold tracking-tight text-primary">{dayGuidance.title}</h2>
-            <p className="mt-1.5 text-body text-secondary">{dayGuidance.description}</p>
-
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+          <section aria-label="Rest and recovery summary" className="session-banner rest-banner">
+            <p className="session-kicker"><Flame size={16} aria-hidden />Rest day</p>
+            <h2>{dayGuidance.title}</h2>
+            <p className="session-summary">{dayGuidance.description}</p>
+            <div className="session-actions">
               <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />
-              <Button asChild variant="secondary" className="min-h-11">
-                <Link href="/mobility#session">
-                  Optional gentle mobility
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            </div>
-
-            <div className="ledger-rows mt-5 border-t border-command-line">
-              {dayGuidance.details.map((detail) => (
-                <p key={detail} className="py-3 text-row text-secondary">
-                  {detail}
-                </p>
-              ))}
+              <Link href="/mobility#session" className="session-companion">
+                Gentle mobility <ArrowRight size={16} aria-hidden />
+              </Link>
             </div>
           </section>
+          <p className="my-4 text-row text-secondary">{dayGuidance.details.at(-1)}</p>
+          {trainingTools}
 
           {nextTrainingDay && nextTrainingStats ? (
             <Section
@@ -293,7 +253,8 @@ export function WorkoutPageClient({
         </>
       ) : (
         <Section className="mt-6">
-          <p className="text-body text-secondary">
+          {trainingTools}
+          <p className="mt-4 text-body text-secondary">
             No programmed session is queued. Use templates or compose a working session.
           </p>
           <div className="mt-6">

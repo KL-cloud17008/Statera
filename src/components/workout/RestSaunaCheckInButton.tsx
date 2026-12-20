@@ -73,7 +73,7 @@ export function RestSaunaCheckInButton({
       ) : (
         <Flame className="size-4 text-accent" aria-hidden />
       )}
-      {pending ? "Logging…" : "1-tap sauna / recovery check-in"}
+      {pending ? "Logging…" : "Log sauna or recovery"}
     </Button>
   );
 }

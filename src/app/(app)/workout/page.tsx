@@ -15,7 +15,7 @@ import {
 } from "@/actions/workout";
 import { WorkoutPageClient } from "@/components/workout/WorkoutPageClient";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
-import { isAtHomePrimerExerciseName, isLoggableTrainingExercise } from "@/lib/training-session";
+import { isAtHomePrimerExerciseName, isLoggableTrainingExercise, KETTLEBELL_FLOWS } from "@/lib/training-session";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
 
 export const metadata: Metadata = {
@@ -82,7 +82,10 @@ export default async function WorkoutPage() {
         exerciseType: "WORKING",
       })) ??
       []
-    ).filter(isLoggableTrainingExercise);
+    ).filter(isLoggableTrainingExercise).filter((exercise) =>
+      !meta?.oneOffDate || exercise.exerciseName !== KETTLEBELL_FLOWS.fridayWarrior ||
+      openSession.sets.some((set) => set.exerciseName === exercise.exerciseName)
+    );
 
     const previousSets = openSession.workoutPlanId
       ? await getPreviousSessionSets(user.id, openSession.workoutPlanId)

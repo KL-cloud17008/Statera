@@ -2277,7 +2277,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     sessionTitle: "Upper C & carries primer",
     totalDuration: "10-14 min",
     todayPurpose:
-      "Prepare your chest, shoulders, hips and feet for Friday's Upper C, glute, farmer walk and optional warrior flow session.",
+      "Prepare your chest, shoulders, hips and feet for Friday's Upper C session and farmer walks.",
     previousDayReason:
       "After Thursday Upper B, warm up shoulders, hips and ankles cleanly before pec deck, cable chest press, glutes and carries.",
     adaptationNote:
@@ -2285,7 +2285,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     completionSummary: "Done means shoulders, hips and feet feel steady with easy breathing.",
     logType: "PRE_WORKOUT",
     focus: [
-      { label: "Training match", value: "Upper C setup", note: "Pec deck pair, high-to-low cable press, glutes, triceps, 3 farmer walk rounds and optional warrior flow." },
+      { label: "Training match", value: "Upper C setup", note: "Pec deck pair, high-to-low cable press, glutes, triceps and 3 farmer walk rounds." },
       { label: "Foot rule", value: "Steady gait", note: "Short, easy steps before loading carries." },
       { label: "Feel target", value: "Fresh", note: "Finish the primer with quiet breathing." },
     ],
@@ -2640,7 +2640,7 @@ export function getMobilityProgramForSession(
       focus: [
         { label: "Training match", value: "Chest, shoulders & arms", note: "Cable press, lateral raises, triceps work and hammer curls." },
         { label: "Hip work", value: "Abduction", note: "Keep your pelvis steady and control the return." },
-        { label: "Optional work", value: "If time permits", note: "External rotation, Pallof press and Warrior Flow." },
+        { label: "Optional work", value: "If time permits", note: "External rotations and Pallof presses." },
       ],
     };
   }

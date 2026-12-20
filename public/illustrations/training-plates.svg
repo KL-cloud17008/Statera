@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 420 360" fill="none">
+  <defs>
+    <linearGradient id="edge" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#b2c5b3"/><stop offset=".09" stop-color="#526d65"/><stop offset=".26" stop-color="#1f3632"/>
+      <stop offset=".75" stop-color="#0c1b18"/><stop offset="1" stop-color="#477167"/>
+    </linearGradient>
+    <linearGradient id="rubber" x2=".7" y2="1">
+      <stop stop-color="#68817a"/><stop offset=".38" stop-color="#344f4a"/><stop offset="1" stop-color="#142922"/>
+    </linearGradient>
+    <linearGradient id="iron" x2="0" y2="1">
+      <stop stop-color="#fbd4a0"/><stop offset=".14" stop-color="#ce6340"/><stop offset=".53" stop-color="#71332a"/><stop offset=".93" stop-color="#4f261c"/><stop offset="1" stop-color="#ec8a51"/>
+    </linearGradient>
+    <linearGradient id="paint" x1="0" x2=".74" y1="0" y2=".94">
+      <stop stop-color="#ffd299"/><stop offset=".22" stop-color="#ffac6d"/><stop offset=".7" stop-color="#eb7443"/><stop offset="1" stop-color="#ad472a"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#516863"/><stop offset=".13" stop-color="#dee4d1"/><stop offset=".27" stop-color="#faf0d3"/>
+      <stop offset=".38" stop-color="#7d958e"/><stop offset=".5" stop-color="#4e6961"/><stop offset=".8" stop-color="#122925"/>
+      <stop offset=".96" stop-color="#899988"/><stop offset="1" stop-color="#344441"/>
+    </linearGradient>
+    <pattern id="grooves" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0V4" stroke="#182b25" opacity=".32"/></pattern>
+    <pattern id="stripe" width="6" height="6" patternTransform="rotate(34)" patternUnits="userSpaceOnUse"><path d="M0 0V6" stroke="#402319" stroke-width="2" opacity=".25"/></pattern>
+    <g id="back">
+      <path d="M0-157A111 157 0 1 0 0 157H26V-157Z" fill="url(#edge)" stroke="#0e211e" stroke-width="2"/>
+      <ellipse cx="26" rx="111" ry="157" fill="url(#rubber)" stroke="#96aa95" stroke-width="1.4"/>
+      <ellipse cx="26" rx="102" ry="146" stroke="#10201b" stroke-width="6"/>
+    </g>
+    <path id="top" d="M-103 0A103 103 0 0 1 103 0"/>
+    <path id="bottom" d="M-127 0A127 127 0 0 0 127 0"/>
+    <g id="bolts">
+      <circle cy="122" r="5" fill="#723222"/><circle cy="120" r="4" fill="#351e19"/>
+      <path d="M-23 116h9m28 0h9" stroke="#81412d" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g stroke="#91b2a4" opacity=".22">
+    <circle cx="252" cy="189" r="184"/><circle cx="252" cy="189" r="200" stroke-dasharray="1 7" stroke-width="7"/>
+    <path d="M24 244 412 140M49 88h16m-8-8v16M354 320h16m-8-8v16"/>
+  </g>
+  <g transform="translate(167,207) rotate(-18)">
+    <use xlink:href="#back"/><use xlink:href="#back" x="33"/>
+    <path d="M71-157A111 157 0 1 0 71 157H109V-157Z" fill="url(#iron)" stroke="#542d22" stroke-width="2"/>
+    <path d="M77-157A111 157 0 1 0 77 157H109V-157Z" fill="url(#stripe)"/>
+    <g transform="translate(109) scale(.71,1)">
+      <circle r="157" fill="url(#paint)" stroke="#ffd297" stroke-width="2"/>
+      <circle r="147" stroke="#793527" stroke-width="3"/>
+      <circle r="143" stroke="#ffbd80" stroke-width="2"/>
+      <circle r="90" fill="#9f4329" stroke="#ffd596" stroke-width="3"/>
+      <circle r="82" fill="url(#paint)" stroke="#703320" stroke-width="3"/>
+      <circle r="66" stroke="#91391f" stroke-width="2" stroke-dasharray="1 5"/>
+      <g fill="#54281e" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle">
+        <text font-size="31" letter-spacing="4"><textPath xlink:href="#top" startOffset="50%">ATHANOR</textPath></text>
+        <text font-size="29" letter-spacing="4"><textPath xlink:href="#bottom" startOffset="50%">20 KG</textPath></text>
+      </g>
+      <use xlink:href="#bolts" transform="rotate(44)"/><use xlink:href="#bolts" transform="rotate(-44)"/>
+      <use xlink:href="#bolts" transform="rotate(110)"/><use xlink:href="#bolts" transform="rotate(-110)"/>
+      <circle r="53" fill="#381e16" stroke="#9e4729" stroke-width="5"/>
+      <circle r="41" fill="url(#steel)" stroke="#f4ce92" stroke-width="3"/>
+    </g>
+    <path d="M111-30a21 30 0 0 0 0 60h180v-60Z" fill="url(#steel)" stroke="#11221f" stroke-width="2"/>
+    <path d="M125-30a21 30 0 0 0 0 60h160v-60Z" fill="url(#grooves)"/>
+  </g>
+</svg>

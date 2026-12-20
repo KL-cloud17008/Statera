@@ -611,6 +611,11 @@ test("v30 Friday and the Sunday pump done Saturday still link to their completed
   const f = fixture({ now: "2026-12-20T13:00:00Z" });
   const friday = f.state.plans.find((day) => day.dayOfWeek === 5);
   const carry = friday.exercises.find((exercise) => exercise.exerciseName === "Kettlebell Farmer Walk");
+  friday.sessionName = "Upper C — Chest, rear delts, glutes, carries and warrior flow";
+  friday.exercises.push({
+    ...carry, id: "retired", exerciseName: "Kettlebell Warrior Flow", optional: true,
+    sets: 1, reps: "Up to 5 min · self-paced", restSeconds: 0, sortOrder: 7,
+  });
   carry.cues = "Placed Friday right before Saturday rest so grip and CNS recover cleanly. " + carry.cues;
   const pump = installV30SundayPump(f);
   const completed = (plan, date) => {
@@ -1051,6 +1056,31 @@ test("rotated plans authorize recovered drafts only from the owned old exercise 
  assert.ok((await f.actions.logSet(f.form(session.id,{exerciseName:"Foreign injected exercise"}))).error);
 });
 
+test("an earlier one-off stays resumable and linked to history when its optional finisher is retired", async () => {
+  const f = fixture({ now: "2026-12-20T15:00:00Z" });
+  const preview = await f.actions.getTodaysPlan("owner");
+  const { sessionId } = await f.actions.startWorkoutSession(preview.id);
+  const session = f.state.sessions.find((s) => s.id === sessionId);
+  const plan = f.state.plans.find((p) => p.id === session.workoutPlanId);
+  plan.exercises.push({
+    ...plan.exercises.at(-1), id: "old-flow", exerciseName: "Kettlebell Warrior Flow",
+    exerciseType: "TIMED", sets: 1, restSeconds: 0, reps: "Up to 5 min · self-paced", sortOrder: 7,
+  });
+  session.notes = JSON.stringify({
+    ...JSON.parse(session.notes), planTemplateVersion: "six-day-mon-sat-v31",
+    planContentHash: f.load("src/lib/workout-plan-version.ts").getWorkoutPlanContentHash(plan),
+  });
+  const open = await f.actions.getSessionWithSets(sessionId);
+  assert.ok(f.load("src/lib/workout-session-state.ts").isCurrentPlanBackedWorkoutSession(open));
+  session.completed = true;
+  const snapshot = copy(f.state.sessions);
+  const current = await f.actions.getTodaysPlan("owner");
+  assert.equal(current.completedSessionId, sessionId);
+  assert.ok(!current.exercises.some((ex) => /Warrior Flow/.test(ex.exerciseName)));
+  assert.equal(plan.exercises.at(-1).exerciseName, "Kettlebell Warrior Flow");
+  assert.deepEqual(f.state.sessions, snapshot);
+});
+
 test("the Dec 20 one-off starts, resumes and finishes on local Sunday without altering the weekly plan", async () => {
   // New York is still on Sunday even though the server clock is already Monday UTC.
   const f = fixture({ now: "2026-12-21T04:00:00Z" });
@@ -1076,7 +1106,7 @@ test("the Dec 20 one-off starts, resumes and finishes on local Sunday without al
   assert.ok(f.load("src/lib/workout-session-state.ts").isCurrentPlanBackedWorkoutSession(open));
   const { isOptionalPlanExercise } = f.load("src/lib/default-workout-plan.ts");
   assert.deepEqual(open.workoutPlan.exercises.filter(isOptionalPlanExercise).map((ex) => ex.exerciseName), [
-    "Cable External Rotation", "Pallof Press", f.load("src/lib/training-session.ts").KETTLEBELL_FLOWS.fridayWarrior,
+    "Cable External Rotation", "Pallof Press",
   ]);
   const required = open.workoutPlan.exercises.filter((ex) => !isOptionalPlanExercise(ex));
   assert.equal(required.reduce((total, ex) => total + ex.sets, 0), 11);
@@ -1211,7 +1241,7 @@ test("the Dec 5 one-off keeps its history and yields to recurring Saturday train
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.status, "view");
   assert.equal(statuses.find((s) => s.dayOfWeek === 6)?.sessionId, started.sessionId);
 
-  // Friday 2026-12-11 resolves to Friday Upper C (8 exercises including optional Warrior Flow)
+  // Friday 2026-12-11 resolves to Friday Upper C (7 exercises ending with carries)
   const friDay = fixture({ now: "2026-12-11T14:00:00Z" });
   friDay.state.plans = copy(f.state.plans);
   friDay.state.sessions = copy(f.state.sessions);
@@ -1219,7 +1249,7 @@ test("the Dec 5 one-off keeps its history and yields to recurring Saturday train
   const friPlan = await friDay.actions.getTodaysPlan("owner");
   assert.ok(friPlan);
   assert.equal(friPlan.dayOfWeek, 5);
-  assert.equal(friPlan.exercises.length, 8);
+  assert.equal(friPlan.exercises.length, 7);
 
   // Sunday 2026-12-13 has no lifting plan.
   const sunDay = fixture({ now: "2026-12-13T14:00:00Z" });

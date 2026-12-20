@@ -90,7 +90,7 @@ function createEnv(sharedStorage = new Map()) {
   };
 }
 
-test("Saturday catch-up credits weekday swaps and variations and keeps the regular pump and optional flow separate", () => {
+test("Saturday catch-up credits weekday swaps and variations and does not suggest retired finishers", () => {
   const env = createEnv();
   const { computeWeeklyCatchUpReport, buildCatchUpWorkoutExercises } = env.catchUp;
   const { DEFAULT_WORKOUT_PLAN } = env.plan;
@@ -175,11 +175,8 @@ test("Saturday catch-up credits weekday swaps and variations and keeps the regul
   assert.ok(calf);
   assert.equal(calf.remainingSets, 1);
   assert.deepEqual(Array.from(calf.sourceDays), ["Mon"]);
-  // Unlogged Kettlebell Warrior Flow is listed separately in missedFlows, NOT in deficitExercises
   assert.equal(report.deficitExercises.some((e) => e.exerciseName === KETTLEBELL_FLOWS.fridayWarrior), false);
-  assert.equal(report.missedFlows.length, 1);
-  assert.equal(report.missedFlows[0].exerciseName, KETTLEBELL_FLOWS.fridayWarrior);
-  assert.equal(report.missedFlows[0].optional, true);
+  assert.equal(report.missedFlows.length, 0);
 
   // Total mandatory planned across Mon–Fri is 106 (20+23+21+24+18); logged = 19 (Mon) + 18 (Fri) = 37 -> 69 deficit sets
   assert.equal(report.totalPlannedSoFar, 106);
@@ -206,13 +203,11 @@ test("Saturday catch-up credits weekday swaps and variations and keeps the regul
   // Trimming and building one-off catch-up exercises works cleanly
   const trimmed = buildCatchUpWorkoutExercises(
     [{ ...calf, sets: 1 }],
-    [report.missedFlows[0]]
+    report.missedFlows
   );
-  assert.equal(trimmed.length, 2);
+  assert.equal(trimmed.length, 1);
   assert.equal(trimmed[0].name, "Seated Calf Raise");
   assert.equal(trimmed[0].sets, 1);
-  assert.equal(trimmed[1].name, KETTLEBELL_FLOWS.fridayWarrior);
-  assert.equal(trimmed[1].sets, 1);
 });
 
 test("Dec 20 makes up only the outstanding sets after a legacy Sunday pump logged Saturday", () => {
@@ -252,8 +247,7 @@ test("Dec 20 makes up only the outstanding sets after a legacy Sunday pump logge
   assert.equal(after.totalPlannedSoFar, 124);
   assert.equal(after.totalLoggedWorkingSets, 124);
   assert.equal(after.totalDeficitSets, 0);
-  assert.equal(after.missedFlows.length, 1);
-  assert.ok(after.missedFlows[0].optional);
+  assert.equal(after.missedFlows.length, 0);
 });
 
 test("mid-week catch-up only evaluates past training days and never counts Sunday rest as missed", () => {

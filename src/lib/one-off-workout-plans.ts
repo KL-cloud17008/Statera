@@ -262,10 +262,6 @@ export const SUNDAY_DEC_20_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
       "Optional anti-rotation work. Stand side-on to a light cable at chest height. Press forward without turning, pause, then return. Work both sides.",
       null, "ACCESSORY", true
     ),
-    catchUpExercise(
-      KETTLEBELL_FLOWS.fridayWarrior, 1, "Up to 5 min · self-paced", 0, "5-6",
-      "Optional finisher. Log the bell weight and total time once.", null, "TIMED", true
-    ),
   ],
 };
 
