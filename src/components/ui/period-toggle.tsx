@@ -16,7 +16,7 @@ export function PeriodToggle<T extends string>({
       role="group"
       aria-label="Chart period"
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-pill border border-rule bg-sunken p-0.5",
+        "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-control border border-rule bg-sunken p-0.5",
         className
       )}
     >
@@ -31,7 +31,7 @@ export function PeriodToggle<T extends string>({
             className={cn(
               /* Was bare `font-mono`, which gave mono glyphs but proportional
                  figures — `.num` is the one expression of that intent. */
-              "num min-h-11 rounded-pill px-3 text-label",
+              "num min-h-touch min-w-touch rounded-md px-3 text-caption font-medium",
               "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               /* The active chip is ink with paper text. The previous pairing

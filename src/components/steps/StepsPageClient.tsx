@@ -87,42 +87,42 @@ export function StepsPageClient({
               value={stats.todaySteps.toLocaleString()}
               detail={`${stepGoalSuspended ? "Rest day · no goal" : `of ${settings.stepGoal.toLocaleString()}`} · ${formatDistance(stats.todaySteps, settings.distanceUnit)}`}
             />
-            {!stepGoalSuspended ? (
+          </dl>
+          {!stepGoalSuspended ? (
+            <div
+              role="progressbar"
+              aria-label="Daily step goal"
+              aria-valuemin={0}
+              aria-valuemax={settings.stepGoal}
+              aria-valuenow={Math.min(stats.todaySteps, settings.stepGoal)}
+              className="mt-3 h-1.5 overflow-hidden rounded-pill bg-sunken"
+            >
               <div
-                role="progressbar"
-                aria-label="Daily step goal"
-                aria-valuemin={0}
-                aria-valuemax={settings.stepGoal}
-                aria-valuenow={Math.min(stats.todaySteps, settings.stepGoal)}
-                className="mt-3 h-1.5 overflow-hidden rounded-pill bg-sunken"
-              >
-                <div
-                  className="h-full bg-accent transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
-                  style={{ width: `${Math.min(100, (stats.todaySteps / settings.stepGoal) * 100)}%` }}
-                />
-              </div>
-            ) : null}
-            <div className="supporting-figures grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-              <Figure
-                label="Streak"
-                size="lg"
-                tone="accent"
-                value={stats.currentStreak.toLocaleString()}
-                detail="Consecutive goal days"
-              />
-              <Figure
-                label="7-day avg"
-                size="lg"
-                value={stats.sevenDayAverage.toLocaleString()}
-                detail={`${weeklyChange >= 0 ? "+" : ""}${weeklyChange.toLocaleString()} today vs 7 days ago`}
-              />
-              <Figure
-                label="Best day"
-                size="lg"
-                value={stats.bestDay?.steps?.toLocaleString() ?? "--"}
-                detail={stats.bestDay?.date ?? "No data yet"}
+                className="h-full bg-accent transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
+                style={{ width: `${Math.min(100, (stats.todaySteps / settings.stepGoal) * 100)}%` }}
               />
             </div>
+          ) : null}
+          <dl className="supporting-figures grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
+            <Figure
+              label="Streak"
+              size="lg"
+              tone="accent"
+              value={stats.currentStreak.toLocaleString()}
+              detail="Consecutive goal days"
+            />
+            <Figure
+              label="7-day avg"
+              size="lg"
+              value={stats.sevenDayAverage.toLocaleString()}
+              detail={`${weeklyChange >= 0 ? "+" : ""}${weeklyChange.toLocaleString()} today vs 7 days ago`}
+            />
+            <Figure
+              label="Best day"
+              size="lg"
+              value={stats.bestDay?.steps?.toLocaleString() ?? "--"}
+              detail={stats.bestDay?.date ?? "No data yet"}
+            />
           </dl>
         </Section>
 

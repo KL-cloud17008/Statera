@@ -73,6 +73,7 @@ export function WorkoutDayPreview({
       <div className="preview-layout">
         <div className="preview-start">
           <SessionBanner
+            completed={Boolean(plan.completedSessionId)}
             title={plan.sessionName}
             label={plan.completedSessionId ? "Session complete" : "Today's workout"}
             detail={muscleChips.join(" · ")}

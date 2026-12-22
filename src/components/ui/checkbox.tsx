@@ -13,7 +13,7 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "peer relative flex size-4 shrink-0 items-center justify-center rounded-control border border-control-border bg-raised text-on-accent",
+      "peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-control-border bg-raised text-on-accent",
       /* The box stays 16px so it reads as a checkbox in a dense ledger row,
          but the hit area is expanded to 44px. In the session cockpit this is
          the control that marks a set done, mid-workout, one-handed. */

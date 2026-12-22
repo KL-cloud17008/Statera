@@ -57,7 +57,7 @@ function DialogContent({
         className={cn(
           /* An opaque fill and the overlay shadow are load-bearing here: a
              modal without them renders as loose text over the page. */
-          "fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh_-_2rem)] w-[calc(100vw_-_1.5rem)] max-w-lg overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 gap-4 rounded-panel border border-rule bg-overlay p-6 text-primary shadow-overlay outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          "fixed left-1/2 top-1/2 z-50 grid grid-cols-1 max-h-[calc(100dvh_-_2rem)] w-[calc(100vw_-_1.5rem)] max-w-lg overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 gap-4 rounded-panel border border-rule bg-overlay p-4 text-primary sm:p-6 shadow-overlay outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
           className
         )}
         {...props}
@@ -98,7 +98,7 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex flex-col-reverse gap-3 sm:flex-row sm:justify-end", className)}
+      className={cn("flex flex-col-reverse flex-wrap gap-2 sm:flex-row sm:justify-end", className)}
       {...props}
     >
       {children}
@@ -121,7 +121,7 @@ function DialogTitle({
       /* Radix renders this as an h2, and the base stylesheet uppercases every
          h2–h6 as a section label. A dialog title is a sentence, so the
          transform has to be turned off explicitly. */
-      className={cn("text-body font-medium normal-case tracking-normal text-primary", className)}
+      className={cn("text-lg font-semibold leading-snug normal-case tracking-tight text-primary", className)}
       {...props}
     />
   );

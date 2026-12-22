@@ -7,6 +7,7 @@ import { DashboardQuickCheckIn } from "@/components/dashboard/DashboardQuickChec
 import { RestSaunaCheckInButton } from "@/components/workout/RestSaunaCheckInButton";
 import { WeeklyCatchUpBuilder } from "@/components/workout/WeeklyCatchUpBuilder";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
+import { prisma } from "@/lib/db";
 import { getDashboardLedgerBrief } from "@/lib/dashboard-brief";
 import { getTrainingDayOfWeek } from "@/lib/dates";
 import { getPlanDayForDate } from "@/lib/plan-preview";
@@ -33,6 +34,15 @@ export default async function DashboardPage() {
 
   const todayPain = painCheckIn?.date === ledgerBrief.todayDate ? painCheckIn : null;
   const hasOpenSession = workoutDayStatuses.some((d) => d.status === "resume");
+  // The weekly brief only includes finished sessions. Read just the saved
+  // targets for the plan being resumed, never a different open workout.
+  const sessionId = workoutDayStatuses.find((day) => day.status === "resume")?.sessionId;
+  const activeSets = sessionId
+    ? await prisma.sessionSet.findMany({
+        where: { workoutSessionId: sessionId, workoutSession: { userId: user.id, completed: false } },
+        select: { exerciseName: true, setNumber: true, planExercise: { select: { exerciseName: true } } },
+      })
+    : null;
   const isRestDayToday = getPlanDayForDate(ledgerBrief.todayDate, trainingDayOfWeek) == null;
   const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
   const showSundayCatchUp = Boolean(
@@ -46,6 +56,7 @@ export default async function DashboardPage() {
   return (
     <DashboardPageClient
       workoutDayStatuses={workoutDayStatuses}
+      activeSets={activeSets}
       mobilitySummary={{ completedTypes: todayMobilityLogs.map((log) => log.type) }}
       timezone={user.timezone}
       trainingDayOfWeek={trainingDayOfWeek}

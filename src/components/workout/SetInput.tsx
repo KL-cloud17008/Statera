@@ -365,7 +365,7 @@ export function SetInput({
 
   return (
     <form
-      className={cn("grid min-w-0 gap-4", className)}
+      className={cn("set-entry grid min-w-0 gap-4", className)}
       onSubmit={(event) => {
         event.preventDefault();
         void handleSave();
@@ -542,7 +542,7 @@ export function SetInput({
             className="h-14 min-w-0 px-3 text-xl font-medium tabular-nums"
           />
           {!isFinisher ? (
-            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={`${entryName} weight steppers`}>
+            <div className="grid grid-cols-2 gap-1" role="group" aria-label={`${entryName} weight steppers`}>
               <button
                 type="button"
                 disabled={pending || disabled || queued}
@@ -607,7 +607,7 @@ export function SetInput({
             className="h-14 min-w-0 px-3 text-xl font-medium tabular-nums"
           />
           {!isFinisher ? (
-            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={`${entryName} ${measurement} steppers`}>
+            <div className="grid grid-cols-2 gap-1" role="group" aria-label={`${entryName} ${measurement} steppers`}>
               <button
                 type="button"
                 disabled={pending || disabled || queued}
@@ -685,7 +685,7 @@ export function SetInput({
             type="button"
             onClick={() => setShowWarmup((curr) => !curr)}
             aria-expanded={showWarmup}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-control px-1.5 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
+            className="inline-flex min-h-touch items-center gap-1.5 rounded-control px-1.5 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
           >
             <Calculator className="size-3.5 text-tertiary" aria-hidden />
             Warm-up ramp &amp; plate math

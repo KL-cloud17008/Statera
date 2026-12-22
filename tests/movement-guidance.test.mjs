@@ -44,6 +44,33 @@ function dashboardProps(pain=null) {
     weightStats:{currentWeight:270,trend:'down'},workoutSummary:{weeklyVolume:8115,prevWeeklyVolume:7500,weeklySessions:1,hasCompletedWorkoutToday:false,lastWorkout:null},
     workoutDayStatuses:[{planId:'mon',dayOfWeek:1,status:'resume'}],mobilitySummary:{completedTypes:['POST_WORKOUT'],footFlareLogged:true},latestWeightDate:today,timezone:'America/New_York',trainingDayOfWeek:3,painCheckIn:pain==null?null:{date:today,footPain:pain,lowerBackPain:1} };
 }
+test("active dashboard progress counts saved plan slots once and separates weekly progress", () => {
+  const props = {
+    ...dashboardProps(),
+    trainingDayOfWeek: 0,
+    ledgerBrief: { todayDate: "2026-12-20", plannedWorkingSets: 124, completedWorkingSets: 62 },
+    workoutDayStatuses: [{ dayOfWeek: 0, status: "resume", sessionId: "active" }],
+    activeSets: [
+      { exerciseName: "High-to-Low Cable Chest Press", setNumber: 1 },
+      { exerciseName: "High-to-Low Cable Chest Press", setNumber: 1 },
+      { exerciseName: "Substitution", planExercise: { exerciseName: "High-to-Low Cable Chest Press" }, setNumber: 2 },
+      { exerciseName: "High-to-Low Cable Chest Press", setNumber: 3 },
+      { exerciseName: "Pallof Press", setNumber: 1 },
+    ],
+  };
+  const render = (overrides) => renderToStaticMarkup(React.createElement(DashboardPageClient, { ...props, ...overrides }));
+  const html = render({});
+  assert.match(html, /aria-valuetext="2 of 11 planned sets saved"/);
+  assert.match(html, /aria-valuenow="18"/);
+  assert.match(html, /aria-valuenow="50"/);
+  assert.match(html, /4 optional/);
+  assert.match(render({activeSets: []}), /aria-valuetext="0 of 11 planned sets saved"/);
+  assert.doesNotMatch(render({activeSets: null}), /Saved sets in this session/);
+  for (const status of ["view", "start"]) {
+    assert.doesNotMatch(render({workoutDayStatuses: [{ dayOfWeek: 0, status }]}), /Saved sets in this session|is-saved/);
+  }
+});
+
 test('dashboard shows training and matching mobility without weight or step summaries',()=>{
   for (const pain of [null,0,1,2]) {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,dashboardProps(pain)));

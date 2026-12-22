@@ -127,10 +127,10 @@ export function WeightStatsCards({ stats }: { stats: WeightStats }) {
             mdColumns={STAT_COLUMNS}
           >
             <span className="min-w-0">
-              <span className="block truncate text-secondary">{metric.label}</span>
+              <span className="block break-words text-secondary">{metric.label}</span>
               <Sub className="mt-0.5 block">{metric.hint}</Sub>
             </span>
-            <span className="hidden truncate text-tertiary md:block">{metric.hint}</span>
+            <span className="hidden break-words text-caption text-tertiary md:block">{metric.hint}</span>
             {metric.numeric === false ? (
               /* Right-aligned to hold the column edge, but sans — it is a
                  state, not a figure. */
@@ -161,7 +161,7 @@ export function WeightStatsCards({ stats }: { stats: WeightStats }) {
 }
 
 const STAT_COLUMNS_MOBILE = "minmax(0,1fr) minmax(0,8.5rem)";
-const STAT_COLUMNS = "minmax(0,14rem) minmax(0,1fr) minmax(0,11rem)";
+const STAT_COLUMNS = "minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.2fr)";
 
 function formatGoalDate(dateString: string) {
   return new Date(`${dateString}T00:00:00`).toLocaleDateString("en-US", {

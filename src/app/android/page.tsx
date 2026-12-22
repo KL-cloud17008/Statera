@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandMark } from "@/components/layout/BrandMark";
 import { Button } from "@/components/ui/button";
 import { PageTitle, Row, Rows, Section } from "@/components/ui/ledger";
 import { ANDROID_DOWNLOAD, ANDROID_STEP_CONNECTION } from "@/lib/android-app";
@@ -17,17 +18,18 @@ export default function AndroidPage() {
     .update(readFileSync(join(process.cwd(), "public", ANDROID_DOWNLOAD)))
     .digest("hex");
   return (
-    <main className="mx-auto min-h-dvh max-w-4xl px-5 py-8 sm:px-8 sm:py-12">
-      <Link href="/" className="mb-8 inline-block text-label text-secondary">
-        Athanor · Training ledger
+    <main className="android-guide mx-auto min-h-dvh max-w-3xl px-4 py-4 sm:px-8 sm:py-8">
+      <Link href="/" className="mb-5 inline-flex min-h-touch items-center gap-2 font-semibold tracking-tight">
+        <span className="app-symbol"><BrandMark className="size-6" /></span>
+        Athanor
       </Link>
-      <PageTitle title="Athanor for Android" lead="Your complete training ledger, on your phone." />
+      <PageTitle title="Athanor for Android" />
 
       <Section title="Install or update">
-        <p className="max-w-2xl text-secondary">
+        <p className="max-w-2xl text-row text-secondary">
           Training, Mobility, Flexibility &amp; Balance, Steps, Weight and Settings use the same account and records as the website.
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button asChild variant="primary">
             <a href={ANDROID_DOWNLOAD} download="athanor.apk">
               Download Athanor · Android
@@ -41,20 +43,20 @@ export default function AndroidPage() {
           Signed APK 1.3.0 · Android 9 or later · Personal APK installation
         </p>
         <details className="mt-2 text-caption text-secondary">
-          <summary className="cursor-pointer">Verify download (SHA-256)</summary>
+          <summary className="min-h-touch cursor-pointer py-3">Verify download (SHA-256)</summary>
           <code className="my-2 block select-all break-all">{sha256}</code>
-          <a href={`${ANDROID_DOWNLOAD}.sha256`} download className="underline underline-offset-4">
+          <a href={`${ANDROID_DOWNLOAD}.sha256`} download className="inline-flex min-h-touch items-center underline underline-offset-4">
             Download checksum
           </a>
         </details>
-        <ol className="mt-6 list-decimal space-y-3 pl-5 text-secondary">
+        <ol className="mt-2 list-decimal space-y-3 pl-5 text-row text-secondary">
           <li>Download the APK on your Android phone.</li>
           <li>Open the download and allow your browser to install it when Android asks.</li>
           <li>
             Open <strong className="font-medium text-primary">Athanor</strong> and sign in to your existing account if needed.
           </li>
         </ol>
-        <p className="mt-5 border-l-2 border-accent pl-4 text-caption text-secondary">
+        <p className="mt-4 rounded-control bg-sunken p-4 text-row text-secondary">
           Already have Athanor or Athanor Steps? Choose <strong>Update</strong> when Android asks. If Android refuses the update, stop and keep the current app installed. Uninstalling or clearing app data removes the saved pairing.
         </p>
       </Section>
@@ -63,7 +65,7 @@ export default function AndroidPage() {
         <Rows columns="minmax(0,1fr)">
           <Row columns="minmax(0,1fr)">
             <div>
-              <h3 className="font-medium">Correct a set while you train</h3>
+              <h3 className="font-semibold text-primary">Correct a set while you train</h3>
               <p className="mt-1 text-caption text-secondary">
                 Tap Edit last in the workout bar or tap any logged set under Session exercises. Save changes to return to your current set with your draft and rest timer intact.
               </p>
@@ -71,7 +73,7 @@ export default function AndroidPage() {
           </Row>
           <Row columns="minmax(0,1fr)">
             <div>
-              <h3 className="font-medium">Quick access</h3>
+              <h3 className="font-semibold text-primary">Quick access</h3>
               <p className="mt-1 text-caption text-secondary">
                 Press and hold the app icon for Training, Weight or Step connection. All other pages are in the app’s menu.
               </p>
@@ -79,7 +81,7 @@ export default function AndroidPage() {
           </Row>
           <Row columns="minmax(0,1fr)">
             <div>
-              <h3 className="font-medium">Connected to your website</h3>
+              <h3 className="font-semibold text-primary">Connected to your website</h3>
               <p className="mt-1 text-caption text-secondary">
                 The app opens the current Athanor website in a verified browser activity. Keep Chrome updated. An internet connection is needed to load pages and save records.
               </p>

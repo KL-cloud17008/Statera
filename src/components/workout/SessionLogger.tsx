@@ -1052,12 +1052,12 @@ export function SessionLogger({
 
       <div
         className={cn(
-          "live-progress sticky z-20 -mx-4 mb-3 space-y-2 border-b border-rule bg-raised/95 px-4 py-2 backdrop-blur-sm sm:static sm:mx-0 sm:border-b-0 sm:bg-transparent sm:p-0",
+          "live-progress sticky z-20 -mx-4 mb-3 space-y-2 border-b border-rule bg-raised px-4 py-2 sm:static sm:mx-0 sm:border-b-0 sm:bg-transparent sm:p-0",
           offlineMode ? "top-0" : "top-[calc(3.5rem+env(safe-area-inset-top))]"
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-secondary">
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="live-totals flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
               <span className="font-medium text-primary tabular-nums">
                 {effectiveConfirmedCount}/{effectiveTargets.length}
@@ -1066,12 +1066,13 @@ export function SessionLogger({
               {queued.length ? ` · ${queued.length} queued` : ""}
               {unsavedKeys.length ? ` · ${unsavedKeys.length} draft${unsavedKeys.length === 1 ? "" : "s"}` : ""}
             </span>
+            <span className="text-secondary tabular-nums">{pacingLabel}</span>
             {queued.length > 0 && online && !offlineMode ? (
               <button
                 type="button"
                 disabled={syncing || saving || pending !== null}
                 onClick={() => void syncQueuedSets()}
-                className="inline-flex min-h-7 items-center gap-1 rounded-pill border border-ember-line bg-ember-surface px-2 py-0.5 text-[11px] font-semibold text-ember hover:bg-raised disabled:opacity-60"
+                className="inline-flex min-h-touch items-center gap-1 rounded-control border border-ember-line bg-ember-surface px-2 py-0.5 text-[11px] font-semibold text-ember hover:bg-raised disabled:opacity-60"
               >
                 <CloudUpload className="size-3" aria-hidden />
                 {syncing ? "Syncing…" : "Sync now"}
@@ -1079,7 +1080,6 @@ export function SessionLogger({
             ) : null}
           </span>
           <div className="flex items-center gap-2">
-            <span className="tabular-nums text-primary">{pacingLabel}</span>
             {wakeLockSupported ? (
               <button
                 type="button"
@@ -1088,13 +1088,13 @@ export function SessionLogger({
                 title={wakeLockActive ? "Screen stays awake" : "Keep screen awake"}
                 onClick={() => setWakeLockWanted((curr) => !curr)}
                 className={cn(
-                  "inline-flex min-h-8 items-center gap-1 rounded-control border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                  "inline-flex min-h-touch min-w-touch items-center justify-center gap-1 rounded-control border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
                   wakeLockWanted
                     ? "border-accent/40 bg-accent-subtle text-accent"
                     : "border-rule bg-raised text-tertiary hover:bg-sunken hover:text-primary"
                 )}
               >
-                <Sun className="size-3" aria-hidden />
+                <Sun className="size-4" aria-hidden />
                 <span className="hidden sm:inline">{wakeLockWanted ? "Awake" : "Sleep"}</span>
               </button>
             ) : null}
@@ -1102,7 +1102,7 @@ export function SessionLogger({
               <button
                 type="button"
                 onClick={handleJumpToNextUnfinished}
-                className="inline-flex min-h-8 items-center gap-1 rounded-control border border-accent/40 bg-accent-subtle px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex min-h-touch items-center justify-center gap-1 rounded-control border border-rule bg-raised px-2 py-0.5 text-xs font-semibold text-accent hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <FastForward className="size-3" aria-hidden />
                 Next unfinished
@@ -1142,11 +1142,26 @@ export function SessionLogger({
         >
           {target && currentExercise ? (
             <FocusedSetPanel>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <a className="inline-flex min-h-10 items-center gap-1.5 rounded-control bg-accent-subtle px-2.5 text-caption font-medium text-accent hover:underline" href="#session-exercises">
+              <div className="-mt-1 mb-1 flex items-center justify-between gap-2">
+                <a className="inline-flex min-h-touch items-center gap-1.5 rounded-control text-caption font-medium text-accent hover:underline" href="#session-exercises">
                   Exercise {currentIndex + 1} of {loggableExercises.length}
                   <ChevronRight size={14} aria-hidden />
                 </a>
+                {!isEditingCurrentSetup && !currentExerciseSetupNote ? (
+                  <button
+                    type="button"
+                    title="Pin setup note"
+                    aria-label="Pin setup note"
+                    className="ml-auto inline-flex min-h-touch min-w-touch items-center justify-center gap-1 rounded-control text-caption text-secondary hover:bg-sunken"
+                    onClick={() => {
+                      setSetupNoteDraft("");
+                      setEditingSetupFor(currentExercise.exerciseName);
+                    }}
+                  >
+                    <Pin className="size-4" aria-hidden />
+                    <span className="hidden sm:inline">Pin setup note</span>
+                  </button>
+                ) : null}
                 <span className="text-caption font-medium tabular-nums text-primary">
                   {currentIsFlow
                     ? "Continuous flow"
@@ -1154,7 +1169,7 @@ export function SessionLogger({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl leading-tight font-semibold text-primary sm:text-2xl">{currentExercise.exerciseName}</h2>
+                <h2 className="text-xl leading-tight font-semibold tracking-tight text-primary sm:text-[1.375rem]">{currentExercise.exerciseName}</h2>
                 {currentIsOptional ? (
                   <span className="rounded-control border border-rule bg-sunken px-2 py-0.5 text-caption font-medium text-secondary">
                     Optional
@@ -1164,7 +1179,7 @@ export function SessionLogger({
               {currentExercise.swappedFrom ? (
                 <p className="mt-1 text-caption text-tertiary">Substituted from {currentExercise.swappedFrom}</p>
               ) : null}
-              <div className="mt-2">
+              <div className="mt-2 empty:hidden">
                 {isEditingCurrentSetup ? (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-control border border-accent/40 bg-sunken/70 p-2">
                     <Pin className="size-3.5 shrink-0 text-accent" aria-hidden />
@@ -1209,26 +1224,19 @@ export function SessionLogger({
                       <X className="size-3.5" />
                     </Button>
                   </div>
-                ) : (
+                ) : currentExerciseSetupNote ? (
                   <button
                     type="button"
                     onClick={() => {
                       setSetupNoteDraft(currentExerciseSetupNote);
                       setEditingSetupFor(currentExercise.exerciseName);
                     }}
-                    className={cn(
-                      "inline-flex max-w-full items-center gap-1.5 rounded-control border px-2.5 py-1 text-left text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                      currentExerciseSetupNote
-                        ? "border-accent/35 bg-accent-subtle/50 text-primary hover:bg-accent-subtle"
-                        : "border-dashed border-rule bg-transparent text-tertiary hover:border-control-border hover:bg-sunken hover:text-secondary"
-                    )}
+                    className="inline-flex min-h-touch max-w-full items-center gap-2 rounded-control bg-accent-subtle px-3 py-1 text-left text-caption text-primary hover:bg-sunken"
                   >
-                    <Pin className={cn("size-3.5 shrink-0", currentExerciseSetupNote ? "text-accent" : "text-tertiary")} aria-hidden />
-                    <span className="truncate">
-                      {currentExerciseSetupNote || "Pin setup note"}
-                    </span>
+                    <Pin className="size-4 shrink-0 text-accent" aria-hidden />
+                    <span className="min-w-0 break-words">{currentExerciseSetupNote}</span>
                   </button>
-                )}
+                ) : null}
               </div>
               <p className="mt-2 text-caption text-secondary">
                 {currentExercise.reps}
@@ -1236,7 +1244,7 @@ export function SessionLogger({
                 {currentExercise.tempo ? ` · Tempo ${currentExercise.tempo}` : ""}
               </p>
               {roundMembers.length > 1 ? (
-                <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-control border border-accent/40 bg-accent-subtle px-2.5 py-1 text-caption font-medium text-accent">
+                <p className="mt-1 w-fit max-w-full rounded-sm bg-accent-subtle px-2 py-1 text-caption font-medium text-primary">
                   {roundMembers.length === 2 ? "Superset" : "Triset"} · Round {target.setNumber} · Movement{" "}
                   {roundMembers.indexOf(currentExercise) + 1} of {roundMembers.length}
                 </p>
@@ -1249,18 +1257,18 @@ export function SessionLogger({
                   data-same-exercise={lastLogged.exerciseName === currentExercise.exerciseName}
                   onClick={() => openCorrection(lastLogged)}
                   disabled={controlsBusy}
-                  className="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-control border border-rule bg-sunken/60 px-3 py-2 text-left text-caption hover:border-control-border hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                  className="mt-2 flex min-h-12 w-full items-center justify-between gap-2 rounded-control border border-transparent bg-sunken/60 px-2 py-2 text-left text-caption hover:border-control-border hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
                 >
                   <span className="min-w-0">
                     {lastLogged.exerciseName !== currentExercise.exerciseName ? (
-                      <span className="block truncate font-medium text-primary">{lastLogged.exerciseName}</span>
+                      <span className="block break-words font-medium text-primary">{lastLogged.exerciseName}</span>
                     ) : null}
                     <span className="block text-secondary tabular-nums">
                       {formatLoggedSet(lastLogged)}
                     </span>
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-primary">
-                    <Pencil aria-hidden className="size-3.5 text-accent" /> Edit last set
+                    <Pencil aria-hidden className="size-4 text-accent" /> <span className="max-sm:sr-only">Edit last set</span>
                   </span>
                 </button>
               ) : null}
@@ -1313,7 +1321,7 @@ export function SessionLogger({
                       type="button"
                       disabled={saving || syncing || pending !== null}
                       onClick={() => handleToggleSkip("short_on_time")}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
                     >
                       <SkipForward className="size-3.5 text-tertiary" aria-hidden />
                       Skip optional
@@ -1325,7 +1333,7 @@ export function SessionLogger({
                       disabled={saving || syncing || pending !== null}
                       onClick={handleDeferCurrentExercise}
                       title="Machine busy? Jump to the next unfinished exercise and come back later"
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
                     >
                       <Clock className="size-3.5 text-ember" aria-hidden />
                       Do later
@@ -1340,7 +1348,7 @@ export function SessionLogger({
                         suggestion: currentSuggestion,
                       })
                     }
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-sunken/60 px-2.5 py-1 text-caption font-medium text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-control border border-rule bg-sunken/60 px-2.5 py-1 text-caption font-medium text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <History className="size-3.5 text-accent" aria-hidden />
                     History &amp; trend
@@ -1349,7 +1357,7 @@ export function SessionLogger({
                     type="button"
                     onClick={() => setShowFlexTools((curr) => !curr)}
                     aria-expanded={showFlexTools}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-control border border-rule bg-raised px-2.5 py-1 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <ArrowLeftRight className="size-3.5 text-tertiary" aria-hidden />
                     Adjust slot
@@ -1574,7 +1582,7 @@ export function SessionLogger({
       <aside
         aria-label="Mobile session action bar"
         data-rest={mobileRestRemaining > 0 && activeRestState ? "running" : undefined}
-        className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised/95 px-3 pt-2 shadow-overlay backdrop-blur-sm xl:hidden", !offlineMode && "md:left-rail")}
+        className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised px-3 pt-2 xl:hidden", !offlineMode && "md:left-rail")}
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         {mobileRestRemaining > 0 && activeRestState ? (

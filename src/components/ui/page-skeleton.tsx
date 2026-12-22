@@ -2,43 +2,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function PageSkeleton() {
   return (
-    <div role="status" aria-label="Loading page" className="space-y-8">
+    <div role="status" aria-label="Loading page" className="space-y-4">
       <span className="sr-only">Loading…</span>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-5">
-        <div className="space-y-2.5">
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-9 w-48" />
-        </div>
-        <Skeleton className="h-10 w-28" />
+      <div className="flex items-center justify-between gap-4">
+        <Skeleton className="h-7 w-44" />
+        <Skeleton className="h-6 w-20" />
       </div>
-
-      <div className="dashboard-grid">
-        <div className="space-y-5 rounded-panel border border-rule bg-raised p-6">
-          <div className="flex justify-between gap-4">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-20" />
-          </div>
-          <Skeleton className="h-8 w-56" />
+      <div className="dashboard-top">
+        <div className="space-y-4 rounded-panel border border-rule bg-raised p-5">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-8 w-40" />
           <Skeleton className="h-4 w-72 max-w-full" />
-          <div className="grid grid-cols-6 gap-1.5 pt-2">
-            {Array.from({ length: 6 }, (_, idx) => (
-              <Skeleton key={idx} className="h-12 w-full" />
-            ))}
-          </div>
           <Skeleton className="h-2 w-full" />
-          <div className="flex gap-3 pt-1">
-            <Skeleton className="h-11 w-36" />
-            <Skeleton className="h-11 w-28" />
-          </div>
+          <Skeleton className="h-11 w-40" />
         </div>
-
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-6 w-44" />
-          <div className="space-y-2.5 pt-2">
-            {Array.from({ length: 4 }, (_, idx) => (
-              <Skeleton key={idx} className="h-11 w-full" />
-            ))}
+        <div className="space-y-4 rounded-panel border border-rule bg-raised p-4">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-2 w-full" />
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 7 }, (_, idx) => <Skeleton key={idx} className="h-14" />)}
           </div>
         </div>
       </div>

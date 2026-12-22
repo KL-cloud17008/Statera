@@ -170,9 +170,9 @@ export function ExerciseCard({
             </span>
           </span>
           {setupNote ? (
-            <span className="mt-1 flex items-center gap-1 truncate text-[11px] text-tertiary">
+            <span className="mt-1 flex items-center gap-1 text-xs text-tertiary">
               <Pin className="size-3 shrink-0 text-accent/80" aria-hidden />
-              <span className="truncate">{setupNote}</span>
+              <span className="min-w-0 break-words">{setupNote}</span>
             </span>
           ) : null}
         </span>

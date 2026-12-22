@@ -189,7 +189,7 @@ export function Figure({
       >
         {value}
       </dd>
-      {detail ? <p className="mt-1.5 text-caption text-tertiary">{detail}</p> : null}
+      {detail ? <dd className="metric-detail mt-1.5 text-caption text-tertiary">{detail}</dd> : null}
     </div>
   );
 }
@@ -211,7 +211,7 @@ export function PageTitle({
   return (
     <FrameReveal key={title} as="header" name={`page:${title}`} className={cn("page-masthead", !lead && !eyebrow && "page-masthead-compact", className)}>
       <div className="min-w-0 max-w-3xl">
-        {eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() ? <p className="mb-2 text-caption text-tertiary">{eyebrow}</p> : null}
+        {eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() ? <p className="mb-1 text-caption font-medium text-tertiary">{eyebrow}</p> : null}
         <h1>{title}</h1>
         {lead ? <p className="mt-3 max-w-2xl text-body-lg text-secondary">{lead}</p> : null}
       </div>
@@ -240,7 +240,7 @@ export function Notice({
   return (
     <p
       className={cn(
-        "rounded-control border-l-2 px-3 py-2 text-row",
+        "rounded-control border px-3 py-3 text-row leading-normal",
         toneClass,
         className
       )}

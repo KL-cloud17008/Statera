@@ -106,14 +106,14 @@ export function StepsHeatmap({
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 pb-2 text-center text-label text-secondary">
+      <div className="grid grid-cols-7 gap-0.5 pb-2 sm:gap-1 text-center text-label text-secondary">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <span key={day}>{day}</span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5" aria-label="Monthly step goal heatmap">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1" aria-label="Monthly step goal heatmap">
         {Array.from({ length: startWeekday }).map((_, index) => (
-          <div key={`pad-${index}`} className="aspect-square rounded-control border border-transparent" />
+          <div key={`pad-${index}`} className="min-h-14 sm:min-h-20" />
         ))}
         {days.map((day) => {
           const steps = stepsByDate.get(day.date);
@@ -149,7 +149,7 @@ export function StepsHeatmap({
               onClick={() => {
                 if (!disabled && !future) onSelectDate(day.date);
               }}
-              className={`flex min-h-14 min-w-0 flex-col justify-between overflow-hidden rounded-control border p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none sm:min-h-20 ${getHeatLevel(steps ?? 0, goal)} ${selected ? "ring-2 ring-primary ring-inset" : ""}`}
+              className={`flex min-h-14 min-w-0 flex-col justify-between overflow-hidden rounded-md border p-1 text-left sm:p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none sm:min-h-20 ${getHeatLevel(steps ?? 0, goal)} ${selected ? "ring-2 ring-primary ring-inset" : ""}`}
             >
               <span className="flex w-full items-center justify-between gap-0.5">
                 <span className="num text-xs leading-none sm:text-sm">{day.day}</span>

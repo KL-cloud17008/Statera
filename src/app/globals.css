@@ -62,7 +62,7 @@ details[open] > summary.flex::after { content: "−"; }
 
   /* Accent + status */
   --color-accent: var(--olive);
-      --color-accent-bright: var(--olive-bright);
+  --color-accent-bright: var(--olive-bright);
   --color-accent-subtle: var(--olive-subtle);
   --color-accent-line: var(--olive-line);
   --color-ember: var(--ember);
@@ -165,7 +165,6 @@ details[open] > summary.flex::after { content: "−"; }
 
   body {
     min-height: 100vh;
-    overflow-x: clip;
     background-color: var(--surface-canvas);
     color: var(--text-primary);
     font-family: var(--font-family-sans);
@@ -262,7 +261,7 @@ details[open] > summary.flex::after { content: "−"; }
 
   @media (min-width: 768px) {
     .ledger {
-      padding-inline: var(--layout-gutter);
+      padding-inline: max(var(--layout-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
     }
   }
 
@@ -303,6 +302,7 @@ details[open] > summary.flex::after { content: "−"; }
   }
 
   .page-masthead-action {
+    min-width: 0;
     display: flex;
     align-items: flex-start;
   }
@@ -441,8 +441,6 @@ details[open] > summary.flex::after { content: "−"; }
 
   /* Row hover is a background wash only — rows never lift or gain borders. */
   .ledger-row-interactive {
-    margin-inline: calc(var(--space-3) * -1);
-    padding-inline: var(--space-3);
     border-radius: var(--radius-sm);
     transition: background-color var(--duration-fast) var(--ease-out);
   }
@@ -526,24 +524,10 @@ details[open] > summary.flex::after { content: "−"; }
     animation: none;
   }
 
-  /* Settings uses the card primitives for semantics and form layout, but its
-     visible treatment is a control surface: sections on the canvas, not an
-     admin grid of floating boxes. */
   .settings-panel {
     border: 1px solid var(--rule);
-
     border-radius: var(--radius-md);
     background: var(--surface-raised);
-  }
-
-  .settings-panel [data-slot="card-header"] {
-    padding-inline: var(--space-5);
-    padding-top: var(--space-5);
-  }
-
-  .settings-panel [data-slot="card-content"] {
-    padding-inline: var(--space-5);
-    padding-top: var(--space-4);
   }
 
   @keyframes page-enter {
@@ -601,14 +585,30 @@ details[open] > summary.flex::after { content: "−"; }
     .dashboard-side { border-left:1px solid var(--rule); padding-left:var(--space-8); }
     .summary-strip { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
-  @media (max-width: 767px) {
-    [data-slot=button] { min-height:var(--layout-touch-target); }
-    [data-slot=input], [data-slot=select-trigger] { min-height:var(--layout-touch-target); font-size:1rem; }
-  }
   @media (prefers-reduced-motion: no-preference) {
     [data-slot="button"]:not(:disabled):active {
       transform: scale(0.985);
     }
   }
-  :where(input,textarea,select,button,a) { scroll-margin-block:6rem; }
+  :where(input,textarea,select,button,a) { scroll-margin-block: 6rem; }
+}
+
+/* Shared controls keep their hit area when embedded in a dense ledger row. */
+[data-slot="button"], [data-slot="input"], [data-slot="select-trigger"] { min-height: var(--layout-touch-target); }
+[data-slot="button"] { max-width: 100%; overflow-wrap: anywhere; }
+[data-slot="button"]:has(> svg:only-child) { min-width: var(--layout-touch-target); }
+[data-slot="sheet-content"] {
+  max-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-right: env(safe-area-inset-right);
+}
+[data-slot="dialog-content"] {
+  max-height: calc(100dvh - 2 * max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  width: calc(100vw - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+[data-slot="dialog-content"] > *, [data-slot="sheet-content"] > * { min-width: 0; }
+@media (max-width: 767px) {
+  :where([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]) { font-size: 1rem; }
+  body:has([aria-label="Active rest timer"]) #main-content { padding-bottom: calc(14rem + env(safe-area-inset-bottom)); }
 }

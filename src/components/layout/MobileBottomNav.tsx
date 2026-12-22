@@ -49,10 +49,10 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="app-tabs fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised/95 backdrop-blur-md md:hidden"
+      className="app-tabs fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="grid h-16 grid-cols-5 items-stretch">
+      <ul className="grid min-h-[3.75rem] grid-cols-5 items-stretch">
         {BOTTOM_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = tab.match(pathname);
@@ -64,7 +64,7 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                 data-tone={routeTone(tab.href)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full min-h-12 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none motion-reduce:active:scale-100",
+                  "relative flex h-full min-h-12 flex-col items-center justify-center gap-1 px-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
                   isActive ? "text-accent" : "text-tertiary hover:text-primary"
                 )}
               >
@@ -73,10 +73,9 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                   {isWorkoutWithLiveSession ? (
                     <span
                       aria-label="Active workout session in progress"
-                      className="absolute -top-0.5 -right-1.5 flex size-2.5"
+                      className="resume-shortcut absolute right-0 top-0 flex size-2"
                     >
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60 motion-reduce:animate-none" />
-                      <span className="relative inline-flex size-2.5 rounded-full bg-accent ring-2 ring-raised" />
+                      <span className="relative inline-flex size-2 rounded-full bg-accent ring-2 ring-raised" />
                     </span>
                   ) : null}
                 </span>

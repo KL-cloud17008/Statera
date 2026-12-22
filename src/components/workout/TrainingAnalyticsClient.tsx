@@ -13,6 +13,7 @@ import { getExerciseSetupNoteFromRaw, readSetupNotesSnapshot } from "@/lib/worko
 import { subscribeWorkoutStorage } from "@/lib/workout-entry-state";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
 import type { TrainingAnalyticsReport } from "@/lib/training-analytics";
+import { formatWorkoutLoad } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const WEEK_COLS = "minmax(0,1.2fr) minmax(0,1fr) auto";
@@ -21,6 +22,11 @@ const WEEK_COLS_MD = "minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,1fr
 const MUSCLE_COLS = "minmax(0,1.3fr) auto auto";
 const DAY_COLS = "minmax(0,1.4fr) auto auto";
 const SKIP_COLS = "minmax(0,1.5fr) auto auto";
+
+// Legacy loads converted from lb can carry many decimal places in the report.
+function displayBestSet(label: string) {
+  return label.replace(/^(\d+\.\d{3,}) kg/, (_, load) => formatWorkoutLoad(Number(load), "kg", 2));
+}
 
 export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsReport }) {
   const [activeTab, setActiveTab] = useState<"overview" | "prs">("overview");
@@ -61,7 +67,6 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
   return (
     <>
       <PageTitle
-        eyebrow="Training Intelligence"
         title="Training analytics"
         lead={`Your last six weeks against a weekly target of ${report.plannedWeeklyWorkingSets} working sets and carry rounds.`}
         action={
@@ -82,7 +87,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
       <div
         role="tablist"
         aria-label="Analytics views"
-        className="mt-2 mb-6 inline-flex rounded-control border border-rule bg-sunken p-1"
+        className="mb-4 grid w-full max-w-lg grid-cols-2 gap-1 rounded-control border border-rule bg-sunken p-1"
       >
         <button
           type="button"
@@ -90,13 +95,13 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           aria-selected={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           className={cn(
-            "min-h-10 rounded-control px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            "min-h-touch rounded-md px-2 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
             activeTab === "overview"
-              ? "bg-raised text-primary shadow-2xs"
+              ? "bg-raised text-primary"
               : "text-secondary hover:text-primary"
           )}
         >
-          Volume &amp; Compliance
+          Volume &amp; targets
         </button>
         <button
           type="button"
@@ -104,17 +109,14 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           aria-selected={activeTab === "prs"}
           onClick={() => setActiveTab("prs")}
           className={cn(
-            "inline-flex min-h-10 items-center gap-1.5 rounded-control px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            "inline-flex min-h-touch items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
             activeTab === "prs"
-              ? "bg-raised text-primary shadow-2xs"
+              ? "bg-raised text-primary"
               : "text-secondary hover:text-primary"
           )}
         >
-          <Award className="size-3.5 text-accent" aria-hidden />
-          PR Wall &amp; Directory
-          <span className="num rounded-pill bg-sunken px-1.5 py-0.5 text-[11px] text-tertiary">
-            {report.exerciseDirectory.length}
-          </span>
+          PR Wall <span className="hidden sm:inline">&amp; directory</span>
+          <span className="text-xs text-tertiary tabular-nums">({report.exerciseDirectory.length})</span>
         </button>
       </div>
 
@@ -136,14 +138,14 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                 onChange={(event) => setPrSearch(event.target.value)}
                 placeholder="Search exercise, muscle group, or pinned setup note…"
                 aria-label="Search exercises and personal records"
-                className="h-12 pr-10 pl-9"
+                className="h-12 pr-12 pl-9"
               />
               {prSearch ? (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setPrSearch("")}
-                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-control text-tertiary hover:bg-sunken hover:text-primary"
+                  className="absolute top-1/2 right-0.5 flex size-touch -translate-y-1/2 items-center justify-center rounded-control text-tertiary hover:bg-sunken hover:text-primary"
                 >
                   <X className="size-4" />
                 </button>
@@ -160,7 +162,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                     aria-pressed={active}
                     onClick={() => setSelectedMuscle(group)}
                     className={cn(
-                      "min-h-9 rounded-control border px-3 py-1 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                      "min-h-touch min-w-touch rounded-control border px-3 py-1 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
                       active
                         ? "border-accent bg-accent-subtle text-accent"
                         : "border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
@@ -217,21 +219,21 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
 
                       <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-rule pt-3">
                         <div>
-                          <dt className="text-[11px] text-tertiary">All-time best set</dt>
-                          <dd className="num mt-0.5 text-data-sm font-semibold text-primary">
-                            {entry.bestSetLabel}
+                          <dt className="text-xs text-tertiary">All-time best set</dt>
+                          <dd className="mt-0.5 text-data-sm tabular-nums break-words font-semibold text-primary">
+                            {displayBestSet(entry.bestSetLabel)}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[11px] text-tertiary">Best est. 1RM</dt>
-                          <dd className="num mt-0.5 text-data-sm font-semibold text-accent">
+                          <dt className="text-xs text-tertiary">Best est. 1RM</dt>
+                          <dd className="mt-0.5 text-data-sm tabular-nums break-words font-semibold text-accent">
                             {entry.bestE1rmKg != null ? `${entry.bestE1rmKg} kg` : "—"}
                           </dd>
                         </div>
                       </dl>
 
                       {pinnedNote ? (
-                        <p className="mt-2.5 flex items-start gap-1.5 rounded-control border border-accent/25 bg-accent-subtle/40 px-2.5 py-1.5 text-[11px] text-secondary">
+                        <p className="mt-2.5 flex items-start gap-1.5 rounded-control border border-accent/25 bg-accent-subtle/40 px-2.5 py-1.5 text-xs text-secondary">
                           <Pin className="mt-0.5 size-3 shrink-0 text-accent" aria-hidden />
                           <span className="line-clamp-2">{pinnedNote}</span>
                         </p>
@@ -256,7 +258,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         <>
 
       <Section className="mt-2">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <dl className="summary-figures">
           <Figure
             label="Current week sets"
             size="lg"
@@ -287,13 +289,13 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           </span>
         }
       >
-        <div className="grid grid-cols-6 gap-2 rounded-control border border-rule bg-raised p-4">
+        <div className="grid grid-cols-6 gap-2 rounded-panel border border-rule bg-raised p-3 sm:p-4">
           {report.weeks.map((week) => {
             const pct = Math.min(100, Math.round((week.completedWorkingSets / maxWeekSets) * 100));
             const targetLinePct = Math.round((report.plannedWeeklyWorkingSets / maxWeekSets) * 100);
             return (
               <div key={week.weekStart} className="flex flex-col items-center gap-1.5">
-                <span className="num text-[11px] font-medium text-primary">{week.completedWorkingSets}</span>
+                <span className="num text-xs font-medium text-primary">{week.completedWorkingSets}</span>
                 <div className="relative flex h-24 w-full max-w-12 items-end rounded-t-[2px] bg-sunken">
                   <div
                     aria-hidden
@@ -305,7 +307,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                     style={{ height: `${Math.max(week.completedWorkingSets > 0 ? 8 : 0, pct)}%` }}
                   />
                 </div>
-                <span className="text-[11px] font-medium text-secondary">{week.weekLabel}</span>
+                <span className="text-xs font-medium text-secondary">{week.weekLabel}</span>
               </div>
             );
           })}
@@ -364,7 +366,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                 return (
                   <Row key={group.muscleGroup} columns={MUSCLE_COLS}>
                     <div className="min-w-0">
-                      <span className="block truncate font-medium text-primary">{group.muscleGroup}</span>
+                      <span className="block break-words font-medium text-primary">{group.muscleGroup}</span>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-pill bg-sunken">
                         <div className="h-full bg-accent/80" style={{ width: `${barPct}%` }} />
                       </div>
@@ -393,7 +395,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
               <Row key={day.dayOfWeek} columns={DAY_COLS}>
                 <div className="min-w-0">
                   <span className="block font-medium text-primary">{day.dayName}</span>
-                  <span className="block truncate text-caption text-tertiary">
+                  <span className="block break-words text-caption text-tertiary">
                     {day.sessionName.split(" — ")[1] ?? day.sessionName} · {day.sessionsLogged} logged
                   </span>
                 </div>
@@ -473,7 +475,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           <button
             type="button"
             onClick={() => setActiveTab("prs")}
-            className="text-caption font-medium text-accent hover:underline"
+            className="min-h-touch text-caption font-medium text-accent hover:underline"
           >
             Search all {report.exerciseDirectory.length} movements →
           </button>
@@ -508,15 +510,15 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
 
                   <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-rule pt-3">
                     <div>
-                      <dt className="text-[11px] text-tertiary">Best set</dt>
-                      <dd className="num mt-0.5 text-data-sm font-semibold text-primary">{lift.bestSetLabel}</dd>
+                      <dt className="text-xs text-tertiary">Best set</dt>
+                      <dd className="mt-0.5 text-data-sm tabular-nums break-words font-semibold text-primary">{displayBestSet(lift.bestSetLabel)}</dd>
                     </div>
                     <div>
-                      <dt className="text-[11px] text-tertiary">Est. 1RM</dt>
-                      <dd className="num mt-0.5 text-data-sm font-semibold text-accent">
+                      <dt className="text-xs text-tertiary">Est. 1RM</dt>
+                      <dd className="mt-0.5 text-data-sm tabular-nums break-words font-semibold text-accent">
                         {lift.latestE1rmKg != null ? `${lift.latestE1rmKg} kg` : "—"}
                         {lift.e1rmDeltaKg != null && lift.e1rmDeltaKg !== 0 ? (
-                          <span className="ml-1 text-[11px] font-normal text-secondary">
+                          <span className="ml-1 text-xs font-normal text-secondary">
                             ({lift.e1rmDeltaKg > 0 ? `+${lift.e1rmDeltaKg}` : lift.e1rmDeltaKg})
                           </span>
                         ) : null}
@@ -529,14 +531,14 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                   <button
                     type="button"
                     onClick={() => dispatchOpenExerciseInsight({ exerciseName: lift.exerciseName })}
-                    className="inline-flex min-h-9 items-center gap-1 font-medium text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-touch items-center gap-1 font-medium text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <History className="size-3.5 text-tertiary" aria-hidden />
                     Trend drawer
                   </button>
                   <Link
                     href={`/workout/exercise/${encodeURIComponent(lift.exerciseName)}`}
-                    className="inline-flex min-h-9 items-center gap-1 font-medium text-accent hover:underline"
+                    className="inline-flex min-h-touch items-center gap-1 font-medium text-accent hover:underline"
                   >
                     Full history <ArrowUpRight className="size-3.5" aria-hidden />
                   </Link>

@@ -115,7 +115,7 @@ export function ServiceWorkerRegistration() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-panel border border-accent/45 bg-raised/98 px-3.5 py-2.5 shadow-overlay backdrop-blur-md md:top-4 md:right-6 md:left-auto md:mx-0"
+      className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-panel border border-accent/45 bg-raised px-3.5 py-2.5 shadow-overlay md:top-4 md:right-6 md:left-auto md:mx-0"
     >
       <button
         type="button"

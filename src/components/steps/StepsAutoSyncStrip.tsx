@@ -6,10 +6,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { revertStepDateToAutoSync } from "@/actions/step-sync";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatRelativeSyncTime, type StepSyncOverview } from "@/lib/step-sync/status";
-import { cn } from "@/lib/utils";
 
 export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview | null }) {
   const router = useRouter();
@@ -52,7 +50,7 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
         <div className="flex items-center gap-2.5 text-secondary">
           <Smartphone className="size-4 shrink-0 text-tertiary" aria-hidden />
           <span>
-            Connect <strong className="font-medium text-primary">Samsung Health via Health Connect</strong> for zero-input daily step sync.
+            Connect <strong className="font-medium text-primary">Samsung Health via Health Connect</strong> for automatic step updates.
           </span>
         </div>
         <Button asChild variant="secondary" size="sm">
@@ -82,41 +80,24 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
           : "Yesterday: Pending";
 
   return (
-    <div className="mb-6 space-y-3" data-tone="movement">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-rule bg-raised px-4 py-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-caption">
-          <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-            <CheckCircle2
-              className={cn("size-4 shrink-0", overview.isStale ? "text-tertiary" : "text-accent")}
-              aria-hidden
-            />
+    <div className="mb-4 space-y-3" data-tone="movement">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-rule py-3 text-caption">
+        <div className="grid min-w-0 gap-1">
+          <span className="inline-flex items-center gap-2 font-medium text-primary">
+            {overview.isStale ? (
+              <AlertCircle className="size-4 shrink-0 text-ember" aria-hidden />
+            ) : (
+              <CheckCircle2 className="size-4 shrink-0 text-accent" aria-hidden />
+            )}
             {overview.sourceLabel}
           </span>
-          {overview.deviceLabel ? (
-            <span className="text-tertiary">· {overview.deviceLabel}</span>
-          ) : null}
-          <span className="font-mono tabular-nums text-secondary">· {relativeLabel}</span>
+          <span className="break-words text-secondary tabular-nums">
+            {overview.deviceLabel ? `${overview.deviceLabel} · ` : ""}{relativeLabel}
+          </span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={overview.todayStatus === "auto" ? "accent" : "secondary"}>
-            {todayCopy}
-          </Badge>
-          <Badge
-            variant={
-              overview.yesterdayStatus === "auto" || overview.yesterdayStatus === "before-pairing"
-                ? "secondary"
-                : "outline"
-            }
-          >
-            {yesterdayCopy}
-          </Badge>
-          <Link
-            href="/steps/connect"
-            className="ml-1 text-caption font-medium text-accent hover:underline"
-          >
-            Connection →
-          </Link>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium text-secondary">
+          <span className={overview.todayStatus === "auto" ? "text-accent" : undefined}>{todayCopy}</span>
+          <span>{yesterdayCopy}</span>
         </div>
       </div>
 

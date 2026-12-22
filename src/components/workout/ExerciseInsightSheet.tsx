@@ -124,13 +124,13 @@ export function ExerciseInsightSheet({
                         setEditingSetup(false);
                       }
                     }}
-                    className="h-9 flex-1 bg-raised text-caption"
+                    className="min-h-touch flex-1 bg-raised text-caption"
                   />
                   <Button
                     type="button"
                     size="sm"
                     variant="primary"
-                    className="h-9 px-2.5"
+                    className="min-h-touch px-2.5"
                     onClick={() => {
                       setExerciseSetupNote(exerciseName, setupDraft);
                       setEditingSetup(false);
@@ -143,7 +143,7 @@ export function ExerciseInsightSheet({
                     size="sm"
                     variant="ghost"
                     aria-label="Cancel setup note edit"
-                    className="h-9 px-2"
+                    className="min-h-touch px-2"
                     onClick={() => setEditingSetup(false)}
                   >
                     <X className="size-3.5" />
@@ -169,7 +169,7 @@ export function ExerciseInsightSheet({
                     type="button"
                     size="sm"
                     variant="secondary"
-                    className="h-8 text-caption"
+                    className="min-h-touch text-caption"
                     onClick={() => {
                       onApplySuggestion();
                       onOpenChange(false);
@@ -192,7 +192,7 @@ export function ExerciseInsightSheet({
                     href={guide.video.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-9 items-center gap-1 rounded-control border border-rule-strong bg-raised px-2.5 py-1 text-caption font-medium text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-touch items-center gap-1 rounded-control border border-rule-strong bg-raised px-2.5 py-1 text-caption font-medium text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     {guide.video.label}
                     <ExternalLink className="size-3.5 text-tertiary" aria-hidden />
@@ -234,7 +234,7 @@ export function ExerciseInsightSheet({
                 <Link
                   href={`/workout/exercise/${encodeURIComponent(exerciseName)}`}
                   onClick={() => onOpenChange(false)}
-                  className="inline-flex min-h-9 items-center gap-1 text-caption font-medium text-accent hover:underline"
+                  className="inline-flex min-h-touch items-center gap-1 text-caption font-medium text-accent hover:underline"
                 >
                   Full log <ArrowUpRight className="size-3.5" aria-hidden />
                 </Link>

@@ -33,7 +33,7 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
     <aside className="app-rail fixed inset-y-0 left-0 z-40 hidden w-rail flex-col border-r border-rule bg-raised md:flex">
       <Link
         href="/"
-        className="flex h-20 shrink-0 items-center gap-3 border-b border-rule px-5 text-primary transition-colors hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        className="flex h-[4.5rem] shrink-0 items-center gap-3 border-b border-rule px-5 text-primary transition-colors hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         aria-label="Athanor — dashboard"
       >
         <span className="app-symbol">
@@ -45,11 +45,11 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
         </span>
       </Link>
 
-      <div className="border-b border-rule px-3 py-3">
+      <div className="border-b border-rule px-3 pb-2">
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))}
-          className="flex min-h-10 w-full items-center justify-between gap-2 rounded-control border border-rule-strong bg-sunken/70 px-3 py-1.5 text-caption text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex min-h-touch w-full items-center justify-between gap-2 rounded-control border border-rule-strong bg-sunken/70 px-3 py-1.5 text-caption text-secondary transition-colors hover:border-control-border hover:bg-raised hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           aria-label="Open quick jump command palette"
         >
           <span className="flex items-center gap-2">
@@ -62,7 +62,7 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
         </button>
       </div>
 
-      <nav aria-label="Primary" className="navigation-index flex-1 overflow-y-auto py-4">
+      <nav aria-label="Primary" className="navigation-index flex-1 overflow-y-auto py-2">
         <ul className="space-y-0.5">
           {NAV_ITEMS.map((item, index) => {
             const isActive = item === activeItem;
@@ -95,25 +95,14 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
         </ul>
       </nav>
 
-      {openSession ? (
-        <div className="shrink-0 border-t border-rule bg-accent-subtle/50 p-3" data-tone="training">
-          <Link
-            href="/workout"
-            className="group block rounded-control border border-accent/35 bg-raised p-2.5 transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-accent">
-              <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-pill bg-accent" aria-hidden />
-                Session open
-              </span>
-              <span className="num tabular-nums">{openSession.savedSets} {openSession.savedSets === 1 ? "set" : "sets"}</span>
-            </div>
-            <p className="mt-1 truncate text-caption font-medium text-primary">
-              {openSession.sessionName.split(" — ")[0]}
-            </p>
-            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-accent group-hover:underline">
-              Resume workout <ArrowRight className="size-3" aria-hidden />
-            </p>
+      {openSession && pathname !== "/workout" ? (
+        <div className="resume-shortcut shrink-0 border-t border-rule p-3" data-tone="training">
+          <Link href="/workout" className="flex min-h-touch items-center justify-between gap-2 rounded-control px-2 py-1 text-caption hover:bg-row-hover">
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-accent">Resume {openSession.sessionName.split(" — ")[0]}</span>
+              <span className="text-tertiary tabular-nums">{openSession.savedSets} {openSession.savedSets === 1 ? "set" : "sets"} saved</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-accent" aria-hidden />
           </Link>
         </div>
       ) : null}

@@ -169,7 +169,7 @@ export function RestTimer({ defaultSeconds = 90, sessionId = "preview" }: { defa
           type="button"
           aria-pressed={autoStartOn}
           onClick={() => writeWorkoutStorage(REST_AUTOSTART_SETTING, autoStartOn ? "off" : "on")}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1.5 text-caption text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex min-h-touch items-center gap-1.5 rounded-control px-1.5 text-caption text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span className={cn("size-2 rounded-pill", autoStartOn ? "bg-accent" : "bg-rule-strong")} aria-hidden />
           Auto-start {autoStartOn ? "on" : "off"}

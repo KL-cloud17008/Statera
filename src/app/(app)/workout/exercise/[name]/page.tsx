@@ -67,7 +67,7 @@ export default async function ExerciseHistoryPage({
   return (
     <>
       <PageTitle
-        eyebrow="Exercise History"
+        eyebrow="Exercise history"
         title={exerciseName}
         lead={`${sets.length} total sets across ${dates.length} logged sessions.`}
         action={
@@ -84,7 +84,7 @@ export default async function ExerciseHistoryPage({
 
       {bestSet ? (
         <Section className="mt-6" title="Highest-volume set">
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <dl className="grid grid-cols-3 gap-2 sm:gap-4">
             <Figure label="Load" value={formatWorkoutLoad(bestSet.weightUsed, bestSetLoadUnit)} size="lg" tone="accent" />
             <Figure label="Reps" value={bestSet.repsCompleted ?? "--"} size="lg" />
             <Figure label="Volume" value={formatWorkoutVolume(bestVolume)} size="lg" />

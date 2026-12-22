@@ -88,7 +88,6 @@ export default async function WorkoutPlanPage() {
   return (
     <>
       <PageTitle
-        eyebrow="Training"
         title="Full plan"
         lead={ADJUSTED_WEEK_HEADER_COPY}
         action={
@@ -104,7 +103,7 @@ export default async function WorkoutPlanPage() {
       />
 
       {plans.length > 0 ? (
-        <dl className="mb-4 grid grid-cols-3 gap-3 rounded-panel border border-rule bg-raised p-4 sm:gap-6">
+        <dl className="mb-3 grid grid-cols-3 gap-2 rounded-panel border border-rule bg-raised px-3 py-2 sm:gap-6 sm:px-5">
           <Figure
             label="Weekly sets"
             value={weeklyWorkingSets}
@@ -133,7 +132,7 @@ export default async function WorkoutPlanPage() {
           {" "}The weekly targets above stay the same.
         </Notice>
       ) : null}
-      <nav aria-label="Plan days" className="plan-day-index my-4 grid grid-cols-7 gap-1">
+      <nav aria-label="Plan days" className="plan-day-index my-3 grid grid-cols-7 gap-0.5">
         {PLAN_DAYS.map((dayOfWeek) => {
           const day = DAY_NAMES[dayOfWeek];
           const dayPlan = shownPlan(dayOfWeek);
@@ -151,10 +150,10 @@ export default async function WorkoutPlanPage() {
               aria-label={day}
               aria-current={dayOfWeek === trainingDayOfWeek ? "location" : undefined}
               href={`#${day.toLowerCase()}`}
-              className="inline-flex min-h-12 flex-col items-center justify-center border-b border-rule bg-sunken px-1 py-1.5 text-caption font-medium aria-[current=location]:border-accent aria-[current=location]:bg-accent-subtle aria-[current=location]:text-accent hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+              className="inline-flex min-h-12 flex-col items-center justify-center rounded-control px-1 py-1.5 text-caption font-medium aria-[current=location]:bg-accent-subtle aria-[current=location]:text-accent hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <span className="sm:hidden">{day.slice(0, 3)}</span>
-              <span className="hidden sm:inline">{day}</span>
+              <span className="lg:hidden">{day.slice(0, 3)}</span>
+              <span className="hidden lg:inline">{day}</span>
               <span className="num hidden text-[11px] font-normal text-tertiary md:inline">
                 {dayPlan
                   ? `${daySets}s${dayOptionalSets ? `+${dayOptionalSets}` : ""}${dayFlowCount ? ` + ${dayFlowCount}F` : ""}`
@@ -218,14 +217,14 @@ export default async function WorkoutPlanPage() {
               key={day}
               id={day.toLowerCase()}
               title={day}
-              action={<Badge variant={plan ? "accent" : "outline"}>{plan ? "Strength Protocol" : "Rest & Sauna"}</Badge>}
+              action={<span className="text-caption text-secondary">{plan ? "Strength Protocol" : "Rest & Sauna"}</span>}
             >
-              <p className="mt-2 text-body font-medium text-primary">
+              <p className="text-body font-medium text-primary">
                 {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
               </p>
 
               {plan ? (
-                <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                   <dl className="flex flex-wrap gap-x-6 gap-y-3">
                     <Figure label="Exercises" value={workingCount} />
                     <Figure
@@ -246,7 +245,7 @@ export default async function WorkoutPlanPage() {
                 </div>
               ) : null}
 
-              <details className="mt-4" open={dayOfWeek === trainingDayOfWeek}>
+              <details className="mt-2" open={dayOfWeek === trainingDayOfWeek}>
                 <summary className="flex min-h-12 cursor-pointer items-center text-row font-medium focus-visible:outline-2 focus-visible:outline-accent">
                   {plan ? "Exercises & guidance" : "Rest-day guidance"}
                 </summary>

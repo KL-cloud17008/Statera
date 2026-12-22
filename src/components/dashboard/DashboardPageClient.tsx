@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Flame, Footprints } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Footprints } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
 import { SessionBanner } from "@/components/workout/SessionBanner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ const MON_TO_SUN_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function DashboardPageClient({
   workoutDayStatuses,
+  activeSets,
   mobilitySummary,
   timezone,
   trainingDayOfWeek,
@@ -36,6 +37,7 @@ export function DashboardPageClient({
   quickCheckInSlot = null,
 }: {
   workoutDayStatuses: WorkoutDayStatus[];
+  activeSets?: { exerciseName: string; setNumber: number; planExercise?: { exerciseName: string } | null }[] | null;
   mobilitySummary: { completedTypes: string[] };
   timezone?: string;
   trainingDayOfWeek: number;
@@ -60,9 +62,18 @@ export function DashboardPageClient({
   const restInfo = !plan ? getRestDayInfo(focusDay) : null;
   const planStats = plan ? buildPlanDayStats(plan) : null;
   const exercises = plan?.exercises.filter(isLoggableTrainingExercise) ?? [];
-  const mandatorySets = exercises
-    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
-    .reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
+  const required = exercises.filter((ex) =>
+    !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex)
+  );
+  const mandatorySets = required.reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
+  // Count each prescribed slot once. Substitutions retain their plan identity.
+  const savedTargets = active && activeSets
+    ? new Set(activeSets.map((set) => `${set.planExercise?.exerciseName ?? set.exerciseName}:${set.setNumber}`))
+    : null;
+  const savedFor = (exercise: typeof exercises[number]) =>
+    Array.from({ length: getIntroductorySets(exercise) }, (_, i) => i + 1)
+      .filter((n) => savedTargets?.has(`${exercise.exerciseName}:${n}`)).length;
+  const savedSets = savedTargets ? required.reduce((sum, ex) => sum + savedFor(ex), 0) : undefined;
   const optionalSets = exercises
     .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + getIntroductorySets(ex), 0);
@@ -96,6 +107,9 @@ export function DashboardPageClient({
           {plan && planStats ? (
             <SessionBanner
               label={active ? "Session in progress" : status === "view" ? "Session complete" : "Today's training"}
+              active={Boolean(active)}
+              completed={status === "view"}
+              savedSets={savedSets}
               title={plan.sessionName}
               detail={getProtocolMuscleChips(exercises, 4).join(" · ")}
               minutes={planStats.estimatedMinutes}
@@ -113,8 +127,8 @@ export function DashboardPageClient({
             </SessionBanner>
           ) : (
             <section className="session-banner rest-banner" aria-label="Rest day">
-              <p className="session-kicker"><Flame size={16} aria-hidden /> Rest day</p>
-              <h2>{restInfo?.title}</h2>
+              <p className="session-kicker">Rest day</p>
+              <h2 title={restInfo?.title}>{restInfo?.title.split(" — ")[0]}</h2>
               <p className="session-summary">{restInfo?.description}</p>
               <div className="session-actions">
                 {restCheckInSlot}
@@ -124,12 +138,12 @@ export function DashboardPageClient({
           )}
         </div>
         {ledgerBrief ? (
-          <section className="week-overview" aria-label="Weekly training progress">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section className="week-overview" data-tone="training" aria-label="Weekly training progress">
+            <div className="week-heading">
               <h2>Weekly progress</h2>
               <span className="week-percent">{setProgressPct}%</span>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="week-totals">
               <p className="week-count"><strong>{ledgerBrief.completedWorkingSets}</strong> / {ledgerBrief.plannedWorkingSets} sets</p>
               <span className="text-caption text-secondary">
                 {ledgerBrief.completedWorkingSets >= ledgerBrief.plannedWorkingSets
@@ -160,10 +174,13 @@ export function DashboardPageClient({
                     aria-current={isToday ? "date" : undefined}
                     aria-label={`${DAY_NAMES[dayNum]} ${Number(date.slice(8))}, ${state}`}
                     data-state={state}
+                    title={state}
                   >
                     <span>{DAY_NAMES[dayNum].slice(0, 3)}</span>
                     <time dateTime={date}>{Number(date.slice(8))}</time>
-                    <span className="week-state">{state === "Done" ? <Check size={14} strokeWidth={3} aria-hidden /> : state === "Planned" ? "·" : state}</span>
+                    <span className="week-state" aria-hidden>
+                      {state === "Done" ? <Check size={12} strokeWidth={3} /> : state === "Planned" ? "·" : state}
+                    </span>
                   </Link>
                 );
               })}
@@ -178,13 +195,17 @@ export function DashboardPageClient({
         {exercises.length > 0 ? (
           <section className="dashboard-lineup" aria-label="Today's training exercises">
             <header>
-              <h2>Exercise list</h2>
+              <h2>Exercises</h2>
               <Link href="/workout" aria-label="View today's exercises">Training <ArrowRight size={16} aria-hidden /></Link>
             </header>
             <ol>
               {exercises.map((exercise, index) => (
                 <li key={exercise.exerciseName}>
-                  <span className="exercise-index">{String(index + 1).padStart(2, "0")}</span>
+                  {savedTargets && savedFor(exercise) === getIntroductorySets(exercise) ? (
+                    <span className="exercise-index is-saved"><Check size={16} aria-hidden /><span className="sr-only">Saved</span></span>
+                  ) : (
+                    <span className="exercise-index" aria-hidden>{String(index + 1).padStart(2, "0")}</span>
+                  )}
                   <span className="min-w-0">
                     <span className="exercise-name">{exercise.exerciseName}</span>
                     {isOptionalPlanExercise(exercise) ? <span className="block text-caption text-accent">Optional</span> : null}
@@ -245,14 +266,13 @@ export function DashboardPageClient({
       </div>
 
       {ledgerBrief ? (
-        <div className="dashboard-support mt-6 grid items-start gap-6 lg:grid-cols-12">
+        <div className="dashboard-support day-resources">
           <Section
             title="Check-in & recovery notes"
             tone="recovery"
-            className="lg:col-span-7"
             action={
               <Link href="/workout/journal" className="text-caption text-accent hover:underline">
-                Open journal →
+                Journal →
               </Link>
             }
           >
@@ -288,7 +308,6 @@ export function DashboardPageClient({
           <Section
             title="Walking trend"
             tone="movement"
-            className="lg:col-span-5"
             action={
               <Link href="/steps" className="inline-flex items-center gap-1 text-caption text-accent hover:underline">
                 <Footprints className="size-3.5" aria-hidden />

@@ -53,14 +53,10 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
 
   return (
     <>
-      <PageTitle
-        eyebrow="Training"
-        title="History"
-
-      />
+      <PageTitle title="History" />
 
       {sessions.length === 0 ? (
-        <Section className="mt-6">
+        <Section>
           <EmptyState
             icon={History}
             title="No completed sessions yet"
@@ -68,9 +64,9 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
           />
         </Section>
       ) : (
-        <>
+        <div className="history-layout">
           <Section
-            className="mt-6"
+            className="history-month"
             title={monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
             action={
               <div className="flex gap-2">
@@ -85,12 +81,12 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
               </div>
             }
           >
-            <div className="grid grid-cols-7 gap-1 border-b border-rule-strong pb-2 text-center text-caption text-tertiary">
+            <div className="grid grid-cols-7 gap-0.5 border-b border-rule-strong pb-2 text-center text-caption text-tertiary">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
                 <div key={day}>{day}</div>
               ))}
             </div>
-            <div className="mt-2 grid grid-cols-7 gap-1">
+            <div className="mt-2 grid grid-cols-7 gap-0.5">
               {Array.from({ length: calendar[0]?.weekday ?? 0 }).map((_, index) => (
                 <div key={`pad-${index}`} className="min-h-touch" />
               ))}
@@ -111,7 +107,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                     aria-label={`${label}, ${daySessions.length} ${daySessions.length === 1 ? "session" : "sessions"}`}
                     onClick={() => setSelectedDate(isSelected ? null : day.date)}
                     className={cn(
-                      "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control border px-1 py-2",
+                      "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control border px-1 py-1.5",
                       "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
                       "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                       isSelected
@@ -154,26 +150,26 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
             ) : (
               <div className="ledger-rows">
                 {visibleSessions.map((session) => (
-                  <div key={session.id} className="py-4">
+                  <div key={session.id} className="history-session py-4 first:pt-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <span className="text-body font-medium text-primary">{session.label}</span>
+                      <span className="text-body font-semibold leading-snug text-primary">{session.label}</span>
                       <span className="num text-right text-caption text-tertiary">
                         {new Date(`${session.trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
                       </span>
                     </div>
 
-                    <Button asChild variant="secondary" size="sm" className="mt-3 min-h-11">
+                    <Button asChild variant="secondary" size="sm" className="mt-2 min-h-11">
                       <Link href={`/workout/history/${session.id}`}><Pencil className="size-4" aria-hidden />Edit session</Link>
                     </Button>
 
-                    <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
                       <Figure label="Sets" value={session.setCount} />
                       <Figure label="Volume" value={formatWorkoutVolume(session.volume)} />
                       <Figure label="Duration" value={session.durationMinutes != null ? `${session.durationMinutes}m` : "--"} />
                       <Figure label="PRs" value={session.prCount} tone={session.prCount > 0 ? "accent" : "primary"} />
                     </dl>
 
-                    <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary">Exercise history · {session.exercises.length} movements</summary>
+                    <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary">Exercise history · {session.exercises.length} movements</summary>
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                       {session.exercises.map((exercise) => (
                         <Link
@@ -191,7 +187,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
             )}
             {!selectedDate && filteredSessions.length > visibleCount ? <Button type="button" variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => setVisibleCount(count => count + 20)}>Show 20 more sessions</Button> : null}
           </Section>
-        </>
+        </div>
       )}
     </>
   );

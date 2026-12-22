@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
  */
 const buttonVariants = cva(
   [
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap",
-    "rounded-control border font-medium",
+    "inline-flex items-center justify-center gap-2 whitespace-normal text-center leading-snug",
+    "rounded-control border font-medium tabular-nums",
     "transition-colors duration-(--duration-fast) ease-(--ease-out)",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
     "disabled:pointer-events-none disabled:opacity-50",
@@ -32,11 +32,11 @@ const buttonVariants = cva(
         link: "border-transparent bg-transparent p-0 text-secondary underline-offset-4 hover:text-primary hover:underline",
       },
       size: {
-        sm: "h-9 px-2.5 text-row",
-        md: "h-12 px-3.5 text-body",
-        lg: "h-12 px-4 text-body",
-        icon: "size-10",
-        "icon-sm": "size-8",
+        sm: "min-h-touch px-3 py-2 text-row",
+        md: "min-h-touch px-4 py-2 text-row",
+        lg: "min-h-12 px-4 py-2 text-body",
+        icon: "size-touch",
+        "icon-sm": "size-touch",
       },
     },
     defaultVariants: {

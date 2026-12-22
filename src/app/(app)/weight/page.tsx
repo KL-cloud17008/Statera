@@ -58,9 +58,6 @@ export default async function WeightPage() {
 
       <div className="measurement-overview">
       <Section className="measurement-summary">
-        {/* The xl figure gets its own line. Sharing a 4-up grid gave it a
-            108px cell for a 154px numeral, and since .num is nowrap it
-            overran into Start rather than wrapping. */}
         <dl>
           <Figure
             label="Current"
@@ -71,27 +68,27 @@ export default async function WeightPage() {
               "No weigh-ins yet"
             }
           />
-          <div className="supporting-figures grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-            <Figure
-              label="Start"
-              size="lg"
-              value={formatBodyweight(stats.startWeight)}
-              detail={formatBodyweightSecondary(stats.startWeight)}
-            />
-            <Figure
-              label="Change"
-              size="lg"
-              tone="accent"
-              value={formatBodyweightDeltaPrimary(stats.totalChange)}
-              detail={formatBodyweightDeltaSecondary(stats.totalChange)}
-            />
-            <Figure
-              label="7-day average"
-              size="lg"
-              value={formatBodyweight(stats.avg7Day)}
-              detail={formatBodyweightSecondary(stats.avg7Day)}
-            />
-          </div>
+        </dl>
+        <dl className="supporting-figures grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
+          <Figure
+            label="Start"
+            size="lg"
+            value={formatBodyweight(stats.startWeight)}
+            detail={formatBodyweightSecondary(stats.startWeight)}
+          />
+          <Figure
+            label="Change"
+            size="lg"
+            tone="accent"
+            value={formatBodyweightDeltaPrimary(stats.totalChange)}
+            detail={formatBodyweightDeltaSecondary(stats.totalChange)}
+          />
+          <Figure
+            label="7-day average"
+            size="lg"
+            value={formatBodyweight(stats.avg7Day)}
+            detail={formatBodyweightSecondary(stats.avg7Day)}
+          />
         </dl>
 
         {/* Progress to goal reads as a rule that fills, not a floating bar. */}

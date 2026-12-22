@@ -3,7 +3,7 @@
 import { useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, Loader2, Play, RotateCcw } from "lucide-react";
+import { Eye, Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import { startWorkoutSession } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ const ACTION_COPY = {
   resume: {
     label: "Resume session",
     loadingLabel: "Opening...",
-    icon: RotateCcw,
+    icon: Play,
   },
   view: {
     label: "View session",

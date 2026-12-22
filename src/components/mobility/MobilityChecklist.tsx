@@ -102,7 +102,7 @@ export function MobilityChecklist({
           )}
         </span>
       </div>
-      <Progress value={progress} className="mt-2" />
+      <Progress value={progress} aria-label={`${title} completion`} className="mt-2" />
 
       <div className="mt-6 space-y-6">
         {blocks.map((block, blockIndex) => (

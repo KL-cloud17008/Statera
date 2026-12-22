@@ -16,7 +16,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={resolvedTheme}
       className="toaster group"
-      richColors
+      mobileOffset={{ top: "calc(0.75rem + env(safe-area-inset-top))", left: 16, right: 16 }}
       position="top-center"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -30,9 +30,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           toast:
             "rounded-panel border border-rule bg-overlay px-4 py-3 text-row text-primary shadow-overlay",
           title: "text-row font-medium text-primary",
+          success: "[&_[data-icon]]:text-accent",
+          error: "[&_[data-icon]]:text-critical",
+          warning: "[&_[data-icon]]:text-ember",
           description: "text-caption text-secondary",
           actionButton:
-            "!rounded-control !bg-accent !px-3 !py-1.5 !text-caption !font-semibold !text-on-accent hover:!opacity-90",
+            "!min-h-touch !rounded-control !bg-accent !px-3 !py-1.5 !text-caption !font-semibold !text-on-accent hover:!opacity-90",
         },
       }}
       /* Sonner reads these from its own inline scope. They previously pointed

@@ -27,25 +27,20 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="flex h-14 items-center justify-between gap-2 px-4">
-        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="app-symbol">
+        <Link href="/" className="flex min-h-touch min-w-0 flex-1 items-center gap-2">
+          <span className="app-symbol" aria-hidden="true">
             <BrandMark className="size-6" />
           </span>
-          <span className="min-w-0">
-            <span className="block truncate font-display text-base font-semibold leading-none text-primary">
-              Athanor
-            </span>
-            <span className="mt-0.5 block truncate text-caption text-tertiary">{activeItem.label}</span>
-          </span>
+          <span className="font-display text-lg font-semibold tracking-tight text-primary">Athanor</span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {showInlineResume && openSession ? (
             <Link
               href="/workout"
               data-tone="training"
               aria-label={`Resume open workout (${openSession.savedSets} sets saved)`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-accent/45 bg-accent-subtle px-2.5 text-caption font-semibold text-accent transition-colors hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
+              className="resume-shortcut inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-caption font-semibold text-accent transition-colors hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span className="size-1.5 rounded-pill bg-accent" aria-hidden />
               <span>Resume</span>
@@ -58,7 +53,7 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
             onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))}
             className="flex size-touch items-center justify-center rounded-control border border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
           >
-            <Search className="size-4" />
+            <Search className="size-5" strokeWidth={1.8} />
           </button>
 
           <Sheet>
@@ -72,13 +67,13 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
               </button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[min(22rem,88vw)] gap-0 p-0">
-              <SheetHeader className="border-b border-rule p-6 pr-14 text-left">
+              <SheetHeader className="border-b border-rule p-4 pr-14 text-left">
                 <SheetTitle className="font-display text-2xl font-semibold">Athanor</SheetTitle>
                 <SheetDescription>Navigation</SheetDescription>
               </SheetHeader>
 
               {openSession ? (
-                <div className="border-b border-rule bg-accent-subtle/40 p-3" data-tone="training">
+                <div className="resume-shortcut border-b border-rule bg-accent-subtle/40 p-3" data-tone="training">
                   <SheetClose asChild>
                     <Link
                       href="/workout"
