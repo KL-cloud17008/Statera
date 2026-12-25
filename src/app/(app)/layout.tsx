@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh">
       <OfflineWorkoutAccount accountId={authUser?.id ?? null} />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <DesktopSidebar openSession={openSession} />

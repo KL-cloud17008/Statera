@@ -5,14 +5,32 @@
 [data-tone="recovery"] { --marker: var(--tone-recovery); }
 [data-tone="balance"] { --marker: var(--tone-balance); }
 
-.login-screen {
-  background:
-    radial-gradient(ellipse at 14% 105%, var(--cloud) 8%, transparent 49%),
-    radial-gradient(ellipse at 93% 95%, var(--silver) 2%, transparent 41%),
-    linear-gradient(165deg, var(--cobalt) 40%, var(--slate) 74%, var(--mist));
+/* One viewport-sized sky, independent of the length of the ledger. */
+body {
+  --cumulus: url("../assets/cobalt-cumulus.webp");
+  isolation: isolate;
 }
-html.dark .login-screen {
-  background: radial-gradient(ellipse at 40% 0%, var(--cobalt), var(--surface-canvas) 80%);
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--cumulus) 78% center / cover no-repeat;
+  opacity: .13;
+}
+body:has(.login-screen) { background-color: var(--cobalt-surface); }
+body:has(.login-screen)::before { opacity: 1; }
+html.dark body:has(.login-screen)::before { opacity: .56; }
+
+@media (orientation: portrait) {
+  /* Frame the cloud tops below the sign-in form on narrow displays. */
+  .login-screen { padding-bottom: max(2rem, 18svh); }
+  body:has(.login-screen)::before {
+    top: 36%;
+    background-position: 66% center;
+    mask-image: linear-gradient(transparent, black 28%);
+  }
 }
 
 .page-masthead {
