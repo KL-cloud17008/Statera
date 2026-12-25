@@ -1,3 +1,24 @@
+/* Keep the header and workout summary on cobalt in either colour mode. */
+.app-mobile-top, .app-rail > a, .session-banner {
+  --text-primary: var(--on-cobalt);
+  --text-secondary: #e1e8ef;
+  --text-tertiary: var(--cloud);
+  --focus-ring-color: var(--on-cobalt);
+  color: var(--on-cobalt);
+  background-color: var(--cobalt-surface);
+}
+.app-mobile-top, .app-rail > a {
+  --accent: var(--on-cobalt);
+  --surface-raised: transparent;
+  --surface-row-hover: rgb(255 255 255 / .1);
+  --surface-sunken: var(--surface-row-hover);
+  --accent-subtle: var(--surface-row-hover);
+  border-color: transparent;
+}
+.app-rail > a { margin-bottom: 12px; }
+.app-rail > a:hover { background-color: var(--ink-800); }
+html.dark .app-rail > a:hover { background-color: var(--cobalt); }
+
 /* App navigation */
 .app-symbol {
   display: grid;
@@ -6,9 +27,10 @@
   height: 40px;
   flex: none;
   border-radius: 2px;
-  background: var(--ink-900);
-  color: var(--ink-text);
+  background: var(--cobalt);
+  color: var(--on-cobalt);
 }
+.app-mobile-top .app-symbol, .app-rail .app-symbol { background: transparent; }
 .app-mobile-top .app-symbol { width: 32px; height: 32px; border-radius: var(--radius-sm); }
 .app-mobile-top > div > div > button { border: 0; }
 .app-rail > a, .app-rail > div:has([aria-label*="palette"]) { border-bottom: none; }
@@ -20,10 +42,10 @@
 }
 .app-tab-icon { width: 32px; height: 24px; }
 .app-tabs ul { padding: 5px 6px; gap: 4px; }
-.app-tabs a { background: var(--surface-sunken); color: var(--text-secondary); }
-.app-tabs a[aria-current] { color: var(--ink-text); background: var(--ink-900); }
-.app-rail .navigation-index a { background: var(--surface-sunken); color: var(--text-primary); margin-bottom: 4px; }
-.app-rail .navigation-index a:hover:not([aria-current]) { background: var(--rule); }
+.app-tabs a { color: var(--text-secondary); }
+.app-tabs a[aria-current] { color: var(--ink-text); background: var(--ink-900); outline-color: var(--ink-text); }
+.app-rail .navigation-index a { color: var(--text-primary); margin-bottom: 4px; }
+.app-rail .navigation-index a:hover:not([aria-current]), .app-tabs a:hover:not([aria-current]) { background: var(--surface-sunken); }
 .app-rail .navigation-index a[aria-current] { background: var(--ink-900); color: var(--ink-text); }
 /* Keep navigation available for custom or stale sessions without a matching banner. */
 body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
@@ -65,6 +87,14 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
   gap: 6px;
   font-size: .875rem;
 }
+.session-banner {
+  --marker: var(--cloud);
+  --chart-accent: var(--on-cobalt);
+  --chart-track: var(--slate);
+  background-image: radial-gradient(ellipse at 100% 125%, rgb(134 153 170 / .5), transparent 65%);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+}
 .session-meta, .session-numbers, .week-heading, .week-totals, .session-actions {
   display: flex;
   flex-wrap: wrap;
@@ -74,12 +104,11 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
 }
 .session-kicker, .session-duration { display: inline-flex; align-items: center; gap: 6px; }
 .session-meta, .week-heading {
-  background: var(--surface-sunken);
-  padding: 4px 8px;
-  min-height: 32px;
   font-size: .8125rem;
   font-weight: 550;
 }
+.session-meta { padding-bottom: 4px; }
+.week-heading { background: var(--surface-sunken); padding: 4px 8px; min-height: 32px; }
 .session-kicker::before, .exercise-index::before, .history-session .session-label::before, .movement-index::before {
   content: "";
   display: inline-block;
@@ -96,8 +125,17 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
 .session-numbers { font-size: .8125rem; }
 .session-banner [data-slot="progress"], .week-overview [data-slot="progress"] { height: 3px; }
 .session-actions { margin-top: 4px; }
-.session-actions [data-slot="button"] { min-height: 44px; font-size: .9375rem; padding-inline: 16px; background: var(--ink-900); color: var(--ink-text); border-color: transparent; }
-.session-actions [data-slot="button"]:hover { background: var(--ink-800); }
+.session-actions [data-slot="button"] {
+  --accent: var(--cobalt);
+  min-height: 44px;
+  font-size: .9375rem;
+  padding-inline: 16px;
+  background: var(--on-cobalt);
+  color: var(--cobalt);
+  border-color: transparent;
+  outline-color: var(--focus-ring-color);
+}
+.session-actions [data-slot="button"]:hover { background: var(--cloud); }
 .session-companion { font-weight: 550; font-size: .875rem; }
 .dashboard-support .section-body a { display: inline-flex; align-items: center; min-height: 44px; }
 
@@ -131,6 +169,7 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
 .week-state { display: grid; place-content: center; height: 16px; font-size: .6875rem; }
 .week-days [data-state="Done"] .week-state { background: var(--tone-training); width: 16px; border-radius: 50%; color: var(--surface-raised); }
 .week-days [data-state="Partial"] .week-state { color: var(--ember); }
+.week-days [aria-current="date"][data-state="Partial"] .week-state { color: var(--ink-text); }
 .week-days [data-state="Planned"] .week-state { font-size: 1.125rem; }
 .week-days [aria-current="date"]:focus-visible { outline-offset: 1px; }
 .week-days [aria-current="date"], .week-days [aria-current="date"] time { color: var(--ink-text); background: var(--ink-900); }

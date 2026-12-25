@@ -62,7 +62,7 @@ function applyThemeToDom(resolved: ResolvedTheme) {
   root.classList.remove("light", "dark", "system");
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#101010" : "#ffffff");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0d306e" : "#123d88");
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

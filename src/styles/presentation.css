@@ -5,6 +5,16 @@
 [data-tone="recovery"] { --marker: var(--tone-recovery); }
 [data-tone="balance"] { --marker: var(--tone-balance); }
 
+.login-screen {
+  background:
+    radial-gradient(ellipse at 14% 105%, var(--cloud) 8%, transparent 49%),
+    radial-gradient(ellipse at 93% 95%, var(--silver) 2%, transparent 41%),
+    linear-gradient(165deg, var(--cobalt) 40%, var(--slate) 74%, var(--mist));
+}
+html.dark .login-screen {
+  background: radial-gradient(ellipse at 40% 0%, var(--cobalt), var(--surface-canvas) 80%);
+}
+
 .page-masthead {
   position: relative;
   padding-block: 0 14px;
