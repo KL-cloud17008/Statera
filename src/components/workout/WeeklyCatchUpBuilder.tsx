@@ -121,7 +121,7 @@ export function WeeklyCatchUpBuilder({
   return (
     <div
       className={cn(
-        "rounded-panel border border-rule-strong bg-raised",
+        "border-y border-rule bg-raised",
         compact ? "p-4" : "p-5"
       )}
     >
@@ -203,7 +203,7 @@ export function WeeklyCatchUpBuilder({
                     disabled={!checked || sets <= 1}
                     aria-label={`Decrease sets for ${item.exerciseName}`}
                     onClick={() => adjustSets(item.id, -1, item.remainingSets)}
-                    className="flex size-9 items-center justify-center rounded-control border border-rule bg-sunken text-secondary hover:bg-raised hover:text-primary disabled:opacity-40"
+                    className="flex size-11 items-center justify-center rounded-control border border-rule bg-sunken text-secondary hover:bg-raised hover:text-primary disabled:opacity-40"
                   >
                     <Minus className="size-3.5" />
                   </button>
@@ -215,7 +215,7 @@ export function WeeklyCatchUpBuilder({
                     disabled={!checked || sets >= 20}
                     aria-label={`Increase sets for ${item.exerciseName}`}
                     onClick={() => adjustSets(item.id, 1, item.remainingSets)}
-                    className="flex size-9 items-center justify-center rounded-control border border-rule bg-sunken text-secondary hover:bg-raised hover:text-primary disabled:opacity-40"
+                    className="flex size-11 items-center justify-center rounded-control border border-rule bg-sunken text-secondary hover:bg-raised hover:text-primary disabled:opacity-40"
                   >
                     <Plus className="size-3.5" />
                   </button>

@@ -3,12 +3,6 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
-/**
- * The primary action is a solid ink button. The olive accent is NOT spent on
- * buttons — it marks position in the nav, data emphasis, and the goal-met
- * state. Ember is reserved for the four sanctioned attention states and never
- * appears on a control.
- */
 const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2 whitespace-normal text-center leading-snug",
@@ -24,7 +18,7 @@ const buttonVariants = cva(
       variant: {
         primary: "border-transparent bg-ink text-on-ink hover:bg-ink-800 active:bg-ink-700",
         secondary:
-          "border-control-border bg-raised text-primary hover:bg-row-hover hover:border-tertiary",
+          "border-transparent bg-sunken text-primary hover:border-rule-strong hover:bg-row-hover",
         ghost:
           "border-transparent bg-transparent text-secondary hover:bg-row-hover hover:text-primary",
         critical:

@@ -200,7 +200,7 @@ export function DashboardPageClient({
             </header>
             <ol>
               {exercises.map((exercise, index) => (
-                <li key={exercise.exerciseName}>
+                <li key={exercise.exerciseName} data-kind={isOptionalPlanExercise(exercise) ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
                   {savedTargets && savedFor(exercise) === getIntroductorySets(exercise) ? (
                     <span className="exercise-index is-saved"><Check size={16} aria-hidden /><span className="sr-only">Saved</span></span>
                   ) : (

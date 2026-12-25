@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Dumbbell, Footprints, History, LayoutDashboard, PersonStanding } from "lucide-react";
+import { ListChecks, Footprints, History, LayoutDashboard, PersonStanding } from "lucide-react";
 import type { OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
 import { routeTone } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ const BOTTOM_TABS = [
   {
     label: "Workout",
     href: "/workout",
-    icon: Dumbbell,
+    icon: ListChecks,
     match: (p: string) =>
       p === "/workout" ||
       p.startsWith("/workout/plan") ||

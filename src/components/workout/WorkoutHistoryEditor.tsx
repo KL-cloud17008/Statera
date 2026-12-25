@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronDown, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { deleteCompletedWorkoutSet } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { PageTitle } from "@/components/ui/ledger";
+import { SetRows } from "./SetRows";
+import { ExerciseSelector } from "./ExerciseSelector";
+import { revealEntry } from "./entry-viewport";
 import { SetInput } from "@/components/workout/SetInput";
 import { WorkoutHistoryDateEditor } from "@/components/workout/WorkoutHistoryDateEditor";
 import { useConfirmAction } from "@/lib/confirm-action";
@@ -52,6 +55,12 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
   const confirmCtrl = useConfirmAction();
   const operationInFlight = useRef(false);
   const editorRef = useRef<HTMLElement>(null);
+  const revealRequested = useRef(false);
+  useEffect(() => {
+    if (!revealRequested.current) return;
+    revealRequested.current = false;
+    revealEntry(editorRef.current);
+  }, [selected]);
   const draftRaw = useSyncExternalStore(subscribeWorkoutStorage, () => sessionDraftSnapshot(sessionId), () => "[]");
   const draftKeys: string[] = JSON.parse(draftRaw);
   const movements = useMemo(() => mergeSavedSessionExercises(
@@ -78,9 +87,10 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
 
   function selectExercise(name: string) {
     if (operationInFlight.current) return;
+    setNotice(null);
     setSelected(targets.find((candidate) => candidate.exerciseName === name && !isSaved(candidate)) ?? { exerciseName: name, setNumber: 1 });
     setError(null);
-    editorRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    revealRequested.current = true;
   }
 
   function onSaved(_key: string, values: SavedEntry, advance = true) {
@@ -88,17 +98,19 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
     setLoggedSets((current) => [...current.filter((set) => !(set.exerciseName === target.exerciseName && set.setNumber === target.setNumber)), {
       ...target, duration: currentSet?.duration ?? null, isAMRAP: currentSet?.isAMRAP ?? false, ...values,
     }]);
-    setNotice(currentIsFlow ? "Flow saved to this completed workout." : "Set saved to this completed workout.");
+    setNotice(currentIsFlow ? "Flow saved" : `Set ${target.setNumber} saved`);
     setError(null);
+    setSelected(target);
     if (!currentSet && advance) {
       const remaining = targets.filter((candidate) => !isSaved(candidate) && !(candidate.exerciseName === target.exerciseName && candidate.setNumber === target.setNumber));
-      const next = remaining.find((candidate) => candidate.exerciseName === target.exerciseName) ?? remaining[0];
+      const next = remaining.find((candidate) => candidate.exerciseName === target.exerciseName);
       if (next) setSelected(next);
     }
   }
 
   async function executeRemoveSet() {
     if (!target || !currentSet || operationInFlight.current) return;
+    setSelected(target);
     operationInFlight.current = true;
     setRemoving(true);
     setError(null);
@@ -152,7 +164,7 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
     setSelected({ exerciseName: name, setNumber: 1 });
     setExerciseName("");
     setError(null);
-    editorRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    revealRequested.current = true;
   }
 
   return <>
@@ -173,66 +185,71 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
         }
       }}><ArrowLeft className="size-4" aria-hidden />History</Link></Button>
     } />
-    <div className="mb-5 border-b border-rule-strong pb-4">
-      <p className="text-caption text-secondary">{new Date(`${trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · Completed</p>
-      <h2 className="mt-2 text-body-lg font-medium">{sessionName}</h2>
+    <div className="history-heading">
+      <h2>{sessionName}</h2>
+      <details><summary>{new Date(`${trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · Edit date</summary>
       <WorkoutHistoryDateEditor key={sessionId} sessionId={sessionId} trainingDate={trainingDate} maxDate={todayDate} disabled={saving || removing}
         onPendingChange={(pending) => { operationInFlight.current = pending; setSavingDate(pending); }} />
-      <p className="mt-2 text-caption text-secondary">Add missed sets or correct saved values. Each set saves separately; empty sets stay unlogged.</p>
+      </details>
     </div>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-caption">
+    <div className="history-counts">
       <p className="text-secondary"><span className="font-medium text-primary tabular-nums">{loggedSets.length}</span> {loggedSets.length === 1 ? "set" : "sets"} saved{draftKeys.length ? ` · ${draftKeys.length} unsaved draft${draftKeys.length === 1 ? "" : "s"}` : ""}</p>
       <p role="status" className="text-accent">{notice}</p>
     </div>
     {error ? <div role="alert" className="mb-4 border-l-2 border-critical-line bg-critical-surface p-3 text-caption text-critical">
       <p>{error}</p><Button type="button" variant="link" disabled={busy} onClick={() => router.refresh()}>Reload saved values</Button>
     </div> : null}
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]">
-      <section ref={editorRef} aria-label="Edit workout sets" className="min-w-0 scroll-mt-24 border border-rule-strong bg-raised p-4 sm:p-6">
+    <div className="workout-workspace">
+      <section ref={editorRef} aria-label="Edit workout sets" className="exercise-editor">
         {target && currentExercise ? <>
-          <div className="mb-3 flex justify-between gap-3 text-caption text-secondary"><span>Exercise {movements.indexOf(currentExercise) + 1} of {movements.length}</span><span className="font-medium tabular-nums text-primary">{currentIsFlow ? "Continuous flow" : `Set ${target.setNumber}`}</span></div>
-          <label htmlFor="history-exercise" className="sr-only">Choose exercise</label>
-          <div className="relative mb-3 min-h-12 rounded-control border border-control-border bg-raised focus-within:outline-2 focus-within:outline-accent">
-            <span aria-hidden className="pointer-events-none block py-3 pr-9 pl-3 text-body font-medium text-primary">{target.exerciseName}</span>
-            <ChevronDown aria-hidden className="pointer-events-none absolute top-4 right-3 size-4 text-secondary" />
-            <select id="history-exercise" value={target.exerciseName} disabled={busy} onChange={(event) => selectExercise(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default">
-              {movements.map((exercise) => <option key={exercise.exerciseName} value={exercise.exerciseName}>{exercise.exerciseName}</option>)}
-            </select>
+          <ExerciseSelector id="history-exercise" exercises={movements} index={movements.indexOf(currentExercise)}
+            sets={loggedSets} disabled={busy} onSelect={i => selectExercise(movements[i].exerciseName)} />
+          <div className="exercise-target">
+            <span>{movements.indexOf(currentExercise) + 1}/{movements.length}</span>
+            {currentIsFlow ? <span>Continuous flow</span> : null}
+            {currentExercise.reps ? <span>{currentExercise.reps}</span> : null}
+            {currentExercise.targetRPE ? <span>RPE {currentExercise.targetRPE}</span> : null}
           </div>
-          {currentExercise.reps ? <p className="mb-4 text-caption text-secondary">Planned: {currentExercise.reps}{currentExercise.targetRPE ? ` · RPE ${currentExercise.targetRPE}` : ""}</p> : null}
-          {(!currentIsFlow || currentExercise.sets > 1) ? <div className="mb-5 flex flex-wrap gap-2" aria-label="Choose set">
-            {Array.from({ length: currentExercise.sets }, (_, index) => index + 1).map((setNumber) => {
-              const saved = isSaved({ exerciseName: target.exerciseName, setNumber });
-              return <Button key={setNumber} type="button" variant={target.setNumber === setNumber ? "primary" : "secondary"} disabled={busy} aria-pressed={target.setNumber === setNumber} aria-label={`Set ${setNumber}, ${saved ? "saved" : "unlogged"}`} className="min-h-11 min-w-11 gap-1 px-2" onClick={() => { setSelected({ exerciseName: target.exerciseName, setNumber }); setError(null); }}>
-                {setNumber}{saved ? <Check className="size-3.5" aria-hidden /> : null}
-              </Button>;
-            })}
-            <Button type="button" variant="link" disabled={busy || currentExercise.sets >= 50} className="min-h-11 px-2" onClick={() => {
-              if (operationInFlight.current) return;
-              const count = currentExercise.sets + 1;
-              setSetCounts((current) => new Map(current).set(target.exerciseName, count));
-              setSelected({ exerciseName: target.exerciseName, setNumber: count });
-            }}><Plus className="size-4" aria-hidden />Add set</Button>
-          </div> : null}
-          <SetInput key={`${target.exerciseName}:${target.setNumber}`} sessionId={sessionId} planExerciseId={null} exerciseName={target.exerciseName} setNumber={target.setNumber}
+          <SetInput sessionId={sessionId} planExerciseId={null} exerciseName={target.exerciseName} setNumber={target.setNumber}
             isFinisher={currentExercise.exerciseType === "FINISHER"} timed={isTimedTrainingExercise(currentExercise)} logged={currentSet} previous={null} showPrevious={false} saveMode="history" disabled={removing || savingDate}
             onSaved={onSaved} onMissing={() => {
               setLoggedSets((current) => current.filter((set) => !(set.exerciseName === target.exerciseName && set.setNumber === target.setNumber)));
               setNotice("Saved values reloaded. This set was removed elsewhere.");
-            }} onPendingChange={(pending) => { operationInFlight.current = pending; setSaving(pending); }} />
+            }} onPendingChange={(pending) => { if (pending) setSelected(target); operationInFlight.current = pending; setSaving(pending); }} />
+          <SetRows sessionId={sessionId} exerciseName={target.exerciseName} sets={loggedSets}
+            active={target.setNumber} count={currentExercise.sets}
+            timed={isTimedTrainingExercise(currentExercise)} disabled={busy}
+            onSelect={setNumber => {
+              if (operationInFlight.current) return;
+              setSelected({ exerciseName: target.exerciseName, setNumber });
+              revealRequested.current = true;
+              setNotice(null);
+              setError(null);
+            }} />
+          <div className="set-commands">
+            {!currentIsFlow || currentExercise.sets > 1 ? (
+            <Button type="button" variant="link" disabled={busy || currentExercise.sets >= 50} className="min-h-11 px-2" onClick={() => {
+              if (operationInFlight.current) return;
+              revealRequested.current = true;
+              const count = currentExercise.sets + 1;
+              setSetCounts((current) => new Map(current).set(target.exerciseName, count));
+              setSelected({ exerciseName: target.exerciseName, setNumber: count });
+            }}><Plus className="size-4" aria-hidden />Add set</Button>
+            ) : null}
           {currentSet?.duration != null && !isTimedTrainingExercise(currentExercise) ? <p className="mt-3 text-caption text-secondary">Recorded duration: {currentSet.duration}s{currentSet.isAMRAP ? " · AMRAP" : ""}.</p> : null}
-          {currentSet ? <Button type="button" variant="link" className="mt-4 min-h-11 text-critical" disabled={busy} onClick={() => void removeSet()}>
+          {currentSet ? <Button type="button" variant="link" className="min-h-11 text-critical" disabled={busy || draftKeys.includes(workoutDraftKey(sessionId, target.exerciseName, target.setNumber))} onClick={() => void removeSet()}>
             {removing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}{currentIsFlow ? "Remove saved flow" : "Remove saved set"}
           </Button> : null}
+          </div>
         </> : <p className="text-body text-secondary">Add an exercise to enter what you did.</p>}
       </section>
-      <aside className="min-w-0">
+      <aside className="exercise-list">
         <h2 className="border-b border-rule-strong pb-3 text-body font-medium">Exercises</h2>
         <div className="ledger-rows">
           {movements.map((exercise) => {
             const count = loggedSets.filter((set) => set.exerciseName === exercise.exerciseName).length;
             return <button key={exercise.exerciseName} type="button" disabled={busy} aria-pressed={exercise.exerciseName === target?.exerciseName} onClick={() => selectExercise(exercise.exerciseName)} className={cn(
-              "flex min-h-14 w-full items-center justify-between gap-3 border-l-2 py-3 pr-2 pl-3 text-left text-caption hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60",
+              "history-exercise flex min-h-11 w-full items-center justify-between gap-3 border-l-2 py-2 pr-2 pl-3 text-left text-caption hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60",
               exercise.exerciseName === target?.exerciseName ? "border-accent bg-accent-subtle" : "border-transparent"
             )}><span className="min-w-0 font-medium text-primary">{exercise.exerciseName}</span><span className="shrink-0 tabular-nums text-secondary">{isContinuousTrainingExercise(exercise.exerciseName) ? (count ? "Logged" : "Unlogged") : `${count}/${exercise.sets}`}</span></button>;
           })}

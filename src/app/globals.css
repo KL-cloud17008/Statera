@@ -4,6 +4,7 @@
 @import "../styles/tokens.css";
 @import "../styles/presentation.css";
 @import "../styles/training.css";
+@import "../styles/entry.css";
 
 details > summary.flex::after {
   content: "+";
@@ -61,10 +62,10 @@ details[open] > summary.flex::after { content: "−"; }
   --color-on-status: var(--on-status);
 
   /* Accent + status */
-  --color-accent: var(--olive);
-  --color-accent-bright: var(--olive-bright);
-  --color-accent-subtle: var(--olive-subtle);
-  --color-accent-line: var(--olive-line);
+  --color-accent: var(--accent);
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-line: var(--accent-line);
   --color-ember: var(--ember);
   --color-ember-bright: var(--ember-bright);
   --color-ember-surface: var(--ember-surface);
@@ -158,7 +159,7 @@ details[open] > summary.flex::after { content: "−"; }
 
   html {
     color-scheme: light;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     background-color: var(--surface-canvas);
     -webkit-text-size-adjust: 100%;
   }
@@ -170,6 +171,7 @@ details[open] > summary.flex::after { content: "−"; }
     font-family: var(--font-family-sans);
     font-size: var(--font-size-body);
     line-height: var(--line-height-body);
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -222,7 +224,7 @@ details[open] > summary.flex::after { content: "−"; }
   }
 
   ::selection {
-    background-color: var(--olive-subtle);
+    background-color: var(--accent-subtle);
     color: var(--text-primary);
   }
 
@@ -298,7 +300,7 @@ details[open] > summary.flex::after { content: "−"; }
   .page-masthead-mark {
     width: 1.75rem;
     height: 0.25rem;
-    background-color: var(--olive);
+    background-color: var(--accent);
   }
 
   .page-masthead-action {
@@ -418,7 +420,7 @@ details[open] > summary.flex::after { content: "−"; }
     align-items: center;
     gap: var(--space-2) var(--space-3);
     min-height: var(--layout-row-height);
-    padding-block: var(--space-3);
+    padding-block: var(--space-2);
     font-size: var(--font-size-row);
     line-height: var(--line-height-row);
   }
@@ -576,7 +578,7 @@ details[open] > summary.flex::after { content: "−"; }
 
 @layer components {
   .dashboard-grid { display: grid; gap: var(--space-8); }
-  .training-overview { padding: var(--space-6); border-left: 3px solid var(--olive); }
+  .training-overview { padding: var(--space-6); border-left: 3px solid var(--accent); }
   .summary-strip { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-5); padding-block: var(--space-6); }
   .dashboard-side { min-width: 0; }
   .quick-links { display:flex; flex-wrap:wrap; gap:var(--space-2); }
@@ -585,11 +587,7 @@ details[open] > summary.flex::after { content: "−"; }
     .dashboard-side { border-left:1px solid var(--rule); padding-left:var(--space-8); }
     .summary-strip { grid-template-columns: repeat(4,minmax(0,1fr)); }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    [data-slot="button"]:not(:disabled):active {
-      transform: scale(0.985);
-    }
-  }
+
   :where(input,textarea,select,button,a) { scroll-margin-block: 6rem; }
 }
 

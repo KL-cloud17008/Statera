@@ -103,7 +103,7 @@ export default async function WorkoutPlanPage() {
       />
 
       {plans.length > 0 ? (
-        <dl className="mb-3 grid grid-cols-3 gap-2 rounded-panel border border-rule bg-raised px-3 py-2 sm:gap-6 sm:px-5">
+        <dl className="plan-overview mb-2 grid grid-cols-3 gap-1">
           <Figure
             label="Weekly sets"
             value={weeklyWorkingSets}
@@ -264,7 +264,7 @@ export default async function WorkoutPlanPage() {
                 ) : null}
 
                 {plan ? (
-                  <Rows className="mt-5" columns={PLAN_COLUMNS} mdColumns={PLAN_COLUMNS_MD}>
+                  <Rows className="plan-exercises mt-3" columns={PLAN_COLUMNS} mdColumns={PLAN_COLUMNS_MD}>
                     {loggableExercises.map((exercise) => {
                       const programming = `${formatExerciseDose(exercise, " x ")}${
                         exercise.tempo ? `, tempo ${exercise.tempo}` : ""
@@ -274,7 +274,7 @@ export default async function WorkoutPlanPage() {
 
                       return (
                         <Row key={exercise.id} columns={PLAN_COLUMNS} mdColumns={PLAN_COLUMNS_MD} className="items-start">
-                          <div className="min-w-0">
+                          <div className="min-w-0" data-kind={isOptionalPlanExercise(exercise) ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-row font-medium text-primary">{exercise.exerciseName}</span>
                               {isOptionalPlanExercise(exercise) ? <Badge variant="outline">Optional</Badge> : null}
@@ -285,10 +285,10 @@ export default async function WorkoutPlanPage() {
                                 <Badge variant="ember">Removed — lower-back ≥3/10</Badge>
                               ) : null}
                             </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-3">
+                            <div className="plan-links">
                               <PlanExerciseDrawerTrigger exerciseName={exercise.exerciseName} cues={exercise.cues} />
+                              <ExerciseFormGuide name={exercise.exerciseName} cues={exercise.cues} />
                             </div>
-                            <ExerciseFormGuide name={exercise.exerciseName} cues={exercise.cues} />
                             <Sub className="mt-1 block md:hidden">{programming}</Sub>
                           </div>
                           <span className="hidden text-row text-secondary tabular-nums md:block md:text-right">{programming}</span>

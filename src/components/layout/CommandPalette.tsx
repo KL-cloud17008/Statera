@@ -9,7 +9,7 @@ import {
   Calendar,
   ClipboardList,
   Download,
-  Dumbbell,
+  ListChecks,
   Footprints,
   Moon,
   PersonStanding,
@@ -206,7 +206,7 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
     ];
 
     const navItems: CommandItem[] = [
-      { id: "nav-dashboard", group: "Navigation", label: "Dashboard", subtitle: "Today's training & mobility", keywords: "home dashboard overview", icon: Dumbbell, onSelect: () => go("/") },
+      { id: "nav-dashboard", group: "Navigation", label: "Dashboard", subtitle: "Today's training & mobility", keywords: "home dashboard overview", icon: ListChecks, onSelect: () => go("/") },
       { id: "nav-plan", group: "Navigation", label: "Full Training Plan", subtitle: "Mon–Sat training · Sunday Rest & Sauna", keywords: "full plan programme schedule sunday monday tuesday wednesday thursday friday saturday", icon: ClipboardList, onSelect: () => go("/workout/plan") },
       { id: "nav-history", group: "Navigation", label: "Training History", subtitle: "Past sessions, date corrections & set edits", keywords: "history calendar past sessions edit date", icon: Calendar, onSelect: () => go("/workout/history") },
       { id: "nav-mobility", group: "Navigation", label: "Mobility & Home Core", subtitle: "Primers, later recovery, back care & home core", keywords: "mobility primer stretch recovery home core", icon: PersonStanding, onSelect: () => go("/mobility") },
@@ -222,7 +222,7 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
       label: ex.name,
       subtitle: `Form guide & history · ${ex.subtitle}`,
       keywords: `exercise form guide history ${ex.name.toLowerCase()}`,
-      icon: Dumbbell,
+      icon: ListChecks,
       onSelect: () => {
         setOpen(false);
         setInsightTarget({ exerciseName: ex.name, cues: ex.cues });

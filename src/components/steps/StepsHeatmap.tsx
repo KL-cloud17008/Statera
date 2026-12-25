@@ -20,9 +20,9 @@ function formatCellSteps(steps: number) {
 function getHeatLevel(steps: number, goal: number) {
   const ratio = goal > 0 ? steps / goal : 0;
   if (ratio >= 1) return "bg-accent text-on-accent border-transparent";
-  if (ratio >= 0.75) return "bg-accent-subtle text-primary border-accent-line";
+  if (ratio >= 0.75) return "bg-rule text-primary border-control-border";
   if (ratio >= 0.5) return "bg-accent-subtle text-primary border-rule";
-  if (ratio > 0) return "bg-sunken text-tertiary border-rule";
+  if (ratio > 0) return "bg-row-hover text-secondary border-rule";
   return "bg-transparent text-tertiary border-rule";
 }
 
@@ -149,7 +149,7 @@ export function StepsHeatmap({
               onClick={() => {
                 if (!disabled && !future) onSelectDate(day.date);
               }}
-              className={`flex min-h-14 min-w-0 flex-col justify-between overflow-hidden rounded-md border p-1 text-left sm:p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none sm:min-h-20 ${getHeatLevel(steps ?? 0, goal)} ${selected ? "ring-2 ring-primary ring-inset" : ""}`}
+              className={`flex min-h-14 min-w-0 flex-col justify-between overflow-hidden rounded-control border p-1 text-left sm:p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none sm:min-h-20 ${getHeatLevel(steps ?? 0, goal)} ${selected ? "outline-2 outline-offset-1 outline-chart-accent" : ""}`}
             >
               <span className="flex w-full items-center justify-between gap-0.5">
                 <span className="num text-xs leading-none sm:text-sm">{day.day}</span>
@@ -182,7 +182,7 @@ export function StepsHeatmap({
           <span className="size-2 rounded-sm bg-sunken" /> Some movement
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-sm bg-accent-subtle border border-accent-line" /> Near goal
+          <span className="size-2 rounded-sm bg-rule border border-control-border" /> Near goal
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-sm bg-accent" /> Goal met (✓)

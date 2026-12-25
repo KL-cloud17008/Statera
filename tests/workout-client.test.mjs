@@ -95,7 +95,7 @@ function fixture(sharedStorage = new Map()) {
   env.lib = load("src/lib/workout-entry-state.ts");
   env.offline = load("src/lib/offline-workout.ts");
   env.mount = (name, props) => {
-    const Component = load(`src/components/workout/${name}.tsx`)[name];
+    const Component = typeof name === "function" ? name : load(`src/components/workout/${name}.tsx`)[name];
     const host = { slots: [], effects: [], props };
     host.render = (nextProps) => {
       if (nextProps) host.props = { ...host.props, ...nextProps };
@@ -103,7 +103,7 @@ function fixture(sharedStorage = new Map()) {
       host.effects.splice(0).forEach((effect) => effect()); return host;
     };
     host.nodes = (type) => nodes(host.tree).filter((node) => typeof type === "function" ? type(node) : node.type === type || node.type?.name === type);
-    host.button = (label) => { const button = host.nodes((node) => ["Button", "button"].includes(node.type) && text(node) === label)[0]; assert.ok(button, `Missing button: ${label}`); return button; };
+    host.button = (label) => { const button = host.nodes((node) => ["Button", "button"].includes(node.type) && (text(node) === label || node.props["aria-label"] === label))[0]; assert.ok(button, `Missing button: ${label}`); return button; };
     host.input = (field) => { const input = host.nodes("Input").find((node) => node.props["aria-label"]?.endsWith(field)); assert.ok(input, `Missing input: ${field}`); return input; };
     host.change = (field, value) => { host.input(field).props.onChange({ target: { value } }); return host.render(); };
     host.submit = () => host.nodes("form")[0].props.onSubmit({ preventDefault() {} });
@@ -133,6 +133,49 @@ function loggerProps(overrides = {}) {
     { id: "curl", exerciseName: "Cable Curl", sets: 1, reps: "10–15", exerciseType: "STANDARD", restSeconds: 60 },
   ], existingSets: [], previousSets: [], startTime: new Date(1_800_000_000_000).toISOString(), trainingDate: "2027-01-15", isStale: false, ...overrides };
 }
+
+test("keyboard resize reveals the active row minimally and restores position unless the user scrolls", () => {
+  const env = fixture();
+  const { window, document } = env;
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+  const attrs = new Set();
+  const form = Object.assign(new EventTarget(), {
+    querySelector: selector => selector === ".exercise-selector" ? null : document.activeElement,
+    contains: node => node === document.activeElement,
+    hasAttribute: name => attrs.has(name),
+    toggleAttribute: (name, enabled) => enabled ? attrs.add(name) : attrs.delete(name),
+    closest: () => null,
+  });
+  Object.assign(window, {
+    visualViewport: viewport, innerHeight: 800, innerWidth: 360, scrollY: 50,
+    scrollBy: ({ top }) => { window.scrollY += top; },
+    scrollTo: ({ top }) => { window.scrollY = top; },
+  });
+  document.querySelector = () => null;
+  document.activeElement = {
+    getBoundingClientRect: () => ({ top: 420 - window.scrollY, bottom: 490 - window.scrollY }),
+  };
+  const { useEntryViewport } = env.load("src/components/workout/entry-viewport.ts");
+  const host = env.mount(useEntryViewport, { current: form });
+  const resize = height => { viewport.height = height; viewport.dispatchEvent(new Event("resize")); };
+  form.dispatchEvent(new Event("focusin"));
+  assert.equal(window.scrollY, 50);
+  resize(340);
+  assert.equal(attrs.has("data-keyboard"), true);
+  assert.equal(window.scrollY, 158);
+  resize(340);
+  assert.equal(window.scrollY, 158);
+  resize(800);
+  assert.equal(attrs.has("data-keyboard"), false);
+  assert.equal(window.scrollY, 50);
+  form.dispatchEvent(new Event("focusin"));
+  resize(340);
+  window.dispatchEvent(new Event("touchmove"));
+  window.scrollY = 205;
+  resize(800);
+  assert.equal(window.scrollY, 205);
+  host.unmount();
+});
 
 test("Resume and View render direct links without invoking the start action", () => {
   const env = fixture();
@@ -247,7 +290,7 @@ test("history editor exposes missing sets, additional exercises and saved-set re
   editor = host.nodes("SetInput")[0];
   assert.equal(editor.props.exerciseName, "Standing curl");
   editor.props.onSaved("", saved); host.render();
-  host.nodes("select")[0].props.onChange({ target: { value: "Standing curl" } }); host.render();
+  host.nodes("ExerciseSelector")[0].props.onSelect(host.nodes("ExerciseSelector")[0].props.exercises.length - 1); host.render();
   env.window.confirm = () => false;
   await host.button("Remove saved set").props.onClick(); await flush(); host.render();
   assert.equal(env.requests.length, 0);
@@ -468,8 +511,8 @@ test("the current-set editor advances after success, shows the last saved load, 
   assert.equal(editor.props.exerciseName, "Machine Row"); assert.equal(editor.props.setNumber, 1);
   const firstKey = editor.key;
   editor.props.onSaved("Machine Row:1", saved); host.render(); editor = host.nodes("SetInput")[0];
-  assert.equal(editor.props.setNumber, 2); assert.notEqual(editor.key, firstKey); assert.equal(editor.props.prefill.weightUsed, 42.5);
-  assert.equal(editor.props.shouldAdvance, true);
+  assert.equal(editor.props.setNumber, 2); assert.equal(editor.key, firstKey, "keep the entry form mounted"); assert.equal(editor.props.prefill.weightUsed, 42.5);
+  assert.equal(editor.props.shouldAdvance, undefined, "do not reopen the keyboard");
   assert.equal(env.lib.parseRestState(env.lib.readWorkoutStorage(env.lib.restStorageKey("session"))).deadline, env.now + 90_000);
   const draftKey = env.lib.workoutDraftKey("session", "Cable Curl", 1);
   env.lib.writeWorkoutStorage(draftKey, JSON.stringify({ version: 1, fields: { weight: "10", reps: "", rpe: "", notes: "" }, baseline: null, revision: "draft", status: "draft" }));
@@ -505,7 +548,8 @@ test("edit last set corrects one row, keeps the next draft and timer, then retur
   const modal = env.mount("SetInput", edit.props);
   assert.equal(modal.input("reps").props.value, "10");
   assert.equal(modal.button("Save changes").props.disabled, true);
-  modal.change("reps", "11").change("RPE", "8").change("notes", "Full range");
+  modal.button("Add note").props.onClick();
+  modal.render().change("reps", "11").change("RPE", "8").change("notes", "Full range");
   const corrected = { ...saved, repsCompleted: 11, actualRPE: 8, notes: "Full range" };
   env.actions.logSet = async form => {
     env.requests.push(Object.fromEntries(form));
@@ -536,13 +580,20 @@ test("an older superset correction leaves the last performed exercise and live t
   const current = host.nodes("SetInput")[0];
   assert.equal(current.props.exerciseName, a.exerciseName);
   assert.equal(current.props.setNumber, 2);
-  const card = env.mount("ExerciseCard", host.nodes("ExerciseCard")[0].props);
-  const open = card.nodes("button").find(n => n.props["aria-label"]?.startsWith("Edit Machine Row, Set 1"));
+  const rows = env.mount("SetRows", host.nodes("SetRows")[0].props);
+  const row = rows.nodes("SetRow").find(node => node.props.number === 1);
+  assert.equal(row.props.exerciseName, a.exerciseName);
+  assert.equal(row.props.saved.weightUsed, saved.weightUsed);
+  const open = env.mount(row.type, row.props).nodes("button")[0];
+  assert.match(open.props["aria-label"], /^Edit Machine Row, Set 1/);
+  assert.equal(open.props["aria-haspopup"], "dialog");
   open.props.onClick(); host.render();
   const edit = host.nodes("SetInput")[1];
   edit.props.onSaved("", { ...saved, weightUsed: 52 });
   host.render();
   assert.equal(host.nodes("SetInput")[0].key, current.key);
+  assert.equal(host.nodes("SetInput")[0].props.exerciseName, a.exerciseName);
+  assert.equal(host.nodes("SetInput")[0].props.setNumber, 2);
   assert.equal(env.lib.readWorkoutStorage(env.lib.restStorageKey("session")), null);
   assert.equal(editLastSet(host).props.exerciseName, b.exerciseName);
   const modal = env.mount("SetInput", host.nodes("SetInput")[1].props).change("weight", "0");
@@ -764,13 +815,16 @@ test("mobile workout UI surfaces partial badges, superset badges, RPE hints, pre
   const baseExercise = { id: "fly", exerciseName: "Seated Machine Chest Fly", sets: 3, reps: "8-12", tempo: "controlled", restSeconds: 0, targetRPE: "6-7", cues: null, supersetGroup: "Pec deck", exerciseType: "WORKING" };
   const unstarted = env.mount("ExerciseCard", { exercise: baseExercise, index: 0, loggedSets: [], selectedSet: null, draftSetNumbers: [], onSelect() {} });
   assert.match(text(unstarted.tree), /Pec deck/);
-  assert.match(text(unstarted.tree), /0\/3 sets · 8-12 · RPE 6-7/);
+  assert.match(text(unstarted.tree), /0\/3 sets logged/);
+  assert.match(text(unstarted.tree), /8-12 · RPE 6-7/);
 
   const partial = env.mount("ExerciseCard", { exercise: baseExercise, index: 0, loggedSets: [{ setNumber: 1, ...saved }], selectedSet: 2, draftSetNumbers: [], onSelect() {} });
-  const badgeNode = partial.nodes("span").find((node) => node.props.className?.includes("size-8"));
-  assert.match(badgeNode.props.className, /border-accent\/50/);
-  const pillRow = partial.nodes("div").find((node) => node.props["aria-label"] === "Seated Machine Chest Fly sets");
-  assert.match(pillRow.props.className, /pl-0 sm:pl-11/);
+  assert.match(text(partial.tree), /1\/3 sets logged/);
+  // Active sets are in the editor; inactive movements expose a review list.
+  assert.equal(partial.nodes("details").length, 0);
+  partial.render({ selectedSet: null });
+  assert.ok(partial.nodes("button").some(node => node.props["aria-haspopup"] === "dialog"));
+  assert.ok(partial.nodes("div").some(node => node.props["aria-label"] === "Seated Machine Chest Fly sets"));
 
   const flowCard = env.mount("ExerciseCard", { exercise: { ...baseExercise, exerciseName: "Kettlebell Warrior Flow", sets: 1, reps: "Up to 5 min · self-paced", targetRPE: "5-6", supersetGroup: null, exerciseType: "TIMED" }, index: 7, loggedSets: [], selectedSet: 1, draftSetNumbers: [], onSelect() {} });
   assert.doesNotMatch(text(flowCard.tree), / · RPE /);
@@ -778,7 +832,7 @@ test("mobile workout UI surfaces partial badges, superset badges, RPE hints, pre
   const triceps = env.mount("SetInput", entryProps({ exerciseName: "Triceps Pressdown", previous: { weightUsed: 22.5, repsCompleted: 12, actualRPE: 7 } }));
   assert.match(text(triceps.tree), /Previous: 22\.5 kg × 12 · RPE 7/);
   assert.match(triceps.button("Use previous").props.className, /min-h-12/);
-  assert.match(triceps.nodes("fieldset")[0].props.className, /grid-cols-2 gap-3 sm:grid-cols-3/);
+  assert.match(triceps.nodes("fieldset")[0].props.className, /entry-fields set-grid/);
   triceps.button("Use previous").props.onClick();
   triceps.render();
   assert.equal(triceps.input("weight").props.value, "22.5");
@@ -789,7 +843,8 @@ test("mobile workout UI surfaces partial badges, superset badges, RPE hints, pre
     baseExercise,
     { ...baseExercise, id: "rev", exerciseName: "Reverse Pec Deck", restSeconds: 90 },
   ] }));
-  assert.ok(logger.nodes("div").some((node) => node.props.className?.includes("sticky") && node.props.className?.includes("sm:static")));
+  assert.equal(logger.nodes("ExerciseSelector").length, 1);
+  assert.equal(logger.nodes("SetRows").length, 1);
   const supersetPill = logger.nodes("p").find((node) => text(node).includes("Superset · Round 1"));
   assert.match(supersetPill.props.className, /bg-accent-subtle/);
 });
@@ -803,13 +858,13 @@ test("one-tap weight/rep steppers, repeat-last-set quick-fill, PR card highlight
     isMainLift: true,
     previous: { weightUsed: 80, repsCompleted: 6, actualRPE: 7 },
   }));
-  mainLift.button("+2.5").props.onClick();
+  mainLift.button("+2.5 kg").props.onClick();
   mainLift.render();
   assert.equal(mainLift.input("weight").props.value, "82.5");
   mainLift.button("+1").props.onClick();
   mainLift.render();
   assert.equal(mainLift.input("reps").props.value, "7");
-  mainLift.button("−2.5").props.onClick();
+  mainLift.button("−2.5 kg").props.onClick();
   mainLift.render();
   assert.equal(mainLift.input("weight").props.value, "80");
 
@@ -823,9 +878,12 @@ test("one-tap weight/rep steppers, repeat-last-set quick-fill, PR card highlight
   }));
   assert.equal(cableSet2.input("weight").props.value, "15");
   assert.equal(cableSet2.input("reps").props.value, "11");
-  cableSet2.button("+1").props.onClick(); // first +1 is weight (+1 kg)
+  cableSet2.button("+1 kg").props.onClick();
   cableSet2.render();
   assert.equal(cableSet2.input("weight").props.value, "16");
+  assert.doesNotMatch(text(cableSet2.tree), /Repeat last set|Use previous/);
+  cableSet2.button("Discard draft").props.onClick();
+  cableSet2.render();
   cableSet2.button("Repeat last set").props.onClick();
   cableSet2.render();
   assert.equal(cableSet2.input("weight").props.value, "15");

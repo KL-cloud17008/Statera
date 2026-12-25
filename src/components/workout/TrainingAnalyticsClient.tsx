@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, ArrowLeft, ArrowUpRight, Award, CheckCircle2, Dumbbell, History, Pin, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, Award, CheckCircle2, ListChecks, History, Pin, Search, X } from "lucide-react";
 import { dispatchOpenExerciseInsight } from "@/components/layout/command-events";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           className={cn(
             "min-h-touch rounded-md px-2 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
             activeTab === "overview"
-              ? "bg-raised text-primary"
+              ? "bg-ink text-on-ink"
               : "text-secondary hover:text-primary"
           )}
         >
@@ -111,7 +111,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           className={cn(
             "inline-flex min-h-touch items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
             activeTab === "prs"
-              ? "bg-raised text-primary"
+              ? "bg-ink text-on-ink"
               : "text-secondary hover:text-primary"
           )}
         >
@@ -177,7 +177,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
 
           {filteredDirectory.length === 0 ? (
             <EmptyState
-              icon={Dumbbell}
+              icon={ListChecks}
               title="No matching movements"
               description="Try clearing your filter or searching with a shorter keyword."
               className="mt-4"
@@ -191,7 +191,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                     key={entry.exerciseName}
                     type="button"
                     onClick={() => dispatchOpenExerciseInsight({ exerciseName: entry.exerciseName })}
-                    className="group flex flex-col justify-between rounded-panel border border-rule bg-raised p-4 text-left transition-colors hover:border-accent/55 hover:bg-row-hover/50 focus-visible:outline-2 focus-visible:outline-accent"
+                    className="group flex flex-col justify-between border-t border-rule bg-row-hover p-3 text-left transition-colors hover:border-accent/55 hover:bg-row-hover/50 focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <div className="w-full">
                       <div className="flex items-start justify-between gap-2">
@@ -289,7 +289,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
           </span>
         }
       >
-        <div className="grid grid-cols-6 gap-2 rounded-panel border border-rule bg-raised p-3 sm:p-4">
+        <div className="grid grid-cols-6 gap-2 border-y border-rule py-3 sm:py-4">
           {report.weeks.map((week) => {
             const pct = Math.min(100, Math.round((week.completedWorkingSets / maxWeekSets) * 100));
             const targetLinePct = Math.round((report.plannedWeeklyWorkingSets / maxWeekSets) * 100);
@@ -303,7 +303,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                     style={{ bottom: `${targetLinePct}%` }}
                   />
                   <div
-                    className="w-full rounded-t-[2px] bg-accent transition-all"
+                    className="w-full bg-chart-accent transition-colors"
                     style={{ height: `${Math.max(week.completedWorkingSets > 0 ? 8 : 0, pct)}%` }}
                   />
                 </div>
@@ -483,7 +483,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
       >
         {report.keyLifts.length === 0 ? (
           <EmptyState
-            icon={Dumbbell}
+            icon={ListChecks}
             title="No completed lift history yet"
             description="Complete strength sessions to track top weights, best sets, and estimated 1RM trends."
           />
@@ -492,7 +492,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
             {report.keyLifts.map((lift) => (
               <div
                 key={lift.exerciseName}
-                className="flex flex-col justify-between rounded-control border border-rule bg-raised p-4"
+                className="flex flex-col justify-between border-t border-rule bg-row-hover p-3"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

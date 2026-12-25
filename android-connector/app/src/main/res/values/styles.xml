@@ -1,5 +1,12 @@
 <resources>
-    <color name="canvas">#FAF9F6</color>
+    <color name="canvas">#FFFFFF</color>
+    <color name="surface">#F0F0F0</color>
+    <color name="ink">#111111</color>
+    <color name="secondary">#525252</color>
+    <color name="rule">#DEDEDE</color>
+    <color name="attention">#5B222C</color>
+    <bool name="light_bars">true</bool>
+    <style name="SystemTheme" parent="android:style/Theme.Material.Light.NoActionBar" />
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://stateraone.vercel.app\"}}]</string>
     <string name="shortcut_training">Training</string>
     <string name="shortcut_weight">Weight</string>
@@ -8,15 +15,16 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:colorAccent">#934B35</item>
+        <item name="android:colorAccent">@color/ink</item>
     </style>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="SystemTheme">
+        <item name="android:windowBackground">@color/canvas</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#344F48</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F7F5EE</item>
-        <item name="android:navigationBarColor">#F7F5EE</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:statusBarColor">@color/canvas</item>
+        <item name="android:navigationBarColor">@color/canvas</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>

@@ -2,7 +2,6 @@ package app.athanor.steps
 
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -156,7 +155,7 @@ class StepConnectionActivity : ComponentActivity() {
         value: String,
         size: Float = 16f,
         bold: Boolean = false,
-        color: Int = Color.rgb(40, 55, 49),
+        color: Int = getColor(R.color.ink),
         parent: LinearLayout = body,
         bottomDp: Int = 12
     ): TextView {
@@ -173,7 +172,7 @@ class StepConnectionActivity : ComponentActivity() {
 
     private fun rule(parent: LinearLayout = body, spacingDp: Int = 20) {
         parent.addView(View(this).apply {
-            setBackgroundColor(Color.rgb(211, 213, 204))
+            setBackgroundColor(getColor(R.color.rule))
             layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
                 topMargin = dp(spacingDp - 4)
                 bottomMargin = dp(spacingDp)
@@ -185,8 +184,13 @@ class StepConnectionActivity : ComponentActivity() {
         parent.addView(Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = 16f
-            minHeight = dp(52)
+            textSize = 14f
+            minHeight = dp(48)
+            elevation = 0f
+            stateListAnimator = null
+            backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.surface))
+            setTextColor(getColor(R.color.ink))
+            alpha = if (busy) 0.6f else 1f
             isEnabled = !busy
             setOnClickListener { action() }
             layoutParams = if (parent.orientation == LinearLayout.HORIZONTAL) {
@@ -204,13 +208,13 @@ class StepConnectionActivity : ComponentActivity() {
             text = label.uppercase()
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(104, 114, 108))
+            setTextColor(getColor(R.color.secondary))
             row.addView(this)
         }
         TextView(this).apply {
             text = (if (ok) "● " else "○ ") + value
             textSize = 14.5f
-            setTextColor(if (ok) Color.rgb(40, 55, 49) else Color.rgb(154, 72, 42))
+            setTextColor(if (ok) getColor(R.color.ink) else getColor(R.color.attention))
             row.addView(this)
         }
         parent.addView(row)
@@ -281,12 +285,12 @@ class StepConnectionActivity : ComponentActivity() {
         codeInput = null
         val previousScroll = page?.scrollY ?: 0
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(247, 245, 238))
+            setBackgroundColor(getColor(R.color.canvas))
             isFillViewport = true
         }
         body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(32))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
         }
         scroll.addView(body)
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
@@ -305,8 +309,8 @@ class StepConnectionActivity : ComponentActivity() {
         body.addView(navigation)
         button("Dashboard", navigation) { open(SyncApi.ORIGIN + "/") }
         button("Training", navigation) { open(SyncApi.ORIGIN + "/workout") }
-        text("Step connection", 28f, true, bottomDp = 4)
-        text("Samsung Health → Health Connect → Athanor", 14f, color = Color.rgb(90, 102, 96))
+        text("Step connection", 24f, true, bottomDp = 4)
+        text("Samsung Health → Health Connect → Athanor", 14f, color = getColor(R.color.secondary))
 
         val connection = try {
             store.read()
@@ -335,15 +339,15 @@ class StepConnectionActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(14))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(252, 251, 247))
-                setStroke(dp(1), Color.rgb(205, 207, 198))
-                cornerRadius = dp(8).toFloat()
+                setColor(getColor(R.color.surface))
+                setStroke(dp(1), getColor(R.color.rule))
+                cornerRadius = dp(3).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(16) }
         }
         body.addView(card)
 
-        text("AUTO-SYNC READINESS", 12f, true, color = Color.rgb(90, 102, 96), parent = card, bottomDp = 10)
+        text("AUTO-SYNC READINESS", 12f, true, color = getColor(R.color.secondary), parent = card, bottomDp = 10)
 
         readinessRow(
             card,

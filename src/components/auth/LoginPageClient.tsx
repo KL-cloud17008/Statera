@@ -38,11 +38,11 @@ export function LoginPageClient() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 sm:px-6">
       <div className="w-full max-w-md">
-        <div className="overflow-hidden rounded-panel border border-rule bg-raised">
-          <section className="flex flex-col bg-raised p-6 sm:p-8">
+        <div className="bg-raised">
+          <section className="flex flex-col py-4">
             <div className="mx-auto w-full max-w-md">
               <div className="mb-8">
-                <div className="mb-8 flex items-center gap-3"><BrandMark className="size-6 text-accent" /><span className="text-xl font-semibold tracking-tight">Athanor</span></div>
+                <div className="mb-6 flex items-center gap-2 bg-sunken"><span className="app-symbol"><BrandMark /></span><span className="text-xl font-semibold tracking-tight">Athanor</span></div>
                 {/* The page's one h1 lives here — the ink panel is decoration. */}
                 <h1>{isSignUp ? "Create your account" : "Welcome back"}</h1>
                 <p className="mt-2 text-body text-secondary">

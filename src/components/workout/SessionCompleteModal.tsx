@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, CheckCircle2, Clock, Dumbbell, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { Award, CheckCircle2, Clock, ListChecks, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,7 +97,7 @@ export function SessionCompleteModal({
           </div>
           <div>
             <dt className="flex items-center gap-1 text-[11px] font-medium text-tertiary">
-              <Dumbbell className="size-3" aria-hidden />
+              <ListChecks className="size-3" aria-hidden />
               Mandatory sets
             </dt>
             <dd className="num mt-1 text-data-md font-semibold text-accent">

@@ -10,7 +10,7 @@ import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getWorkoutSessionLoadUnit } from "@/lib/workout-session-meta";
 import { calculateSetVolume } from "@/lib/workout-stats";
 import { formatWorkoutLoad, formatWorkoutVolume } from "@/lib/units";
-import { Dumbbell } from "lucide-react";
+import { ListChecks } from "lucide-react";
 
 export async function generateMetadata({
   params,
@@ -95,7 +95,7 @@ export default async function ExerciseHistoryPage({
       {dates.length === 0 ? (
         <Section className="mt-6">
           <EmptyState
-            icon={Dumbbell}
+            icon={ListChecks}
             title="No history for this exercise"
             description="Log a session with this movement and the detailed set history will appear here."
           />

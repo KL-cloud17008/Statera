@@ -46,7 +46,7 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
 
   if (!overview.paired) {
     return (
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-rule bg-raised px-4 py-3 text-caption">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-1 border-y border-rule bg-row-hover px-2 py-2 text-caption">
         <div className="flex items-center gap-2.5 text-secondary">
           <Smartphone className="size-4 shrink-0 text-tertiary" aria-hidden />
           <span>

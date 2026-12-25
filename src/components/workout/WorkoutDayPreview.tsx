@@ -109,7 +109,7 @@ export function WorkoutDayPreview({
               const optional = isOptionalPlanExercise(exercise);
               const gated = backPainGateActive && isBackPainGatedExercise(exercise.exerciseName);
               return (
-                <li key={exercise.id}>
+                <li key={exercise.id} data-kind={isOptionalPlanExercise(exercise) ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
                   <details>
                     <summary>
                       <span className="exercise-index">{String(index + 1).padStart(2, "0")}</span>

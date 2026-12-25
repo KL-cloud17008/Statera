@@ -2,7 +2,7 @@ import {
   Activity,
   BarChart3,
   CalendarDays,
-  Dumbbell,
+  ListChecks,
   Footprints,
   History,
   LayoutDashboard,
@@ -18,7 +18,7 @@ export const NAV_ITEMS: Array<{
   icon: LucideIcon;
 }> = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Training", href: "/workout", icon: Dumbbell },
+  { label: "Training", href: "/workout", icon: ListChecks },
   { label: "Weekly plan", href: "/workout/plan", icon: CalendarDays },
   { label: "History", href: "/workout/history", icon: History },
   { label: "Analytics", href: "/workout/analytics", icon: BarChart3 },

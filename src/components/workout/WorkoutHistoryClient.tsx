@@ -111,18 +111,18 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                       "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
                       "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                       isSelected
-                        ? "border-accent bg-accent-subtle"
+                        ? "border-ink bg-ink text-on-ink"
                         : "border-transparent hover:bg-row-hover"
                     )}
                   >
-                    <span className={cn("num text-right text-row", isSelected ? "text-accent" : "text-primary")}>
+                    <span className={cn("num text-right text-row", isSelected ? "text-on-ink" : "text-primary")}>
                       {day.day}
                     </span>
                     {/* Training days are marked by a dot rather than a fill, so
                         the selected state stays distinguishable from activity. */}
                     <span className="flex h-1.5 items-center gap-0.5">
                       {daySessions.slice(0, 4).map((session) => (
-                        <span key={session.id} className="size-1.5 rounded-pill bg-accent" />
+                        <span key={session.id} className="size-1.5 rounded-full bg-current" />
                       ))}
                     </span>
                   </button>
@@ -150,26 +150,26 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
             ) : (
               <div className="ledger-rows">
                 {visibleSessions.map((session) => (
-                  <div key={session.id} className="history-session py-4 first:pt-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <span className="text-body font-semibold leading-snug text-primary">{session.label}</span>
-                      <span className="num text-right text-caption text-tertiary">
+                  <div key={session.id} className="history-session">
+                    <div className="history-index">
+                      <span className="session-label">{session.label}</span>
+                      <time dateTime={session.trainingDate}>
                         {new Date(`${session.trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                      </span>
+                      </time>
+                      <Button asChild variant="secondary" size="icon-sm">
+                        <Link href={`/workout/history/${session.id}`} aria-label={`Edit session · ${session.label} · ${session.trainingDate}`}>
+                          <Pencil className="size-4" aria-hidden />
+                        </Link>
+                      </Button>
                     </div>
-
-                    <Button asChild variant="secondary" size="sm" className="mt-2 min-h-11">
-                      <Link href={`/workout/history/${session.id}`}><Pencil className="size-4" aria-hidden />Edit session</Link>
-                    </Button>
-
-                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+                    <dl className="grid grid-cols-4 gap-2">
                       <Figure label="Sets" value={session.setCount} />
                       <Figure label="Volume" value={formatWorkoutVolume(session.volume)} />
                       <Figure label="Duration" value={session.durationMinutes != null ? `${session.durationMinutes}m` : "--"} />
                       <Figure label="PRs" value={session.prCount} tone={session.prCount > 0 ? "accent" : "primary"} />
                     </dl>
 
-                    <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary">Exercise history · {session.exercises.length} movements</summary>
+                    <details><summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary">Exercise history · {session.exercises.length} movements</summary>
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                       {session.exercises.map((exercise) => (
                         <Link
