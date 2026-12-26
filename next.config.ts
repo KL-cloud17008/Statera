@@ -25,14 +25,15 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "public, max-age=300, must-revalidate" },
         { key: "X-Content-Type-Options", value: "nosniff" },
       ] },
+      { source: "/android", headers: noStoreHeaders },
       { source: "/downloads/athanor-steps.apk", headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },
-        { key: "Cache-Control", value: "no-cache, must-revalidate" },
+        ...noStoreHeaders,
         { key: "X-Content-Type-Options", value: "nosniff" },
       ] },
       { source: "/downloads/athanor-steps.apk.sha256", headers: [
         { key: "Content-Type", value: "text/plain; charset=utf-8" },
-        { key: "Cache-Control", value: "no-cache, must-revalidate" },
+        ...noStoreHeaders,
         { key: "X-Content-Type-Options", value: "nosniff" },
       ] },
       {

@@ -31,7 +31,7 @@ export default function AndroidPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button asChild variant="primary">
-            <a href={ANDROID_DOWNLOAD} download="athanor.apk">
+            <a href={`${ANDROID_DOWNLOAD}?sha256=${sha256}`} download="athanor.apk">
               Download Athanor · Android
             </a>
           </Button>
@@ -40,12 +40,12 @@ export default function AndroidPage() {
           </Button>
         </div>
         <p className="mt-3 text-caption text-tertiary">
-          Signed APK 1.3.0 · Android 9 or later · Personal APK installation
+          Signed APK 1.3.1 · Android 9 or later · Personal APK installation
         </p>
         <details className="mt-2 text-caption text-secondary">
           <summary className="min-h-touch cursor-pointer py-3">Verify download (SHA-256)</summary>
           <code className="my-2 block select-all break-all">{sha256}</code>
-          <a href={`${ANDROID_DOWNLOAD}.sha256`} download className="inline-flex min-h-touch items-center underline underline-offset-4">
+          <a href={`${ANDROID_DOWNLOAD}.sha256?sha256=${sha256}`} download className="inline-flex min-h-touch items-center underline underline-offset-4">
             Download checksum
           </a>
         </details>
