@@ -283,6 +283,8 @@ test("Christmas replaces two dates and credits Sunday once against the original 
     assert.equal(totals.weeks[0].completedSessions, count ? 5 : 4);
     assert.equal(totals.totals.workingSetsCompleted, 68 + count);
     assert.equal(totals.totals.tonnageKg, (68 + count) * 100);
+    assert.equal(totals.muscleGroups.find(g => g.muscleGroup === "Chest").completedWorkingSets, count ? 11 : 6);
+    assert.equal(totals.muscleGroups.find(g => g.muscleGroup === "Back & Lats").completedWorkingSets, 11);
     assert.equal(totals.muscleGroups.reduce((sum, group) => sum + group.completedWorkingSets, 0), 68 + count);
     if (count) assert.ok(!report.deficitExercises.some(ex => /Chest Fly|Chest Press|Reverse EZ|Pressdown/.test(ex.exerciseName)));
   }

@@ -265,8 +265,8 @@ export const SUNDAY_DEC_20_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
   ],
 };
 
-export const CHRISTMAS_CATCH_UP_DATE = "2026-12-27";
-export const CHRISTMAS_CATCH_UP_NAME = "Christmas Catch-Up — Upper Body & Weak Points";
+export const SUNDAY_DEC_27_2026_DATE = "2026-12-27";
+export const SUNDAY_DEC_27_2026_NAME = "Upper & Weak Points";
 
 export function isOneOffRestDate(date: string) {
   return date === "2026-12-25" || date === "2026-12-26";
@@ -274,7 +274,7 @@ export function isOneOffRestDate(date: string) {
 
 // A rest day's next session can be previewed, but its ID can only start on Sunday.
 export function getSchedulePreview(today: string) {
-  return buildOneOffPlanPreview(isOneOffRestDate(today) ? CHRISTMAS_CATCH_UP_DATE : today);
+  return buildOneOffPlanPreview(isOneOffRestDate(today) ? SUNDAY_DEC_27_2026_DATE : today);
 }
 
 // Keep the original lift names so previous sets, form guides, swaps and pain
@@ -354,16 +354,16 @@ const christmasExercises = [
 ];
 
 export function getOneOffLoadCeiling(date: string, sessionName: string, exerciseName: string) {
-  if (date !== CHRISTMAS_CATCH_UP_DATE || sessionName !== CHRISTMAS_CATCH_UP_NAME) return undefined;
+  if (date !== SUNDAY_DEC_27_2026_DATE || sessionName !== SUNDAY_DEC_27_2026_NAME) return undefined;
   return christmasExercises.find(({ exercise }) => exercise.exerciseName === exerciseName)?.loadCeilingKg;
 }
 
 const ONE_OFF_PLANS_BY_DATE: Record<string, { planId: string; day: DefaultWorkoutDay }> = {
-  [CHRISTMAS_CATCH_UP_DATE]: {
-    planId: `one-off-plan:${CHRISTMAS_CATCH_UP_DATE}`,
+  [SUNDAY_DEC_27_2026_DATE]: {
+    planId: `one-off-plan:${SUNDAY_DEC_27_2026_DATE}`,
     day: {
       dayOfWeek: 0,
-      sessionName: CHRISTMAS_CATCH_UP_NAME,
+      sessionName: SUNDAY_DEC_27_2026_NAME,
       exercises: christmasExercises.map(({ exercise }) => exercise),
     },
   },

@@ -1,4 +1,4 @@
-import { CHRISTMAS_CATCH_UP_NAME } from "@/lib/one-off-workout-plans";
+import { SUNDAY_DEC_27_2026_NAME } from "@/lib/one-off-workout-plans";
 
 export type MobilityIntensity = {
   effort: string;
@@ -2544,7 +2544,7 @@ export function getMobilityProgram(dayOfWeek: number, sessionName?: string | nul
 export type TrainingSessionKey =
   | "SATURDAY_ACCESSORY"
   | "SUNDAY_CATCH_UP"
-  | "CHRISTMAS_CATCH_UP"
+  | "UPPER_WEAK_POINTS"
   | "LOWER_A"
   | "UPPER_A"
   | "LOWER_B"
@@ -2581,7 +2581,7 @@ export function getTrainingSessionKeyForPlanDay(
 const MOBILITY_PROGRAM_INDEX_BY_SESSION: Record<TrainingSessionKey, number> = {
   SATURDAY_ACCESSORY: 6,
   SUNDAY_CATCH_UP: 5,
-  CHRISTMAS_CATCH_UP: 5,
+  UPPER_WEAK_POINTS: 5,
   LOWER_A: 1,
   UPPER_A: 2,
   LOWER_B: 3,
@@ -2599,7 +2599,7 @@ export function getTrainingSessionKey(
   }
 
   const name = sessionName.toLowerCase();
-  if (sessionName === CHRISTMAS_CATCH_UP_NAME) return "CHRISTMAS_CATCH_UP";
+  if (sessionName === SUNDAY_DEC_27_2026_NAME) return "UPPER_WEAK_POINTS";
   if (/^sunday [—-] catch-up & weak points$/.test(name)) return "SUNDAY_CATCH_UP";
   // A resumed pump still gets its primer even when the old plan called it Sunday.
   if (/^(?:saturday|sunday) accessories\b|weak-point pump/.test(name)) return "SATURDAY_ACCESSORY";
@@ -2631,12 +2631,12 @@ export function getMobilityProgramForSession(
   }
 
   const program = MOBILITY_PROGRAMS[MOBILITY_PROGRAM_INDEX_BY_SESSION[sessionKey]];
-  if (sessionKey === "CHRISTMAS_CATCH_UP") {
+  if (sessionKey === "UPPER_WEAK_POINTS") {
     return {
       ...program,
       dayName: "Sunday",
-      trainingRole: "Upper body & weak points",
-      sessionTitle: "Catch-up primer",
+      trainingRole: SUNDAY_DEC_27_2026_NAME,
+      sessionTitle: `${SUNDAY_DEC_27_2026_NAME} primer`,
       totalDuration: "4-6 min",
       blocks: program.blocks.filter((block) => block.id === "friday-upper-c-carries-prep"),
       todayPurpose: "Prepare for cable presses, curls and easy hip work.",

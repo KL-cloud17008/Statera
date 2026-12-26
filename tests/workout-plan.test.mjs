@@ -305,7 +305,7 @@ test("Christmas changes just three local dates and leaves the recurring programm
   assert.equal(lookup("2026-12-25T05:00:00Z"), null);
   assert.equal(lookup("2026-12-27T04:59:59Z"), null);
   const sunday = lookup("2026-12-27T05:00:00Z");
-  assert.equal(sunday.sessionName, "Christmas Catch-Up — Upper Body & Weak Points");
+  assert.equal(sunday.sessionName, "Upper & Weak Points");
   assert.equal(lookup("2026-12-28T04:59:59Z"), sunday);
   assert.equal(lookup("2026-12-28T05:00:00Z"), preview.getPlanDay(1));
   for (const [date, weekday] of [["2026-12-25", 5], ["2026-12-26", 6]]) {

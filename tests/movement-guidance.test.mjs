@@ -188,7 +188,7 @@ test("the same upper-body primer follows Sunday's catch-up when resumed, without
   assert.equal(sunday.sessionName, catchUp.sessionName);
   assert.equal((await resolveFor("2026-12-25")).sessionKey, "REST");
   assert.equal((await resolveFor("2026-12-26")).sessionKey, "REST");
-  assert.equal((await resolveFor("2026-12-27")).sessionKey, "CHRISTMAS_CATCH_UP");
+  assert.equal((await resolveFor("2026-12-27")).sessionKey, "UPPER_WEAK_POINTS");
   assert.equal((await resolveFor("2026-12-28")).sessionKey, "LOWER_A");
   assert.equal((await resolveFor("2027-01-03")).sessionKey, "REST");
   openSessions.push({
@@ -219,7 +219,7 @@ test("the same upper-body primer follows Sunday's catch-up when resumed, without
   openSessions[0].notes = null;
   assert.equal((await resolveFor("2026-12-21")).sessionKey, "SATURDAY_ACCESSORY");
 });
-test("Christmas Dashboard shows two rest days, the catch-up with its own warm-up, then Lower A", () => {
+test("Dashboard shows two rest days, Upper & Weak Points with its own warm-up, then Lower A", () => {
   const render = (todayDate, trainingDayOfWeek) => renderToStaticMarkup(React.createElement(DashboardPageClient, {
     ...dashboardProps(), trainingDayOfWeek,
     ledgerBrief: { todayDate, plannedWorkingSets: 124, completedWorkingSets: 68 },
@@ -231,17 +231,18 @@ test("Christmas Dashboard shows two rest days, the catch-up with its own warm-up
     assert.doesNotMatch(rest, /Upper C|Weak-point pump|Before training/);
   }
   const html = render("2026-12-27", 0);
-  assert.match(html, /Christmas Catch-Up — Upper Body &amp; Weak Points/);
+  assert.match(html, /<h2[^>]*>Upper &amp; Weak Points<\/h2>/);
+  assert.doesNotMatch(html, /Christmas|catch-up/i);
   assert.match(html, /18 sets \+ 2 optional/);
   assert.match(html, /~52 min/);
   assert.match(html, /Friday 25, Rest/);
   assert.match(html, /Saturday 26, Rest/);
   assert.match(html, /Sunday 27, Today/);
-  assert.match(html, /Catch-up primer/);
+  assert.match(html, /Upper &amp; Weak Points primer/);
   assert.doesNotMatch(html, /Sauna only|Lateral Raise|Farmer Walk|Reverse Pec Deck/i);
   const monday = render("2026-12-28", 1);
   assert.match(monday, /Lower A/);
-  assert.doesNotMatch(monday, /Christmas Catch-Up/);
+  assert.doesNotMatch(monday, /Upper &amp; Weak Points/);
 });
 
 test("Friday dashboard shows Upper C and its matching primer", () => {

@@ -1091,7 +1091,8 @@ test("Christmas preview, compact logger, supersets, back gate and offline drafts
   const page = env.mount("WorkoutPageClient", { todayPlan: plan, trainingDayOfWeek: 0, offlineAccountId: "owner" });
   const preview = env.mount("WorkoutDayPreview", page.nodes("WorkoutDayPreview")[0].props);
   const banner = env.mount("SessionBanner", preview.nodes("SessionBanner")[0].props);
-  assert.match(text(banner.tree), /52 min.*Christmas Catch-Up.*Upper Body & Weak Points.*18 sets.*2 optional/);
+  assert.match(text(banner.tree), /52 min.*Upper & Weak Points.*18 sets.*2 optional/);
+  assert.doesNotMatch(text(banner.tree), /Christmas|catch-up/i);
   assert.equal(preview.nodes("WorkoutSessionActionButton")[0].props.planId, plan.id);
   assert.equal(page.nodes("WeeklyCatchUpBuilder").length, 0);
   const [press, fly, reverse, pushdown, hammer] = plan.exercises;

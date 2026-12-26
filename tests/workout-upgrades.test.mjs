@@ -225,6 +225,43 @@ test("training analytics counts timed continuous flows separately from working s
   );
 });
 
+test("chest-supported rows count towards back across current and historical exercise names", () => {
+  const load = createLoader();
+  const { buildTrainingAnalytics, classifyMuscleGroup } = load("src/lib/training-analytics.ts");
+  const rows = [
+    "A2 Seated Chest-Supported Machine Row", "Chest-Supported T-Bar Row",
+    "A2 Chest-Supported Row or Seated Cable Row", "B1 T-Bar Chest-Supported Row or Chest-Supported Row",
+  ];
+  for (const name of [...rows, "Chest Supported Rows", "Chest‑Supported Row", "Chest-Supported Row"]) {
+    assert.equal(classifyMuscleGroup(name), "Back & Lats", name);
+  }
+  assert.equal(classifyMuscleGroup("Chest-Supported Reverse Fly"), "Shoulders & Rear Delts");
+  assert.equal(classifyMuscleGroup("4-Min AMRAP: Chest Press × 8 / Cable Row × 8"), "Chest");
+  const session = (date, names) => ({
+    id: date, trainingDate: date, completed: true,
+    notes: JSON.stringify({ label: "Upper", source: "plan", loadUnit: "kg" }),
+    sets: names.map((exerciseName, i) => ({ exerciseName, setNumber: 1, weightUsed: (i + 1) * 10, repsCompleted: 10 })),
+  });
+  const sessions = [
+    session("2026-12-22", [rows[0], rows[1], "A1 Machine Chest Press"]),
+    session("2026-11-18", [rows[2], rows[3], "A1 Seated Machine Chest Fly"]),
+  ];
+  for (const [weekCount, activeWeeks] of [[1, 1], [6, 2]]) {
+    const report = buildTrainingAnalytics({ sessions, todayDate: "2026-12-26", weekCount });
+    assert.equal(report.totals.workingSetsCompleted, 3 * activeWeeks);
+    assert.equal(report.totals.tonnageKg, 600 * activeWeeks);
+    for (const [muscle, sets] of [["Chest", 1], ["Back & Lats", 2]]) {
+      const group = report.muscleGroups.find(g => g.muscleGroup === muscle);
+      assert.equal(group.completedWorkingSets, sets * activeWeeks);
+      assert.equal(group.weeklyAverageSets, sets);
+      assert.equal(group.tonnageKg, 300 * activeWeeks);
+    }
+    for (const name of rows) {
+      assert.equal(report.exerciseDirectory.find(e => e.exerciseName === name)?.muscleGroup, "Back & Lats", name);
+    }
+  }
+});
+
 test("analytics credits only the old Sunday pump actually done Saturday and counts the catch-up separately", () => {
   const load = createLoader();
   const { buildTrainingAnalytics, classifyMuscleGroup } = load("src/lib/training-analytics.ts");

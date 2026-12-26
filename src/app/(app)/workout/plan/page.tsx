@@ -28,7 +28,7 @@ import {
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
 import { getMobilityProgram, getRequiredLaterRecoveryTitle } from "@/lib/mobility";
-import { CHRISTMAS_CATCH_UP_NAME, getSchedulePreview } from "@/lib/one-off-workout-plans";
+import { SUNDAY_DEC_27_2026_NAME, getSchedulePreview } from "@/lib/one-off-workout-plans";
 import { DAY_NAMES } from "@/lib/plan-preview";
 import { formatExerciseDose } from "@/lib/workout-prescription";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
@@ -62,7 +62,7 @@ export default async function WorkoutPlanPage() {
   const plansByDay = new Map(plans.map((plan) => [plan.dayOfWeek, plan]));
   const statusByDay = new Map(dayStatuses.map((status) => [status.dayOfWeek, status]));
   const special = getSchedulePreview(getTodayDateString(user.timezone));
-  const christmas = special?.sessionName === CHRISTMAS_CATCH_UP_NAME;
+  const christmas = special?.sessionName === SUNDAY_DEC_27_2026_NAME;
   const shownPlan = (day: number) => special?.dayOfWeek === day ? special
     : christmas && !statusByDay.has(day) ? undefined : plansByDay.get(day);
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
@@ -92,7 +92,7 @@ export default async function WorkoutPlanPage() {
     <>
       <PageTitle
         title="Full plan"
-        lead={christmas ? "Rest on 25 and 26 December. Sunday’s catch-up counts towards your usual weekly target. Lower A resumes on Monday." : ADJUSTED_WEEK_HEADER_COPY}
+        lead={christmas ? "Rest on 25 and 26 December. Sunday’s session counts towards your usual weekly target. Lower A resumes on Monday." : ADJUSTED_WEEK_HEADER_COPY}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm">

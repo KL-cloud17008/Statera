@@ -137,6 +137,9 @@ export function classifyMuscleGroup(exerciseName: string): string {
   if (/leg curl/.test(normalized)) return "Hamstrings";
   if (/glute|hip abduction|hip adduction|hip thrust/.test(normalized)) return "Glutes & Hips";
   if (/calf/.test(normalized)) return "Calves";
+  // Chest support describes the setup, not the muscle trained. Keep mixed
+  // chest press / cable row circuits on their existing classification.
+  if (/\bchest[\s\p{Pd}]+supported\b/u.test(normalized) && /\brows?\b/.test(normalized)) return "Back & Lats";
   if (/chest|pec deck|fly/.test(normalized) && !/reverse/.test(normalized)) return "Chest";
   if (/pulldown|row/.test(normalized)) return "Back & Lats";
   if (/lateral raise|reverse pec deck|reverse fly|reverse cable|shoulder press|cable external rotation|halo/.test(normalized)) return "Shoulders & Rear Delts";

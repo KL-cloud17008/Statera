@@ -5,7 +5,7 @@ import {
   type DefaultWorkoutDay,
 } from "@/lib/default-workout-plan";
 import { DAY_NAMES, getPlanDayForDate } from "@/lib/plan-preview";
-import { CHRISTMAS_CATCH_UP_DATE } from "@/lib/one-off-workout-plans";
+import { SUNDAY_DEC_27_2026_DATE } from "@/lib/one-off-workout-plans";
 import { classifyMuscleGroup } from "@/lib/training-analytics";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
@@ -206,7 +206,7 @@ export function computeWeeklyCatchUpReport({
   >();
 
   const dayBreakdown: CatchUpDaySummary[] = [];
-  const christmasWeek = weekEnd === CHRISTMAS_CATCH_UP_DATE && planDays === DEFAULT_WORKOUT_PLAN;
+  const christmasWeek = weekEnd === SUNDAY_DEC_27_2026_DATE && planDays === DEFAULT_WORKOUT_PLAN;
   let evaluatedDaysCount = 0;
   let totalPlannedSoFar = 0;
 

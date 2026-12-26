@@ -80,7 +80,7 @@ Sunday normally has no lifting. A 15–20 minute sauna is optional. Rest days ne
 
 The one-off session in `src/lib/one-off-workout-plans.ts` has **11 working sets** across high-to-low cable chest press (2), cable lateral raise (3), triceps pressdown (2), hammer curl (3) and hip abduction (1). Optional work includes two sets each of cable external rotation and Pallof press. The recurring plan resumes Monday.
 
-### Sunday 27 December 2026 only — Christmas Catch-Up — Upper Body & Weak Points
+### Sunday 27 December 2026 only — Upper & Weak Points
 
 Friday 25 and Saturday 26 December are rest days. Sunday combines selected Upper C and weak-point work. The 18 working sets count towards the usual 124-set weekly target. Monday 28 December returns to Lower A.
 

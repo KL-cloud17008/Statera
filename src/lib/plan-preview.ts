@@ -1,6 +1,6 @@
 import { DEFAULT_WORKOUT_PLAN, isOptionalPlanExercise, type DefaultWorkoutDay } from "@/lib/default-workout-plan";
 import { addDaysToDateString, parseDate } from "@/lib/dates";
-import { CHRISTMAS_CATCH_UP_NAME, getOneOffWorkoutDayForDate, isOneOffRestDate } from "@/lib/one-off-workout-plans";
+import { SUNDAY_DEC_27_2026_NAME, getOneOffWorkoutDayForDate, isOneOffRestDate } from "@/lib/one-off-workout-plans";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
 export type PlanDayStats = {
@@ -60,7 +60,7 @@ export function buildPlanDayStats(day: DefaultWorkoutDay): PlanDayStats {
   return {
     exerciseCount: loggable.length,
     // Includes the cable ramp, equipment setup and changes between stations.
-    estimatedMinutes: day.sessionName === CHRISTMAS_CATCH_UP_NAME ? 52 : estimatedMinutes,
+    estimatedMinutes: day.sessionName === SUNDAY_DEC_27_2026_NAME ? 52 : estimatedMinutes,
     topMovements,
   };
 }
