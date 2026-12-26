@@ -280,18 +280,53 @@ test("the recurring Saturday session and Sunday rest follow local calendar days 
   assert.match(workoutPlan.DEFAULT_WEEKLY_RHYTHM[0], /Sunday.*Sauna/);
   assert.match(workoutPlan.DEFAULT_WEEKLY_RHYTHM[6], /Saturday.*Weak-point pump/);
   const timezone = "America/New_York";
-  const saturday = new Date("2026-12-27T04:59:59Z");
-  const sunday = new Date("2026-12-27T05:00:00Z");
+  const saturday = new Date("2027-01-03T04:59:59Z");
+  const sunday = new Date("2027-01-03T05:00:00Z");
   assert.equal(dates.getTrainingDayNumber(saturday, timezone), 6);
   assert.match(dates.getTrainingDayLabel(saturday, timezone), /Saturday Weak-Point Pump/);
   assert.equal(dates.getTrainingDayNumber(sunday, timezone), null);
   assert.match(dates.getTrainingDayLabel(sunday, timezone), /Rest & Sauna/);
-  assert.equal(preview.isStepGoalSuspendedByPlan("2026-12-26"), false);
-  assert.equal(preview.isStepGoalSuspendedByPlan("2026-12-27"), true);
+  assert.equal(preview.isStepGoalSuspendedByPlan("2027-01-02"), false);
+  assert.equal(preview.isStepGoalSuspendedByPlan("2027-01-03"), true);
   assert.equal(preview.findNextTrainingDay(5).dayOfWeek, 6);
   assert.equal(preview.findNextTrainingDay(6).dayOfWeek, 1);
   assert.equal(preview.findNextTrainingDay(6).isTomorrow, false);
   assert.equal(preview.findNextTrainingDay(0).isTomorrow, true);
+});
+
+test("Christmas changes just three local dates and leaves the recurring programme untouched", () => {
+  const preview = loadTypescriptModule("src/lib/plan-preview.ts");
+  const oneOff = loadTypescriptModule("src/lib/one-off-workout-plans.ts");
+  const dates = loadTypescriptModule("src/lib/dates.ts");
+  const lookup = instant => preview.getPlanDayForDate(
+    dates.getTrainingDate(new Date(instant), "America/New_York").toISOString().slice(0, 10)
+  );
+  assert.equal(lookup("2026-12-25T04:59:59Z"), preview.getPlanDay(4));
+  assert.equal(lookup("2026-12-25T05:00:00Z"), null);
+  assert.equal(lookup("2026-12-27T04:59:59Z"), null);
+  const sunday = lookup("2026-12-27T05:00:00Z");
+  assert.equal(sunday.sessionName, "Christmas Catch-Up — Upper Body & Weak Points");
+  assert.equal(lookup("2026-12-28T04:59:59Z"), sunday);
+  assert.equal(lookup("2026-12-28T05:00:00Z"), preview.getPlanDay(1));
+  for (const [date, weekday] of [["2026-12-25", 5], ["2026-12-26", 6]]) {
+    assert.equal(preview.isStepGoalSuspendedByPlan(date), true);
+    assert.equal(oneOff.getSchedulePreview(date).sessionName, sunday.sessionName);
+    assert.equal(preview.findNextTrainingDay(weekday, date).day, sunday);
+  }
+  assert.equal(preview.isStepGoalSuspendedByPlan("2026-12-27"), false);
+  assert.equal(preview.getPlanDayForDate("2027-01-01"), preview.getPlanDay(5));
+  assert.equal(preview.getPlanDayForDate("2027-01-02"), preview.getPlanDay(6));
+  assert.equal(preview.getPlanDayForDate("2027-01-03"), null);
+  assert.equal(preview.getPlanDay(0), null);
+  const names = sunday.exercises.map(ex => ex.exerciseName);
+  assert.equal(new Set(names).size, 9);
+  assert.doesNotMatch(names.join(" "), /squat|lunge|leg curl|calf|farmer|back extension|lateral raise|reverse pec|shoulder/i);
+  assert.deepEqual(Array.from(sunday.exercises.filter(workoutPlan.isOptionalPlanExercise), ex => ex.exerciseName), ["Rotary Torso Machine"]);
+  assert.equal(sunday.exercises.filter(ex => /kickback|abduction/i.test(ex.exerciseName)).reduce((n, ex) => n + ex.sets, 0), 3);
+  for (const ex of sunday.exercises) {
+    assert.ok(Number(ex.targetRPE.split("-").at(-1)) <= 7);
+    assert.equal(oneOff.getOneOffLoadCeiling("2026-12-28", sunday.sessionName, ex.exerciseName), undefined);
+  }
 });
 
 test("the load rules and form guides cover the new accessories", () => {
@@ -648,8 +683,8 @@ test("the historical December 5 catch-up stays separate from the recurring Satur
   assert.equal(preview.getPlanDay(5)?.dayOfWeek, 5);
   assert.equal(preview.getPlanDay(6)?.dayOfWeek, 6);
   assert.match(preview.getPlanDayForDate("2026-12-11")?.sessionName ?? "", /Upper C/i); // Friday Upper C
-  assert.match(preview.getPlanDayForDate("2026-12-26")?.sessionName ?? "", /Weak-point pump/i);
-  assert.equal(preview.getPlanDayForDate("2026-12-27"), null);
+  assert.match(preview.getPlanDayForDate("2027-01-02")?.sessionName ?? "", /Weak-point pump/i);
+  assert.equal(preview.getPlanDayForDate("2027-01-03"), null);
   assert.equal(oneOff.getOneOffWorkoutDayForDate("2026-12-26"), null);
 
   const dec5 = preview.getPlanDayForDate("2026-12-05");

@@ -80,6 +80,28 @@ Sunday normally has no lifting. A 15–20 minute sauna is optional. Rest days ne
 
 The one-off session in `src/lib/one-off-workout-plans.ts` has **11 working sets** across high-to-low cable chest press (2), cable lateral raise (3), triceps pressdown (2), hammer curl (3) and hip abduction (1). Optional work includes two sets each of cable external rotation and Pallof press. The recurring plan resumes Monday.
 
+### Sunday 27 December 2026 only — Christmas Catch-Up — Upper Body & Weak Points
+
+Friday 25 and Saturday 26 December are rest days. Sunday combines selected Upper C and weak-point work. The 18 working sets count towards the usual 124-set weekly target. Monday 28 December returns to Lower A.
+
+Allow **52 minutes** including seven minutes for the primer and easy cable ramp sets, plus four minutes for station changes. Alternate A1 with A2 for three rounds and B1 with B2 for two rounds. Rest after the second movement in each pair. Treat the loads as starting points and reduce them to stay within the stated RPE.
+
+| Order | Exercise | Pair | Sets | Reps | Suggested kg | RPE | Rest | Minutes | Source |
+|---|---|---|---:|---|---|---|---|---:|---|
+| 1 | High-to-low cable chest press | Solo | 2 | 8–12 | 20 | 7 | 90 s | 6 | Fri |
+| 2 | Seated machine chest fly | A1 | 3 | 10–15 | 45–50 | 6–7 | Go to A2 | 5 | Fri |
+| 3 | Reverse EZ-bar curl | A2 | 3 | 10–15 | 15 | 7 | 75 s | 6 | Sat |
+| 4 | Triceps pressdown | B1 | 2 | 10–15 | 18 on the same pulley | 6 | Go to B2 | 3 | Fri |
+| 5 | Dumbbell hammer curl | B2 | 2 | 10–12 | Trial 6–8 per hand | 7 | 60 s | 5 | Sat |
+| 6 | Machine glute kickback | Solo | 1 | 12–15 per leg | 50 | 6 | 60 s after both legs | 4 | Fri + Sat |
+| 7 | Hip abduction machine | Solo | 2 | 12–15 | 27–32 | 5–6 | 60 s | 5 | Fri + Sat |
+| 8 | Machine or decline crunch | Solo | 3 | 10–15 | 14–18 on a familiar setup | 6–7 | 60 s | 7 | Sat |
+| 9 | **Optional** rotary torso | Solo | 2 | 10–12 per side | 27–32 | 5–6 | 60 s after both sides | 5–6 | Sat |
+
+The optional finisher brings the total to **20 sets in 57–58 minutes**. Skip it if time is tight. Stop by 70 minutes. At lower-back pain of 3/10 or higher, skip both loaded core movements. Stop any movement that increases symptoms.
+
+Keep three easy glute sets across both days’ prescriptions and leave the triceps fresh for Monday. Omit carries, direct shoulder work including reverse flies, and extra leg or back work. The two curl variations cover forearms and brachialis without loading the spine with heavy carries.
+
 ## Progression and recovery
 
 - Ramp up with lighter sets before main chest presses, pulldowns, rows, lunges, split squats and squats. Add the smallest load increment once every working set reaches the top of its range with at least two clean reps in reserve.

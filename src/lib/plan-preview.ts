@@ -1,6 +1,6 @@
 import { DEFAULT_WORKOUT_PLAN, isOptionalPlanExercise, type DefaultWorkoutDay } from "@/lib/default-workout-plan";
-import { parseDate } from "@/lib/dates";
-import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
+import { addDaysToDateString, parseDate } from "@/lib/dates";
+import { CHRISTMAS_CATCH_UP_NAME, getOneOffWorkoutDayForDate, isOneOffRestDate } from "@/lib/one-off-workout-plans";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
 export type PlanDayStats = {
@@ -24,6 +24,7 @@ export function getPlanDay(dayOfWeek: number): DefaultWorkoutDay | null {
 }
 
 export function getPlanDayForDate(dateStr: string, dayOfWeek?: number): DefaultWorkoutDay | null {
+  if (isOneOffRestDate(dateStr)) return null;
   return getOneOffWorkoutDayForDate(dateStr) ?? getPlanDay(dayOfWeek ?? parseDate(dateStr).getDay());
 }
 
@@ -58,19 +59,20 @@ export function buildPlanDayStats(day: DefaultWorkoutDay): PlanDayStats {
 
   return {
     exerciseCount: loggable.length,
-    estimatedMinutes,
+    // Includes the cable ramp, equipment setup and changes between stations.
+    estimatedMinutes: day.sessionName === CHRISTMAS_CATCH_UP_NAME ? 52 : estimatedMinutes,
     topMovements,
   };
 }
 
-export function findNextTrainingDay(fromDayOfWeek: number): {
+export function findNextTrainingDay(fromDayOfWeek: number, fromDate?: string): {
   day: DefaultWorkoutDay;
   dayOfWeek: number;
   isTomorrow: boolean;
 } | null {
   for (let offset = 1; offset <= 7; offset += 1) {
     const dayOfWeek = (fromDayOfWeek + offset) % 7;
-    const day = getPlanDay(dayOfWeek);
+    const day = fromDate ? getPlanDayForDate(addDaysToDateString(fromDate, offset), dayOfWeek) : getPlanDay(dayOfWeek);
     if (day) {
       return { day, dayOfWeek, isTomorrow: offset === 1 };
     }

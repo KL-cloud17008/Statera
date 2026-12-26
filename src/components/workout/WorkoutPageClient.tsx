@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { LOWER_B_BACK_PAIN_READINESS_NOTE, getRestDayInfo } from "@/lib/default-workout-plan";
 import { DAY_NAMES, buildPlanDayStats, findNextTrainingDay, getPlanDay } from "@/lib/plan-preview";
+import { isOneOffRestDate } from "@/lib/one-off-workout-plans";
 import { SessionLogger } from "./SessionLogger";
 import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
@@ -64,12 +65,13 @@ export function WorkoutPageClient({
   footPainGateActive?: boolean;
   saunaRecoveryLogged?: boolean;
 }) {
-  const dayGuidance = !todayPlan ? getDayGuidance(trainingDayOfWeek) : null;
+  const replacementRest = !!catchUpReport && isOneOffRestDate(catchUpReport.todayDate);
+  const dayGuidance = !todayPlan ? getDayGuidance(trainingDayOfWeek, replacementRest) : null;
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
-  const nextTrainingDay = dayGuidance ? findNextTrainingDay(trainingDayOfWeek) : null;
+  const nextTrainingDay = dayGuidance ? findNextTrainingDay(trainingDayOfWeek, catchUpReport?.todayDate) : null;
   const nextTrainingStats = nextTrainingDay ? buildPlanDayStats(nextTrainingDay.day) : null;
   const hasCatchUpDeficits = Boolean(
-    catchUpReport && (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
+    !replacementRest && catchUpReport && (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
   );
 
   const trainingTools = (
@@ -266,8 +268,8 @@ export function WorkoutPageClient({
   );
 }
 
-function getDayGuidance(dayOfWeek: number): DayGuidance | null {
-  if (getPlanDay(dayOfWeek) == null) {
+function getDayGuidance(dayOfWeek: number, replacementRest: boolean): DayGuidance | null {
+  if (replacementRest || getPlanDay(dayOfWeek) == null) {
     const rest = getRestDayInfo(dayOfWeek);
     return {
       eyebrow: rest.eyebrow,

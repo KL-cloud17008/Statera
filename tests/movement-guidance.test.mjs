@@ -120,8 +120,8 @@ test('reported pain protections distinguish stable 3 from above 3',()=>{
   assert.match(html,/continue only if stable/);assert.doesNotMatch(html,/Recovery only|Required foot-flare/);
 });
 
-test('dashboard keeps the Saturday pump, a single Sunday catch-up and the normal Sunday rest day',()=>{
-  today='2026-12-27';
+test('dashboard keeps the Saturday pump, the earlier Sunday catch-up and normal Sunday rest',()=>{
+  today='2027-01-03';
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:0}));
     assert.match(html,/Rest day/);
@@ -131,7 +131,7 @@ test('dashboard keeps the Saturday pump, a single Sunday catch-up and the normal
     assert.match(html,/Logged today/);
     assert.doesNotMatch(html,/Weak-point pump primer|View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
   } finally { today='2026-09-09'; }
-  today='2026-12-26';
+  today='2027-01-02';
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
     assert.match(html,/Weak-point pump: glutes, abs and forearms/);
@@ -186,7 +186,11 @@ test("the same upper-body primer follows Sunday's catch-up when resumed, without
   assert.equal(sunday.source, "today-plan");
   assert.equal(sunday.planDayOfWeek, 0);
   assert.equal(sunday.sessionName, catchUp.sessionName);
-  assert.equal((await resolveFor("2026-12-27")).sessionKey, "REST");
+  assert.equal((await resolveFor("2026-12-25")).sessionKey, "REST");
+  assert.equal((await resolveFor("2026-12-26")).sessionKey, "REST");
+  assert.equal((await resolveFor("2026-12-27")).sessionKey, "CHRISTMAS_CATCH_UP");
+  assert.equal((await resolveFor("2026-12-28")).sessionKey, "LOWER_A");
+  assert.equal((await resolveFor("2027-01-03")).sessionKey, "REST");
   openSessions.push({
     trainingDate: new Date("2026-12-20"),
     workoutPlanId: "catch-up",
@@ -215,6 +219,31 @@ test("the same upper-body primer follows Sunday's catch-up when resumed, without
   openSessions[0].notes = null;
   assert.equal((await resolveFor("2026-12-21")).sessionKey, "SATURDAY_ACCESSORY");
 });
+test("Christmas Dashboard shows two rest days, the catch-up with its own warm-up, then Lower A", () => {
+  const render = (todayDate, trainingDayOfWeek) => renderToStaticMarkup(React.createElement(DashboardPageClient, {
+    ...dashboardProps(), trainingDayOfWeek,
+    ledgerBrief: { todayDate, plannedWorkingSets: 124, completedWorkingSets: 68 },
+    workoutDayStatuses: [1, 2, 3, 4, 0].map(dayOfWeek => ({ dayOfWeek, status: "start" })),
+  }));
+  for (const [date, weekday] of [["2026-12-25", 5], ["2026-12-26", 6]]) {
+    const rest = render(date, weekday);
+    assert.match(rest, /Rest day/);
+    assert.doesNotMatch(rest, /Upper C|Weak-point pump|Before training/);
+  }
+  const html = render("2026-12-27", 0);
+  assert.match(html, /Christmas Catch-Up — Upper Body &amp; Weak Points/);
+  assert.match(html, /18 sets \+ 2 optional/);
+  assert.match(html, /~52 min/);
+  assert.match(html, /Friday 25, Rest/);
+  assert.match(html, /Saturday 26, Rest/);
+  assert.match(html, /Sunday 27, Today/);
+  assert.match(html, /Catch-up primer/);
+  assert.doesNotMatch(html, /Sauna only|Lateral Raise|Farmer Walk|Reverse Pec Deck/i);
+  const monday = render("2026-12-28", 1);
+  assert.match(monday, /Lower A/);
+  assert.doesNotMatch(monday, /Christmas Catch-Up/);
+});
+
 test("Friday dashboard shows Upper C and its matching primer", () => {
   today = "2026-12-11";
   try {
@@ -231,7 +260,7 @@ test("Sunday dashboard surfaces optional Weekly Catch-Up Generator without turni
   const catchUpSource = readFileSync("src/components/workout/WeeklyCatchUpBuilder.tsx", "utf8");
   assert.match(catchUpSource, /Optional Weekly Catch-Up Generator/);
   assert.match(catchUpSource, /Sunday is Rest & Sauna/);
-  today = "2026-12-27";
+  today = "2027-01-03";
   try {
     const html = renderToStaticMarkup(
       React.createElement(DashboardPageClient, {

@@ -4,7 +4,8 @@ import {
   type DefaultPlanExercise,
   type DefaultWorkoutDay,
 } from "@/lib/default-workout-plan";
-import { DAY_NAMES } from "@/lib/plan-preview";
+import { DAY_NAMES, getPlanDayForDate } from "@/lib/plan-preview";
+import { CHRISTMAS_CATCH_UP_DATE } from "@/lib/one-off-workout-plans";
 import { classifyMuscleGroup } from "@/lib/training-analytics";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
@@ -114,6 +115,12 @@ function priorityScore(exercise: CatchUpDeficitExercise): number {
   return 2;
 }
 
+function mandatorySetCount(exercises: DefaultPlanExercise[]) {
+  return exercises
+    .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
+    .reduce((sum, ex) => sum + ex.sets, 0);
+}
+
 /**
  * Compares the current Mon–Sun week's planned training days against completed
  * working sets (accounting for exercise variations/swaps, treating unprogrammed
@@ -135,7 +142,6 @@ export function computeWeeklyCatchUpReport({
   const weekEnd = addDaysUtc(weekStart, 6);
   const todayDow = getDayOfWeekUtc(todayDate);
   const isSaturday = todayDow === 6;
-  const isRestDay = !planDays.some((d) => d.dayOfWeek === todayDow);
 
   const weekCompleted = completedSessions.filter(
     (s) => s.completed && s.trainingDate >= weekStart && s.trainingDate <= weekEnd
@@ -200,6 +206,7 @@ export function computeWeeklyCatchUpReport({
   >();
 
   const dayBreakdown: CatchUpDaySummary[] = [];
+  const christmasWeek = weekEnd === CHRISTMAS_CATCH_UP_DATE && planDays === DEFAULT_WORKOUT_PLAN;
   let evaluatedDaysCount = 0;
   let totalPlannedSoFar = 0;
 
@@ -209,23 +216,10 @@ export function computeWeeklyCatchUpReport({
     const dayName = DAY_NAMES[dayOfWeek];
     const planDay = planDays.find((d) => d.dayOfWeek === dayOfWeek) ?? null;
 
-    if (!planDay) {
-      dayBreakdown.push({
-        dayOfWeek,
-        dayName,
-        date,
-        plannedSets: 0,
-        loggedSets: loggedSetsByDate.get(date) ?? 0,
-        status: "rest",
-      });
-      continue;
-    }
-
-    const loggable = planDay.exercises.filter(isLoggableTrainingExercise);
-    const mandatoryNonFlow = loggable.filter(
-      (ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex)
-    );
-    const dayPlannedSets = mandatoryNonFlow.reduce((sum, ex) => sum + ex.sets, 0);
+    // Show the dated schedule, but compare sets with the original weekly
+    // prescription. The catch-up recovers existing work without adding a target.
+    const scheduled = christmasWeek ? getPlanDayForDate(date, dayOfWeek) : planDay;
+    const dayPlannedSets = scheduled ? mandatorySetCount(scheduled.exercises.filter(isLoggableTrainingExercise)) : 0;
     const dayLoggedSets = loggedSetsByDate.get(date) ?? 0;
 
     const isEvaluated =
@@ -233,7 +227,9 @@ export function computeWeeklyCatchUpReport({
       (date === todayDate && (includeTodayUncompleted || completedDates.has(date) || completedDaysOfWeek.has(dayOfWeek)));
 
     let status: CatchUpDaySummary["status"];
-    if (date > todayDate) {
+    if (!scheduled) {
+      status = "rest";
+    } else if (date > todayDate) {
       status = "upcoming";
     } else if (dayLoggedSets >= dayPlannedSets && dayPlannedSets > 0) {
       status = "completed";
@@ -254,10 +250,11 @@ export function computeWeeklyCatchUpReport({
       status,
     });
 
-    if (!isEvaluated) continue;
+    if (!planDay || !isEvaluated) continue;
 
+    const loggable = planDay.exercises.filter(isLoggableTrainingExercise);
     evaluatedDaysCount += 1;
-    totalPlannedSoFar += dayPlannedSets;
+    totalPlannedSoFar += scheduled === planDay ? dayPlannedSets : mandatorySetCount(loggable);
 
     for (const exercise of loggable) {
       const identity = previousPerformanceIdentity(exercise.exerciseName);
@@ -337,7 +334,7 @@ export function computeWeeklyCatchUpReport({
     weekEnd,
     todayDate,
     isSaturday,
-    isRestDay,
+    isRestDay: dayBreakdown.find((day) => day.dayOfWeek === todayDow)?.status === "rest",
     evaluatedDaysCount,
     totalPlannedSoFar,
     totalLoggedWorkingSets,

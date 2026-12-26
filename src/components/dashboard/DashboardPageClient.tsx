@@ -81,7 +81,7 @@ export function DashboardPageClient({
   const status = active?.status ?? todayStatus?.status ?? "start";
   const todayPain = painCheckIn?.date === today ? painCheckIn : null;
   const guidance = getPainGuidance(todayPain ? todayPain.footPain : null);
-  const mobility = getMobilityProgram(focusDay, plan?.sessionName);
+  const mobility = getMobilityProgram(plan ? focusDay : 0, plan?.sessionName);
   const mobilityCompleted = mobilitySummary.completedTypes.includes(mobility.logType);
   const recoveryCompleted = mobilitySummary.completedTypes.includes("POST_WORKOUT");
 

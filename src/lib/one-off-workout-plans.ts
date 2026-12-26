@@ -265,7 +265,108 @@ export const SUNDAY_DEC_20_2026_CATCH_UP_PLAN: DefaultWorkoutDay = {
   ],
 };
 
+export const CHRISTMAS_CATCH_UP_DATE = "2026-12-27";
+export const CHRISTMAS_CATCH_UP_NAME = "Christmas Catch-Up — Upper Body & Weak Points";
+
+export function isOneOffRestDate(date: string) {
+  return date === "2026-12-25" || date === "2026-12-26";
+}
+
+// A rest day's next session can be previewed, but its ID can only start on Sunday.
+export function getSchedulePreview(today: string) {
+  return buildOneOffPlanPreview(isOneOffRestDate(today) ? CHRISTMAS_CATCH_UP_DATE : today);
+}
+
+// Keep the original lift names so previous sets, form guides, swaps and pain
+// gates work on the inactive snapshot created by Start Workout.
+const christmasExercises = [
+  {
+    exercise: catchUpExercise(
+      "High-to-Low Cable Chest Press", 2, "8-12", 90, "7",
+      "Allow 7 minutes to warm up, including light ramp sets. Start at 20 kg on the same cables. Press forward and down with a steady torso. Keep three reps in reserve."
+    ),
+    loadCeilingKg: 20,
+  },
+  {
+    exercise: catchUpExercise(
+      "A1 Seated Machine Chest Fly", 3, "10-15", 0, "6-7",
+      "Try 45–50 kg. Keep your back on the pad and elbows softly bent. Move straight to reverse curls.",
+      "A"
+    ),
+    loadCeilingKg: 50,
+  },
+  {
+    exercise: catchUpExercise(
+      "Reverse EZ-Bar Curl", 3, "10-15", 75, "7",
+      "Start at 15 kg. Keep wrists straight and elbows still. Rest 75 seconds after each pair.",
+      "A", "ACCESSORY"
+    ),
+    loadCeilingKg: 15,
+  },
+  {
+    exercise: catchUpExercise(
+      FRIDAY_TRICEPS_EXERCISE, 2, "10-15", 0, "6",
+      "Try 18 kg only on the same pulley. Adjust to leave four reps in reserve for Monday. Keep elbows close and move straight to hammer curls.",
+      "B", "ACCESSORY"
+    ),
+    loadCeilingKg: 18,
+  },
+  {
+    exercise: catchUpExercise(
+      "Hammer Curl (Rope or Dumbbell)", 2, "10-12", 60, "7",
+      "Test 6–8 kg per dumbbell. Keep a neutral grip and avoid shoulder swing. Rest 60 seconds after each pair.",
+      "B", "ACCESSORY"
+    ),
+    loadCeilingKg: 8,
+  },
+  {
+    exercise: catchUpExercise(
+      "Machine Glute Kickback", 1, "12-15 per leg", 60, "6",
+      "Try 50 kg or lighter. Keep hips square without arching your back. One easy round for both legs, then rest.",
+      null, "ACCESSORY"
+    ),
+    loadCeilingKg: 50,
+  },
+  {
+    exercise: catchUpExercise(
+      "Hip Abduction Machine", 2, "12-15", 60, "5-6",
+      "Use 27–32 kg or lighter. Keep your pelvis still. Leave at least four reps in reserve for Lower A.",
+      null, "ACCESSORY"
+    ),
+    loadCeilingKg: 32,
+  },
+  {
+    exercise: catchUpExercise(
+      "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch", 3, "10-15", 60, "6-7",
+      "Use 14–18 kg on a familiar setup, lighter if needed. Log only the plate on the bench. Skip at lower-back pain of 3/10 or higher or if symptoms increase.",
+      null, "ACCESSORY"
+    ),
+    loadCeilingKg: 18,
+  },
+  {
+    exercise: catchUpExercise(
+      "Rotary Torso Machine", 2, "10-12 per side", 60, "5-6",
+      "Optional finisher only if comfortable and time permits. Try 27–32 kg or lighter. Keep the range easy and rest after both sides. Skip at lower-back pain of 3/10 or higher or if symptoms increase. Finish within 70 minutes.",
+      null, "ACCESSORY", true
+    ),
+    loadCeilingKg: 32,
+  },
+];
+
+export function getOneOffLoadCeiling(date: string, sessionName: string, exerciseName: string) {
+  if (date !== CHRISTMAS_CATCH_UP_DATE || sessionName !== CHRISTMAS_CATCH_UP_NAME) return undefined;
+  return christmasExercises.find(({ exercise }) => exercise.exerciseName === exerciseName)?.loadCeilingKg;
+}
+
 const ONE_OFF_PLANS_BY_DATE: Record<string, { planId: string; day: DefaultWorkoutDay }> = {
+  [CHRISTMAS_CATCH_UP_DATE]: {
+    planId: `one-off-plan:${CHRISTMAS_CATCH_UP_DATE}`,
+    day: {
+      dayOfWeek: 0,
+      sessionName: CHRISTMAS_CATCH_UP_NAME,
+      exercises: christmasExercises.map(({ exercise }) => exercise),
+    },
+  },
   [SUNDAY_DEC_20_2026_DATE]: {
     planId: `one-off-plan:${SUNDAY_DEC_20_2026_DATE}`,
     day: SUNDAY_DEC_20_2026_CATCH_UP_PLAN,

@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { getTrainingDate, getTrainingDayNumber, isValidISODateString } from "@/lib/dates";
+import { getTrainingDate, isValidISODateString } from "@/lib/dates";
+import { getPlanDayForDate } from "@/lib/plan-preview";
 import { formText, measurementDate, validateMeasurementDate } from "@/lib/measurement-input";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import {
@@ -16,6 +17,7 @@ import {
   buildOneOffPlanPreview,
   getOneOffPlanIdForDate,
   getOneOffWorkoutDayForDate,
+  isOneOffRestDate,
   parseOneOffPlanDateFromId,
 } from "@/lib/one-off-workout-plans";
 import { computeWeeklyCatchUpReport, type WeeklyCatchUpReport } from "@/lib/weekly-catch-up";
@@ -318,14 +320,22 @@ export async function getWorkoutPlanDayStatuses(
       break;
     }
   }
-  return statuses;
+  // Keep any real history or open draft accessible on a replacement rest day.
+  return statuses.filter(({ dayOfWeek, status }) => {
+    const date = new Date(startOfWeek);
+    date.setUTCDate(date.getUTCDate() + (dayOfWeek + 6) % 7);
+    return status !== "start" || !isOneOffRestDate(date.toISOString().slice(0, 10));
+  });
 }
 
 export async function getTodaysOneOffPlan(userId: string, timezone?: string) {
   const user = await getOrCreateCurrentUser();
   if (!user || user.id !== userId) return null;
 
-  const currentTrainingDate = getTrainingDate(new Date(), user.timezone ?? timezone);
+  return getDatedOneOffPlan(userId, getTrainingDate(new Date(), user.timezone ?? timezone));
+}
+
+async function getDatedOneOffPlan(userId: string, currentTrainingDate: Date) {
   const dateStr = currentTrainingDate.toISOString().slice(0, 10);
   const oneOffDay = getOneOffWorkoutDayForDate(dateStr);
   if (!oneOffDay) return null;
@@ -369,19 +379,14 @@ export async function getTodaysPlan(userId: string, timezone?: string) {
   if (!user || user.id !== userId) return null;
   await ensureDefaultWorkoutPlans(prisma, userId);
 
-  const effectiveTz = user.timezone ?? timezone;
-  const oneOff = await getTodaysOneOffPlan(userId, effectiveTz);
-  if (oneOff) {
-    return oneOff;
-  }
-
-  const dayNum = getTrainingDayNumber(new Date(), effectiveTz);
-  if (dayNum === null) {
-    return null;
-  }
+  const today = getTrainingDate(new Date(), user.timezone ?? timezone);
+  const date = today.toISOString().slice(0, 10);
+  const day = getPlanDayForDate(date, today.getUTCDay());
+  if (!day) return null;
+  if (getOneOffPlanIdForDate(date)) return getDatedOneOffPlan(userId, today);
 
   const plan = await prisma.workoutPlan.findFirst({
-    where: { userId, dayOfWeek: dayNum, isActive: true },
+    where: { userId, dayOfWeek: day.dayOfWeek, isActive: true },
     include: {
       exercises: { orderBy: { sortOrder: "asc" } },
     },
@@ -417,6 +422,11 @@ export async function startWorkoutSession(planId: string): Promise<WorkoutSessio
     const trainingDate = getTrainingDate(now, user.timezone);
     const todayDateStr = trainingDate.toISOString().slice(0, 10);
     const requestedOneOffDate = parseOneOffPlanDateFromId(planId);
+    // A stale Start button can submit either a preview ID or the stored plan ID.
+    const completedOneOff = (workoutPlanId: string) => tx.workoutSession.findFirst({
+      where: { userId: user.id, trainingDate, workoutPlanId, completed: true },
+      select: { id: true },
+    });
 
     if (requestedOneOffDate) {
       const oneOffDay = requestedOneOffDate === todayDateStr ? getOneOffWorkoutDayForDate(requestedOneOffDate) : null;
@@ -472,6 +482,9 @@ export async function startWorkoutSession(planId: string): Promise<WorkoutSessio
         });
       }
 
+      const finished = await completedOneOff(oneOffPlan.id);
+      if (finished) return { sessionId: finished.id, warning: "This session is already complete." };
+
       const session = await tx.workoutSession.create({
         data: {
           userId: user.id,
@@ -525,6 +538,10 @@ export async function startWorkoutSession(planId: string): Promise<WorkoutSessio
     };
     if (!matchedOneOffDate && !isCurrentWorkoutPlanContent(plan)) {
       return { error: "This saved plan is out of date. Refresh Training and try again." };
+    }
+    if (matchedOneOffDate) {
+      const finished = await completedOneOff(plan.id);
+      if (finished) return { sessionId: finished.id, warning: "This session is already complete." };
     }
     const session = await tx.workoutSession.create({
       data: {

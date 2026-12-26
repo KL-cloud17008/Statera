@@ -25,7 +25,7 @@ export type HistoricalSessionSets = {
 };
 
 export type ProgressionSuggestion = {
-  kind: "increase_load" | "add_reps" | "steady_timed" | "hold_pain";
+  kind: "increase_load" | "add_reps" | "steady_timed" | "hold_pain" | "limit_load";
   headline: string;
   rationale: string;
   targetWeightKg: number | null;
@@ -156,6 +156,7 @@ function chooseLoadIncrementKg(exerciseName: string, currentWeightKg: number): n
 export function computeDoubleProgressionSuggestion({
   exercise,
   lastSession,
+  loadCeilingKg,
   painFlagActive = false,
 }: {
   exercise: {
@@ -166,6 +167,7 @@ export function computeDoubleProgressionSuggestion({
     exerciseType?: string | null;
   };
   lastSession: HistoricalSessionSets | null;
+  loadCeilingKg?: number;
   painFlagActive?: boolean;
 }): ProgressionSuggestion | null {
   if (painFlagActive) {
@@ -249,9 +251,22 @@ export function computeDoubleProgressionSuggestion({
         (s.actualRPE == null || s.actualRPE <= rpeCeiling)
     );
 
-  if (allHitTopOfRange && topWeight > 0) {
-    const increment = chooseLoadIncrementKg(exercise.exerciseName, topWeight);
-    const nextWeight = Math.round((topWeight + increment) * 100) / 100;
+  const increase = allHitTopOfRange && topWeight > 0;
+  const increment = increase ? chooseLoadIncrementKg(exercise.exerciseName, topWeight) : 0;
+  const nextWeight = Math.round((topWeight + increment) * 100) / 100;
+  if (loadCeilingKg != null && nextWeight > loadCeilingKg) {
+    const targetWeightKg = Math.min(topWeight, loadCeilingKg);
+    return {
+      kind: "limit_load",
+      headline: `Up to ${targetWeightKg} kg · start at ${repRange.min} reps`,
+      rationale: `Keep this session at RPE ${rpeCeiling} or lower. Use less weight if needed for recovery.`,
+      targetWeightKg,
+      targetReps: repRange.min,
+      targetDurationSeconds: null,
+      canApply: true,
+    };
+  }
+  if (increase) {
     return {
       kind: "increase_load",
       headline: `Add +${increment} kg → ${nextWeight} kg × ${repRange.min}`,

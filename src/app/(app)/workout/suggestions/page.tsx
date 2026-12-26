@@ -8,7 +8,7 @@ import { PageTitle, Section } from "@/components/ui/ledger";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getTodayDateString, getTrainingDayOfWeek } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { buildOneOffPlanPreview } from "@/lib/one-off-workout-plans";
+import { getSchedulePreview } from "@/lib/one-off-workout-plans";
 import { suggestWorkout } from "@/lib/workout-suggestions";
 
 export const metadata: Metadata = { title: "Workout suggestions | Athanor" };
@@ -25,9 +25,9 @@ export default async function WorkoutSuggestionsPage() {
   ]);
   const today = getTodayDateString(user.timezone);
   const pain = latestPain?.date === today ? latestPain : null;
-  const special = buildOneOffPlanPreview(today);
+  const special = getSchedulePreview(today);
   const todayPlans = special ? [
-    ...plans.filter((plan) => plan.dayOfWeek !== special.dayOfWeek),
+    ...plans.filter((plan) => plan.dayOfWeek !== special.dayOfWeek && statuses.some((s) => s.dayOfWeek === plan.dayOfWeek)),
     { ...special, id: statuses.find((s) => s.dayOfWeek === special.dayOfWeek)?.planId ?? special.id },
   ] : plans;
   const recovery = journal?.available ? journal.recovery : null;

@@ -27,9 +27,9 @@ import {
   isBackPainGatedExercise,
   isOptionalPlanExercise,
 } from "@/lib/default-workout-plan";
-import { getRequiredLaterRecoveryTitle } from "@/lib/mobility";
-import { buildOneOffPlanPreview } from "@/lib/one-off-workout-plans";
-import { DAY_NAMES, getPlanDay } from "@/lib/plan-preview";
+import { getMobilityProgram, getRequiredLaterRecoveryTitle } from "@/lib/mobility";
+import { CHRISTMAS_CATCH_UP_NAME, getSchedulePreview } from "@/lib/one-off-workout-plans";
+import { DAY_NAMES } from "@/lib/plan-preview";
 import { formatExerciseDose } from "@/lib/workout-prescription";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 
@@ -61,8 +61,10 @@ export default async function WorkoutPlanPage() {
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
   const plansByDay = new Map(plans.map((plan) => [plan.dayOfWeek, plan]));
   const statusByDay = new Map(dayStatuses.map((status) => [status.dayOfWeek, status]));
-  const special = buildOneOffPlanPreview(getTodayDateString(user.timezone));
-  const shownPlan = (day: number) => special?.dayOfWeek === day ? special : plansByDay.get(day);
+  const special = getSchedulePreview(getTodayDateString(user.timezone));
+  const christmas = special?.sessionName === CHRISTMAS_CATCH_UP_NAME;
+  const shownPlan = (day: number) => special?.dayOfWeek === day ? special
+    : christmas && !statusByDay.has(day) ? undefined : plansByDay.get(day);
   const trainingDayOfWeek = getTrainingDayOfWeek(new Date(), user.timezone);
 
   const allLoggableNonFlow = plans
@@ -75,10 +77,11 @@ export default async function WorkoutPlanPage() {
   const weeklyOptionalSets = allLoggableNonFlow
     .filter((ex) => isOptionalPlanExercise(ex))
     .reduce((sum, ex) => sum + ex.sets, 0);
-  const trainingDayNames = PLAN_DAYS.filter((dayOfWeek) => plansByDay.has(dayOfWeek)).map((dayOfWeek) =>
+  const scheduled = (day: number) => christmas ? !!shownPlan(day) : plansByDay.has(day);
+  const trainingDayNames = PLAN_DAYS.filter(scheduled).map((dayOfWeek) =>
     DAY_NAMES[dayOfWeek].slice(0, 3)
   );
-  const restDayNames = PLAN_DAYS.filter((dayOfWeek) => !plansByDay.has(dayOfWeek)).map((dayOfWeek) =>
+  const restDayNames = PLAN_DAYS.filter((dayOfWeek) => !scheduled(dayOfWeek)).map((dayOfWeek) =>
     DAY_NAMES[dayOfWeek].slice(0, 3)
   );
   const trainingDaySummary =
@@ -89,7 +92,7 @@ export default async function WorkoutPlanPage() {
     <>
       <PageTitle
         title="Full plan"
-        lead={ADJUSTED_WEEK_HEADER_COPY}
+        lead={christmas ? "Rest on 25 and 26 December. Sunday’s catch-up counts towards your usual weekly target. Lower A resumes on Monday." : ADJUSTED_WEEK_HEADER_COPY}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm">
@@ -111,7 +114,7 @@ export default async function WorkoutPlanPage() {
             size="md"
             detail={weeklyOptionalSets > 0 ? `+ ${weeklyOptionalSets} optional · carries included` : "Carry rounds included"}
           />
-          <Figure label="Training" value={`${plans.length} / wk`} size="md" detail={trainingDaySummary} />
+          <Figure label="Training" value={`${trainingDayNames.length} / wk`} size="md" detail={trainingDaySummary} />
           <Figure label="Rest" value={restDaySummary} size="md" detail="Optional sauna only" />
         </dl>
       ) : null}
@@ -128,7 +131,7 @@ export default async function WorkoutPlanPage() {
 
       {special ? (
         <Notice tone="accent">
-          Today only · <a className="underline" href={`#${DAY_NAMES[special.dayOfWeek].toLowerCase()}`}>{special.sessionName}</a>.
+          {christmas ? "27 December only" : "Today only"} · <a className="underline" href={`#${DAY_NAMES[special.dayOfWeek].toLowerCase()}`}>{special.sessionName}</a>.
           {" "}The weekly targets above stay the same.
         </Notice>
       ) : null}
@@ -220,7 +223,7 @@ export default async function WorkoutPlanPage() {
               action={<span className="text-caption text-secondary">{plan ? "Strength Protocol" : "Rest & Sauna"}</span>}
             >
               <p className="text-body font-medium text-primary">
-                {plan?.sessionName ?? getPlanDay(dayOfWeek)?.sessionName ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
+                {plan?.sessionName ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
               </p>
 
               {plan ? (
@@ -234,14 +237,16 @@ export default async function WorkoutPlanPage() {
                     />
                     {flows.length > 0 ? <Figure label="Flows" value={flows.length} detail="Optional" /> : null}
                   </dl>
-                  <WorkoutSessionActionButton
-                    planId={status?.planId ?? plan.id}
-                    status={status?.status ?? "start"}
-                    sessionId={status?.sessionId}
-                    prominent={plan.dayOfWeek === trainingDayOfWeek}
-                    fullWidth
-                    className="sm:w-auto sm:min-w-40"
-                  />
+                  {plan !== special || dayOfWeek === trainingDayOfWeek ? (
+                    <WorkoutSessionActionButton
+                      planId={status?.planId ?? plan.id}
+                      status={status?.status ?? "start"}
+                      sessionId={status?.sessionId}
+                      prominent={plan.dayOfWeek === trainingDayOfWeek}
+                      fullWidth
+                      className="sm:w-auto sm:min-w-40"
+                    />
+                  ) : null}
                 </div>
               ) : null}
 
@@ -254,7 +259,7 @@ export default async function WorkoutPlanPage() {
                 ) : null}
                 {plan ? (
                   <p className="mt-2 max-w-2xl text-row text-secondary">
-                    Later recovery · {getRequiredLaterRecoveryTitle("standard", dayOfWeek)}
+                    Later recovery · {getRequiredLaterRecoveryTitle("standard", getMobilityProgram(dayOfWeek, plan.sessionName).dayOfWeek)}
                   </p>
                 ) : null}
                 {showBackReadiness ? (

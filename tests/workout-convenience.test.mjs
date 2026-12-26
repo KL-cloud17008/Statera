@@ -250,6 +250,44 @@ test("Dec 20 makes up only the outstanding sets after a legacy Sunday pump logge
   assert.equal(after.missedFlows.length, 0);
 });
 
+test("Christmas replaces two dates and credits Sunday once against the original 124 sets", () => {
+  const { plan, oneOff, catchUp, analytics } = createEnv();
+  const todayDate = "2026-12-27";
+  const sunday = oneOff.getOneOffWorkoutDayForDate(todayDate);
+  const session = (day, date, counts) => ({
+    id: date, trainingDate: date, completed: true, workoutPlan: day,
+    notes: JSON.stringify({ source: "plan", label: day.sessionName, dayOfWeek: day.dayOfWeek, loadUnit: "kg" }),
+    sets: day.exercises.flatMap((ex, i) => Array.from({ length: counts?.[i] ?? ex.sets }, (_, n) => ({
+      exerciseName: ex.exerciseName, setNumber: n + 1, weightUsed: 10, repsCompleted: 10,
+    }))),
+  });
+  const days = plan.DEFAULT_WORKOUT_PLAN;
+  const previous = [
+    session(days[0], "2026-12-21"),
+    session(days[1], "2026-12-22", [3,3,2,3,0,2,2,2,0]),
+    session(days[2], "2026-12-23", [1,1,1,3,1,1,0,3,0,2]),
+    session(days[3], "2026-12-24", [3,3,3,3,0,3,0,3]),
+  ];
+  const workout = session(sunday, todayDate);
+  for (const count of [0, 18, 20]) {
+    const sessions = [...previous, { ...workout, completed: count > 0, sets: workout.sets.slice(0, count || 1) }];
+    const report = catchUp.computeWeeklyCatchUpReport({ todayDate, completedSessions: sessions });
+    assert.equal(report.isRestDay, false);
+    assert.deepEqual(Array.from(report.dayBreakdown.slice(-3), d => [d.status, d.plannedSets, d.loggedSets]),
+      [["rest", 0, 0], ["rest", 0, 0], [count ? "completed" : "upcoming", 18, count]]);
+    assert.equal(report.totalPlannedSoFar, 124);
+    assert.equal(report.totalLoggedWorkingSets, 68 + count);
+    assert.equal(report.totalDeficitSets, 56 - count);
+    const totals = analytics.buildTrainingAnalytics({ todayDate, sessions, weekCount: 1 });
+    assert.equal(totals.weeks[0].plannedWorkingSets, 124);
+    assert.equal(totals.weeks[0].completedSessions, count ? 5 : 4);
+    assert.equal(totals.totals.workingSetsCompleted, 68 + count);
+    assert.equal(totals.totals.tonnageKg, (68 + count) * 100);
+    assert.equal(totals.muscleGroups.reduce((sum, group) => sum + group.completedWorkingSets, 0), 68 + count);
+    if (count) assert.ok(!report.deficitExercises.some(ex => /Chest Fly|Chest Press|Reverse EZ|Pressdown/.test(ex.exerciseName)));
+  }
+});
+
 test("mid-week catch-up only evaluates past training days and never counts Sunday rest as missed", () => {
   const env = createEnv();
   const { computeWeeklyCatchUpReport } = env.catchUp;

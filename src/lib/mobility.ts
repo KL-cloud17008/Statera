@@ -1,3 +1,5 @@
+import { CHRISTMAS_CATCH_UP_NAME } from "@/lib/one-off-workout-plans";
+
 export type MobilityIntensity = {
   effort: string;
   pain: string;
@@ -2542,6 +2544,7 @@ export function getMobilityProgram(dayOfWeek: number, sessionName?: string | nul
 export type TrainingSessionKey =
   | "SATURDAY_ACCESSORY"
   | "SUNDAY_CATCH_UP"
+  | "CHRISTMAS_CATCH_UP"
   | "LOWER_A"
   | "UPPER_A"
   | "LOWER_B"
@@ -2578,6 +2581,7 @@ export function getTrainingSessionKeyForPlanDay(
 const MOBILITY_PROGRAM_INDEX_BY_SESSION: Record<TrainingSessionKey, number> = {
   SATURDAY_ACCESSORY: 6,
   SUNDAY_CATCH_UP: 5,
+  CHRISTMAS_CATCH_UP: 5,
   LOWER_A: 1,
   UPPER_A: 2,
   LOWER_B: 3,
@@ -2595,6 +2599,7 @@ export function getTrainingSessionKey(
   }
 
   const name = sessionName.toLowerCase();
+  if (sessionName === CHRISTMAS_CATCH_UP_NAME) return "CHRISTMAS_CATCH_UP";
   if (/^sunday [—-] catch-up & weak points$/.test(name)) return "SUNDAY_CATCH_UP";
   // A resumed pump still gets its primer even when the old plan called it Sunday.
   if (/^(?:saturday|sunday) accessories\b|weak-point pump/.test(name)) return "SATURDAY_ACCESSORY";
@@ -2626,6 +2631,25 @@ export function getMobilityProgramForSession(
   }
 
   const program = MOBILITY_PROGRAMS[MOBILITY_PROGRAM_INDEX_BY_SESSION[sessionKey]];
+  if (sessionKey === "CHRISTMAS_CATCH_UP") {
+    return {
+      ...program,
+      dayName: "Sunday",
+      trainingRole: "Upper body & weak points",
+      sessionTitle: "Catch-up primer",
+      totalDuration: "4-6 min",
+      blocks: program.blocks.filter((block) => block.id === "friday-upper-c-carries-prep"),
+      todayPurpose: "Prepare for cable presses, curls and easy hip work.",
+      previousDayReason: "Friday and Saturday were rest days. Lower A is tomorrow.",
+      adaptationNote: "Keep the warm-up easy and use light ramp sets on the cables.",
+      completionSummary: "Finish with comfortable movement and steady breathing.",
+      focus: [
+        { label: "Training match", value: "Chest & arms", note: "Press, fly, pressdowns and curls." },
+        { label: "Hip work", value: "Easy effort", note: "One kickback round and two abduction sets." },
+        { label: "Core", value: "Comfortable range", note: "Skip loaded core work at lower-back pain of 3/10 or higher." },
+      ],
+    };
+  }
   if (sessionKey === "SUNDAY_CATCH_UP") {
     // Reuse the Upper C shoulder and hip prep and its later recovery, without
     // suggesting the Friday lifts or a repeat of Saturday's session.

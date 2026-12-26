@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { DEFAULT_TRAINING_DAYS } from "@/lib/constants";
 import { getCurrentTrainingDate } from "@/lib/dates";
 import {
   getTrainingSessionKeyForPlanDay,
   type TrainingSessionKey,
 } from "@/lib/mobility";
 import { getOneOffWorkoutDayForDate } from "@/lib/one-off-workout-plans";
+import { getPlanDayForDate } from "@/lib/plan-preview";
 import { ensureDefaultWorkoutPlans } from "@/lib/workout-plan-seed";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
 
@@ -64,8 +64,9 @@ export async function resolveActiveTrainingSession(
 
   // Use one account-local date for both lookups, including near midnight.
   const trainingDayNum = currentTrainingDate.getUTCDay();
-  const todayPlan = getOneOffWorkoutDayForDate(currentTrainingDate.toISOString().slice(0, 10)) ??
-    (DEFAULT_TRAINING_DAYS.includes(trainingDayNum)
+  const date = currentTrainingDate.toISOString().slice(0, 10);
+  const todayPlan = getOneOffWorkoutDayForDate(date) ??
+    (getPlanDayForDate(date, trainingDayNum)
       ? await prisma.workoutPlan.findFirst({
           where: { userId, dayOfWeek: trainingDayNum, isActive: true },
         })

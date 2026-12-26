@@ -583,7 +583,7 @@ function v30SessionNotes(f, plan) {
 }
 
 test("activating the Saturday schedule keeps historical and unfinished Sunday workouts under their original plan", async () => {
-  const f = fixture({ now: "2026-12-27T13:00:00Z" });
+  const f = fixture({ now: "2027-01-03T13:00:00Z" });
   const old = installV30SundayPump(f);
   const exerciseName = "Captain's Chair / Hanging Leg Raise";
   const notes = v30SessionNotes(f, old);
@@ -1141,7 +1141,7 @@ test("the Dec 20 one-off starts, resumes and finishes on local Sunday without al
   assert.equal(f.state.sessions.length, 1);
   assert.deepEqual(await f.actions.getWorkoutPlans("owner"), recurring);
 
-  const nextSunday = fixture({ now: "2026-12-27T14:00:00Z" });
+  const nextSunday = fixture({ now: "2027-01-03T14:00:00Z" });
   Object.assign(nextSunday.state, copy(f.state));
   assert.equal(await nextSunday.actions.getTodaysPlan("owner"), null);
   const nextWeek = await nextSunday.actions.getWorkoutPlanDayStatuses("owner");
@@ -1154,6 +1154,69 @@ test("the Dec 20 one-off starts, resumes and finishes on local Sunday without al
   assert.equal(historical.completed, true);
   assert.equal(historical.sets.length, 11);
   assert.equal(historical.workoutPlanId, open.workoutPlanId);
+});
+
+test("Christmas is startable only on local Sunday and preserves history, drafts and Monday's plan", async () => {
+  const id = "one-off-plan:2026-12-27";
+  for (const now of ["2026-12-25T13:00:00Z", "2026-12-27T04:59:59Z"]) {
+    const rest = fixture({ now });
+    assert.equal(await rest.actions.getTodaysPlan("owner"), null);
+    assert.equal((await rest.actions.getWeeklyCatchUpReport("owner")).isRestDay, true);
+    assert.ok((await rest.actions.startWorkoutSession(id)).error);
+    assert.equal(rest.state.writes, 0);
+  }
+  const f = fixture({ now: "2026-12-27T05:00:00Z" });
+  const old = f.addSession({ completed: true, workoutPlanId: "plan-5", trainingDate: new Date("2026-12-18") });
+  f.state.sets.push({ id: "prev", workoutSessionId: old.id, exerciseName: "High-to-Low Cable Chest Press",
+    setNumber: 1, weightUsed: 20, repsCompleted: 15, actualRPE: null });
+  const before = copy(f.state);
+  const preview = await f.actions.getTodaysPlan("owner");
+  assert.equal(preview.id, id);
+  const statuses = await f.actions.getWorkoutPlanDayStatuses("owner");
+  assert.deepEqual(Array.from(statuses, day => day.dayOfWeek), [1,2,3,4,0]);
+  assert.equal(statuses.at(-1).planId, id);
+  assert.equal(f.state.writes, 0);
+  const { sessionId } = await f.actions.startWorkoutSession(id);
+  const open = await f.actions.getSessionWithSets(sessionId);
+  assert.equal(open.trainingDate.toISOString().slice(0, 10), "2026-12-27");
+  assert.equal(open.workoutPlan.isActive, false);
+  assert.equal(JSON.parse(open.notes).oneOffDate, "2026-12-27");
+  assert.equal((await f.actions.startWorkoutSession(id)).sessionId, sessionId);
+  assert.equal((await f.actions.getWorkoutPlanDayStatuses("owner")).at(-1).status, "resume");
+  assert.equal((await f.actions.getPreviousSessionSets("owner", open.workoutPlanId))[0].weightUsed, 20);
+  assert.equal((await f.actions.getPreviousSessionSets("other", open.workoutPlanId)).length, 0);
+  const { isOptionalPlanExercise } = f.load("src/lib/default-workout-plan.ts");
+  const { getExerciseFormGuide } = f.load("src/lib/exercise-form-guides.ts");
+  for (const ex of open.workoutPlan.exercises) {
+    assert.ok(getExerciseFormGuide(ex.exerciseName), ex.exerciseName);
+    if (isOptionalPlanExercise(ex)) continue;
+    for (let n = 1; n <= ex.sets; n++) {
+      const result = await f.actions.logSet(f.form(sessionId, { exerciseName: ex.exerciseName, setNumber: String(n) }));
+      assert.ok(!result.error, result.error);
+    }
+  }
+  const monday = fixture({ now: "2026-12-28T05:00:00Z" });
+  Object.assign(monday.state, copy(f.state));
+  assert.equal((await monday.actions.getWorkoutPlanDayStatuses("owner")).find(s => s.status === "resume").sessionId, sessionId);
+  assert.ok(!(await f.actions.completeSession(sessionId)).error);
+  assert.equal((await f.actions.getTodaysPlan("owner")).completedSessionId, sessionId);
+  assert.equal((await f.actions.getWorkoutPlanDayStatuses("owner")).at(-1).status, "view");
+  for (const planId of [id, open.workoutPlanId]) {
+    assert.equal((await f.actions.startWorkoutSession(planId)).sessionId, sessionId);
+  }
+  assert.equal(f.state.sessions.length, 2);
+  assert.equal((await f.actions.getSessionWithSets(sessionId)).sets.length, 18);
+  assert.deepEqual(f.state.sessions[0], before.sessions[0]);
+  assert.deepEqual(f.state.sets[0], before.sets[0]);
+  assert.deepEqual(f.state.plans.filter(p => p.isActive), before.plans);
+
+  Object.assign(monday.state, copy(f.state));
+  assert.deepEqual((await monday.actions.getTodaysPlan("owner")).exercises, before.plans[0].exercises);
+  for (const planId of [id, open.workoutPlanId]) {
+    assert.ok((await monday.actions.startWorkoutSession(planId)).error);
+  }
+  assert.equal((await monday.actions.getSessionWithSets(sessionId)).sets.length, 18);
+  assert.equal((await monday.actions.getWeeklyCatchUpReport("owner")).totalLoggedWorkingSets, 0);
 });
 
 test("the Dec 5 one-off keeps its history and yields to recurring Saturday training and Sunday rest the following week", async () => {

@@ -83,6 +83,7 @@ function fixture(sharedStorage = new Map()) {
         if (name === "sonner") return { toast: { error: (message) => env.notices.push(message), success: (message) => env.notices.push(message) } };
         if (name === "lucide-react" || name.startsWith("@/components/ui/")) return ui;
         if (name === "@/actions/workout") return env.actions;
+        if (name === "@/actions/mobility" || name === "@/components/settings/AppSettingsProvider") return {};
         if (name === "@/lib/utils") return { cn: (...parts) => parts.filter(Boolean).join(" ") };
         if (name.startsWith("@/")) return load(name.replace("@/", "src/"));
         if (name.startsWith(".")) return load(resolve(dirname(filename), name));
@@ -1081,13 +1082,71 @@ test("pinned setup notes, remembered crunch variation, Do later deferral, and el
   assert.equal(rowCard.props.exercise.skippedReason, undefined);
 });
 
+test("Christmas preview, compact logger, supersets, back gate and offline drafts use the same plan", async () => {
+  const env = fixture();
+  const { buildOneOffPlanPreview } = env.load("src/lib/one-off-workout-plans.ts");
+  const trainingDate = "2026-12-27";
+  const plan = buildOneOffPlanPreview(trainingDate);
+  for (const ex of plan.exercises) delete ex.optional; // Stored snapshots infer optional from cues.
+  const page = env.mount("WorkoutPageClient", { todayPlan: plan, trainingDayOfWeek: 0, offlineAccountId: "owner" });
+  const preview = env.mount("WorkoutDayPreview", page.nodes("WorkoutDayPreview")[0].props);
+  const banner = env.mount("SessionBanner", preview.nodes("SessionBanner")[0].props);
+  assert.match(text(banner.tree), /52 min.*Christmas Catch-Up.*Upper Body & Weak Points.*18 sets.*2 optional/);
+  assert.equal(preview.nodes("WorkoutSessionActionButton")[0].props.planId, plan.id);
+  assert.equal(page.nodes("WeeklyCatchUpBuilder").length, 0);
+  const [press, fly, reverse, pushdown, hammer] = plan.exercises;
+  const previousSets = [1,2].map(setNumber => ({ exerciseName: press.exerciseName, setNumber, weightUsed: 20, repsCompleted: 15 }));
+  const props = loggerProps({ trainingDate, sessionName: plan.sessionName, exercises: plan.exercises, previousSets, offlineLogging: true });
+  const host = env.mount("SessionLogger", props);
+  const first = host.nodes("SetInput")[0].props;
+  assert.equal(first.previous.repsCompleted, 15);
+  assert.equal(first.suggestion.targetWeightKg, 20);
+  assert.equal(first.suggestion.kind, "limit_load");
+  env.online = false;
+  const input = env.mount("SetInput", first);
+  input.change("weight", "20").change("reps", "11");
+  const draftKey = env.lib.workoutDraftKey("session", press.exerciseName, 1);
+  assert.equal(env.lib.parseWorkoutDraft(env.storage.get(draftKey)).fields.reps, "11");
+  input.submit();
+  await flush();
+  assert.equal(env.requests.length, 0);
+  const reload = fixture(env.storage);
+  reload.online = false;
+  const reopened = reload.mount("SessionLogger", props);
+  assert.equal(reopened.nodes("SetInput")[0].props.setNumber, 2);
+  assert.equal(reload.lib.queuedWorkoutSets("session").length, 1);
+
+  const fresh = fixture();
+  const paired = fresh.mount("SessionLogger", { ...props, existingSets: previousSets });
+  const save = (exercise, round) => {
+    const editor = paired.nodes("SetInput")[0].props;
+    assert.equal(editor.exerciseName, exercise.exerciseName);
+    assert.equal(editor.setNumber, round);
+    editor.onSaved(`${editor.exerciseName}:${round}`, saved);
+    paired.render();
+  };
+  for (const [a,b,rounds,seconds] of [[fly, reverse, 3, 75], [pushdown, hammer, 2, 60]]) {
+    for (let n = 1; n <= rounds; n++) {
+      const key = fresh.lib.restStorageKey("session");
+      fresh.lib.writeWorkoutStorage(key, null);
+      save(a, n);
+      assert.equal(fresh.storage.get(key), undefined);
+      save(b, n);
+      assert.equal(fresh.lib.parseRestState(fresh.storage.get(key)).deadline, fresh.now + seconds * 1000);
+    }
+  }
+  const gated = fixture().mount("SessionLogger", { ...props, backPainGateActive: true });
+  assert.doesNotMatch(gated.nodes("ExerciseCard").map(n => n.props.exercise.exerciseName).join(","), /Crunch|Rotary Torso/);
+  assert.match(text(gated.tree), /0\/15 sets synced/);
+});
+
 test("Sunday preview keeps optional movements separate after storage and links to completed history", () => {
   const env = fixture();
   const { buildOneOffPlanPreview } = env.load("src/lib/one-off-workout-plans.ts");
   const { isStepGoalSuspendedByPlan } = env.load("src/lib/plan-preview.ts");
   const plan = buildOneOffPlanPreview("2026-12-20");
   assert.equal(isStepGoalSuspendedByPlan("2026-12-20"), false);
-  assert.equal(isStepGoalSuspendedByPlan("2026-12-27"), true);
+  assert.equal(isStepGoalSuspendedByPlan("2027-01-03"), true);
   for (const ex of plan.exercises) delete ex.optional;
   const preview = env.mount("WorkoutDayPreview", { plan, dayOfWeek: 0 });
   const banner = env.mount("SessionBanner", preview.nodes("SessionBanner")[0].props);

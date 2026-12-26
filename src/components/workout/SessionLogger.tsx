@@ -92,6 +92,7 @@ import {
   hasProgressionHitAgainstPrevious,
   isMainStrengthLift,
 } from "@/lib/workout-intelligence";
+import { getOneOffLoadCeiling } from "@/lib/one-off-workout-plans";
 import {
   buildSessionCompletionSummary,
   deferExerciseName,
@@ -422,6 +423,7 @@ export function SessionLogger({
       (footPainGateActive && isFootPainGatedExercise(currentExercise.exerciseName));
     return computeDoubleProgressionSuggestion({
       exercise: currentExercise,
+      loadCeilingKg: getOneOffLoadCeiling(trainingDate, sessionName, currentExercise.exerciseName),
       lastSession: matchingPrevSets.length
         ? {
             date: "last session",
@@ -430,7 +432,7 @@ export function SessionLogger({
         : null,
       painFlagActive: painGated,
     });
-  }, [currentExercise, previousSets, backPainGateActive, footPainGateActive]);
+  }, [currentExercise, previousSets, backPainGateActive, footPainGateActive, trainingDate, sessionName]);
 
   const swapOptions = useMemo(() => {
     if (!currentExercise) return [];

@@ -2,16 +2,15 @@
 import { getTodayMobilityLogs } from "@/actions/mobility";
 import { getLatestPainCheckIn } from "@/actions/pain";
 import { prisma } from "@/lib/db";
-import { getTodayDateString, getTrainingDate, getTrainingDayNumber, getTrainingDayOfWeek } from "@/lib/dates";
+import { getTodayDateString, getTrainingDate, getTrainingDayOfWeek } from "@/lib/dates";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getWorkoutSessionLoadUnit, parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
 import { workoutLoadToKg } from "@/lib/units";
 import {
   getPreviousSessionSets,
   getPreviousSetsForExercises,
-  getTodaysOneOffPlan,
+  getTodaysPlan,
   getWeeklyCatchUpReport,
-  getWorkoutPlans,
 } from "@/actions/workout";
 import { WorkoutPageClient } from "@/components/workout/WorkoutPageClient";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
@@ -29,8 +28,8 @@ export default async function WorkoutPage() {
     return null;
   }
 
-  const [plans, painCheckIn, catchUpReport, todayMobilityLogs] = await Promise.all([
-    getWorkoutPlans(user.id),
+  const [todayPlan, painCheckIn, catchUpReport, todayMobilityLogs] = await Promise.all([
+    getTodaysPlan(user.id, user.timezone),
     getLatestPainCheckIn(user.id),
     getWeeklyCatchUpReport(user.id, user.timezone),
     getTodayMobilityLogs(user.id, user.timezone),
@@ -40,10 +39,7 @@ export default async function WorkoutPage() {
   const now = new Date();
   const currentTrainingDate = getTrainingDate(now, user.timezone);
   const trainingDayOfWeek = getTrainingDayOfWeek(now, user.timezone);
-  const trainingDayNum = getTrainingDayNumber(now, user.timezone);
-  const oneOff = await getTodaysOneOffPlan(user.id, user.timezone);
-  const todayPlan = oneOff ??
-    (trainingDayNum === null ? null : plans.find((plan) => plan.dayOfWeek === trainingDayNum) ?? null);
+  const oneOff = todayPlan && "completedSessionId" in todayPlan ? todayPlan : null;
 
   const openSessions = await prisma.workoutSession.findMany({
     where: {
