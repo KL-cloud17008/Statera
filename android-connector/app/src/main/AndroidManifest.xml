@@ -16,7 +16,8 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false"
         android:label="Athanor"
-        android:icon="@drawable/ic_athanor"
+        android:icon="@mipmap/ic_athanor"
+        android:roundIcon="@mipmap/ic_athanor"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />

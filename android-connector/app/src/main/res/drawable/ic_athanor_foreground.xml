@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <!-- Center the 64-unit web mark inside the adaptive launcher mask. -->
+    <group android:translateX="16" android:translateY="16">
+        <path android:strokeColor="#123D88" android:strokeWidth="2.4"
+            android:strokeLineJoin="round" android:strokeLineCap="round"
+            android:pathData="M32,7.5L51.5,20.75V43.25L32,56.5L12.5,43.25V20.75Z M32,15.5L44,32L32,48.5L20,32Z M20,32H44 M32,15.5V48.5" />
+        <path android:fillColor="#123D88"
+            android:pathData="M29.1,32a2.9,2.9 0,1 0,5.8 0a2.9,2.9 0,1 0,-5.8 0" />
+    </group>
+</vector>

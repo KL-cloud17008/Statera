@@ -258,15 +258,15 @@ test('auto-sync status evaluator detects stale >24h windows, formats relative sy
   assert.equal(staleAndManual.syncFloorByDate['2026-11-06'],6400);
 });
 
-test('Android connector v1.3.0 retains scheduled sync, foreground fallback and Samsung battery readiness',()=>{
+test('Android connector v1.3.1 retains scheduled sync, foreground fallback and Samsung battery readiness',()=>{
   const gradle=readFileSync('android-connector/app/build.gradle.kts','utf8');
   const manifest=readFileSync('android-connector/app/src/main/AndroidManifest.xml','utf8');
   const engine=readFileSync('android-connector/app/src/main/java/app/athanor/steps/SyncEngine.kt','utf8');
   const receiver=readFileSync('android-connector/app/src/main/java/app/athanor/steps/StepSyncBootReceiver.kt','utf8');
   const ui=readFileSync('android-connector/app/src/main/java/app/athanor/steps/StepConnectionActivity.kt','utf8');
 
-  assert.match(gradle,/versionCode = 5/);
-  assert.match(gradle,/versionName = "1\.3\.0"/);
+  assert.match(gradle,/versionCode = 6/);
+  assert.match(gradle,/versionName = "1\.3\.1"/);
   assert.match(manifest,/RECEIVE_BOOT_COMPLETED/);
   assert.match(manifest,/READ_HEALTH_DATA_IN_BACKGROUND/);
   assert.match(manifest,/StepSyncBootReceiver/);

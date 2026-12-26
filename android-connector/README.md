@@ -1,6 +1,11 @@
 # Athanor for Android
 
-Source version **1.3.0** (`versionCode = 5`) distinguishes scheduled and restart
+Source version **1.3.1** (`versionCode = 6`) uses the website’s cobalt hexagon
+on light blue for the adaptive launcher icon and all three shortcuts. Android reads
+the launcher icon from the installed APK. Update in place with the original
+signing key to keep the existing pairing.
+
+Version 1.3.0 distinguishes scheduled and restart
 uploads from manual, setup and foreground syncs. The readiness card keeps
 the last confirmed background total when a later check skips every date.
 Earlier versions have no source label. The card starts tracking background
@@ -23,7 +28,7 @@ Settings use the same server-rendered pages and existing account. Loading and sa
 require an internet connection. Keep Chrome updated.
 
 The package remains `app.athanor.steps` and must be signed with the existing
-private key. Version code 5 installs over versions 1 through 4, retaining Health Connect
+private key. Version code 6 installs over versions 1 through 5, retaining Health Connect
 permissions, Keystore credentials, preferences and the existing WorkManager job.
 Do not uninstall the previous companion as part of an upgrade.
 
@@ -65,7 +70,7 @@ Set `ANDROID_SDK_ROOT`, then run from this directory:
 gradle --no-daemon assembleRelease testReleaseUnitTest lintRelease
 ```
 
-The minified release build is initially unsigned. Version code 5 is already set
+The minified release build is initially unsigned. Version code 6 is already set
 for this update. On Windows, set `JAVA_HOME` and `ANDROID_HOME`, then run the
 following from `android-connector` after the build.
 
@@ -83,7 +88,7 @@ out of shell history and logs. The script checks the certificate for alias
 `athanor` before signing and verifies the resulting signature and alignment.
 It never modifies public files, installs the APK or deploys the site.
 
-Keep the verified signed 1.2.0 download in place until these checks pass.
+Keep the verified signed 1.3.0 download in place until these checks pass.
 Only promote the verified `athanor-steps.apk` and `athanor-steps.apk.sha256`
 from the same signed candidate directory to `public/downloads`. Change the
 version label in `src/app/android/page.tsx` at the same time. The website
