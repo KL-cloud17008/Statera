@@ -124,14 +124,24 @@ test('dashboard keeps the Saturday pump, the earlier Sunday catch-up and normal 
   today='2027-01-03';
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:0}));
-    assert.match(html,/Rest day/);
-    assert.match(html,/Rest &amp; Recovery — Sauna Only/);
-    assert.match(html,/15–20 minute sauna is optional/i);
+    assert.match(html,/Complete rest/);
+    assert.match(html,/Complete Rest Day/);
+    assert.match(html,/No lifting and no sauna on Sunday/i);
+    assert.doesNotMatch(html,/sauna only|sauna is optional|15–20 minute sauna/i);
     assert.doesNotMatch(html,/\d{1,2}:\d{2} (?:AM|PM)/);
     assert.match(html,/Logged today/);
     assert.doesNotMatch(html,/Weak-point pump primer|View today&#x27;s exercises|of 9,000|18,000|missed workout/i);
   } finally { today='2026-09-09'; }
   today='2027-01-02';
+  try {
+    const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
+    assert.match(html,/Catch-up &amp; weak-point pump \(2 Jan\)/);
+    assert.match(html,/37 sets/);
+    assert.match(html,/Weak-point pump primer/);
+    assert.match(html,/View today&#x27;s exercises/);
+    assert.doesNotMatch(html,/No strength session scheduled today|hanging leg raise/i);
+  } finally { today='2026-09-09'; }
+  today='2027-01-09';
   try {
     const html=renderToStaticMarkup(React.createElement(DashboardPageClient,{...dashboardProps(),workoutDayStatuses:[],trainingDayOfWeek:6}));
     assert.match(html,/Weak-point pump: glutes, abs and forearms/);
@@ -227,7 +237,7 @@ test("Dashboard shows two rest days, Upper & Weak Points with its own warm-up, t
   }));
   for (const [date, weekday] of [["2026-12-25", 5], ["2026-12-26", 6]]) {
     const rest = render(date, weekday);
-    assert.match(rest, /Rest day/);
+    assert.match(rest, /Complete rest/);
     assert.doesNotMatch(rest, /Upper C|Weak-point pump|Before training/);
   }
   const html = render("2026-12-27", 0);
@@ -260,7 +270,7 @@ test("Sunday dashboard surfaces optional Weekly Catch-Up Generator without turni
   assert.match(pageSource, /WeeklyCatchUpBuilder/);
   const catchUpSource = readFileSync("src/components/workout/WeeklyCatchUpBuilder.tsx", "utf8");
   assert.match(catchUpSource, /Optional Weekly Catch-Up Generator/);
-  assert.match(catchUpSource, /Sunday is Rest & Sauna/);
+  assert.match(catchUpSource, /Sunday is a complete rest day/);
   today = "2027-01-03";
   try {
     const html = renderToStaticMarkup(
@@ -271,9 +281,9 @@ test("Sunday dashboard surfaces optional Weekly Catch-Up Generator without turni
         catchUpSlot: React.createElement("div", null, "Optional Weekly Catch-Up Generator"),
       })
     );
-    assert.match(html, /Rest &amp; Recovery — Sauna Only/);
+    assert.match(html, /Complete Rest Day/);
     assert.match(html, /Optional Weekly Catch-Up Generator/);
-    assert.doesNotMatch(html, /missed workout/i);
+    assert.doesNotMatch(html, /missed workout|sauna only|15–20 minute sauna/i);
   } finally { today = "2026-09-09"; }
 });
 test('logged step totals no longer trigger a mobility query or automatic mode',()=>{

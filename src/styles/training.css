@@ -210,26 +210,26 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
   color: #ffffff;
 }
 .week-days [data-state="Partial"] .week-state { color: #92400e; }
-.week-days [data-state="Rest"] .week-state { color: #b45309; }
+.week-days [data-state="Rest"] .week-state { color: var(--tone-recovery); }
 .week-days [aria-current="date"]:focus-visible { outline-offset: 1px; }
 .week-days [aria-current="date"], .week-days [aria-current="date"] time { color: var(--ink-text); background: var(--ink-900); }
 .week-days [aria-current="date"][data-state="Done"] .week-state { background: #34d399; color: #052e16; }
 .week-days [aria-current="date"][data-state="Partial"] .week-state { color: #fde68a; }
 .week-days [aria-current="date"][data-state="Partial"] .week-state-dot { background: #fbbf24; }
 .week-days [aria-current="date"][data-state="Missed"] .week-state-missed { background: #fde68a; }
-.week-days [aria-current="date"][data-state="Rest"] .week-state { color: #fde68a; }
+.week-days [aria-current="date"][data-state="Rest"] .week-state { color: var(--ink-text); }
 .week-days [aria-current="date"][data-state="Planned"] .week-state-planned { background: var(--ink-text); opacity: 0.75; }
 
 html.dark .week-days [data-state="Done"] .week-state { background: #34d399; color: #052e16; }
 html.dark .week-days [data-state="Partial"] .week-state { color: #fcd34d; }
 html.dark .week-state-dot { background: #fbbf24; }
 html.dark .week-state-missed { background: rgb(251 191 36 / 0.72); }
-html.dark .week-days [data-state="Rest"] .week-state { color: #fcd34d; }
+html.dark .week-days [data-state="Rest"] .week-state { color: var(--tone-training); }
 html.dark .week-days [aria-current="date"][data-state="Done"] .week-state { background: #047857; color: #ecfdf5; }
 html.dark .week-days [aria-current="date"][data-state="Partial"] .week-state { color: #92400e; }
 html.dark .week-days [aria-current="date"][data-state="Partial"] .week-state-dot { background: #b45309; }
 html.dark .week-days [aria-current="date"][data-state="Missed"] .week-state-missed { background: #92400e; }
-html.dark .week-days [aria-current="date"][data-state="Rest"] .week-state { color: #92400e; }
+html.dark .week-days [aria-current="date"][data-state="Rest"] .week-state { color: var(--ink-text); }
 
 .week-catchup-bar {
   display: flex;

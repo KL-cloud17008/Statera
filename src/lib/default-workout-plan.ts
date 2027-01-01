@@ -31,14 +31,15 @@ export type RestDayGuidanceInfo = {
 export const NEXT_WEEK_TAPER_TITLE = "Revised Training Programme";
 export const DEFAULT_WORKOUT_PLAN_VERSION = "six-day-mon-sat-v32";
 export const ADJUSTED_WEEK_HEADER_COPY =
-  "Train Monday through Saturday. Allow 45–55 minutes on weekdays and 30–35 minutes on Saturday including setup. Sunday is a rest day with an optional sauna.";
+  "Train Monday through Saturday. Allow 45–55 minutes on weekdays and 30–35 minutes on Saturday including setup. Sunday is a complete rest day — sleep and stay home.";
 export const LOWER_A_TAPER_TITLE = "Lower A — Walking lunges, pendulum/goblet squat and triceps";
 export const UPPER_A_TITLE = "Upper A — Chest press, pulldowns, row, delts and abs";
 export const LOWER_B_TAPER_TITLE = "Lower B — Bulgarian split squat, squat, glutes and biceps";
 export const UPPER_B_TITLE = "Upper B — Incline chest press, T-bar row, arms, side delts and abs";
 export const UPPER_ACCESSORY_TITLE = "Upper C — Chest, rear delts, glutes and carries";
 export const SATURDAY_ACCESSORY_TITLE = "Saturday — Weak-point pump: glutes, abs and forearms";
-export const REST_SAUNA_TITLE = "Rest & Recovery — Sauna Only";
+export const COMPLETE_REST_TITLE = "Complete Rest Day — Sleep & Stay Home";
+export const REST_SAUNA_TITLE = COMPLETE_REST_TITLE;
 
 export const FRIDAY_TRICEPS_EXERCISE = "Triceps Pressdown";
 export const LEGACY_FRIDAY_TRICEPS_EXERCISE = "Triceps Pressdown or Overhead Extension";
@@ -85,14 +86,14 @@ export const PULLDOWN_GRIP_FALLBACK =
 const REST_DAY_GUIDANCE: Record<number, RestDayGuidanceInfo> = {
   0: {
     dayOfWeek: 0,
-    eyebrow: "Rest & Recovery",
-    title: REST_SAUNA_TITLE,
-    shortLabel: "Sauna only",
+    eyebrow: "Complete Rest",
+    title: COMPLETE_REST_TITLE,
+    shortLabel: "Complete rest",
     description:
-      "No lifting on Sunday. A 15–20 minute sauna is optional if time permits.",
+      "No lifting and no sauna on Sunday. Sleep in, stay home, and let your body recover.",
     details: [
       "Your next scheduled session is Monday Lower A.",
-      "Rest days never count as missed workouts. You can skip the sauna and mobility check-in.",
+      "Rest days never count as missed workouts. Zero lifting, zero sauna, and no mobility check-in required.",
     ],
   },
 };
@@ -112,13 +113,13 @@ export function getRestDayInfo(dayOfWeek: number): RestDayGuidanceInfo {
   return (
     REST_DAY_GUIDANCE[dayOfWeek] ?? {
       dayOfWeek,
-      eyebrow: "Rest & Recovery",
-      title: REST_SAUNA_TITLE,
-      shortLabel: "Rest",
-      description: "No lifting scheduled today. Optional sauna or gentle recovery mobility only if time permits.",
+      eyebrow: "Complete Rest",
+      title: COMPLETE_REST_TITLE,
+      shortLabel: "Complete rest",
+      description: "No lifting and no sauna scheduled today. Sleep in and stay home.",
       details: [
         "No lifting scheduled today.",
-        "Optional sauna or gentle mobility only if it improves comfort.",
+        "Zero lifting and zero sauna. Sleep in and stay home.",
       ],
     }
   );
@@ -201,7 +202,7 @@ export const DEFAULT_WORKOUT_PLAN_NOTES = [
 ] as const;
 
 export const DEFAULT_WEEKLY_RHYTHM = [
-  `Sunday: ${REST_SAUNA_TITLE}`,
+  `Sunday: ${COMPLETE_REST_TITLE}`,
   `Monday: ${LOWER_A_TAPER_TITLE}`,
   `Tuesday: ${UPPER_A_TITLE}`,
   `Wednesday: ${LOWER_B_TAPER_TITLE}`,

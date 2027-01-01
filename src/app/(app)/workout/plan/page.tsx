@@ -115,7 +115,7 @@ export default async function WorkoutPlanPage() {
             detail={weeklyOptionalSets > 0 ? `+ ${weeklyOptionalSets} optional · carries included` : "Carry rounds included"}
           />
           <Figure label="Training" value={`${trainingDayNames.length} / wk`} size="md" detail={trainingDaySummary} />
-          <Figure label="Rest" value={restDaySummary} size="md" detail="Optional sauna only" />
+          <Figure label="Rest" value={restDaySummary} size="md" detail="Sleep & stay home" />
         </dl>
       ) : null}
 
@@ -220,10 +220,10 @@ export default async function WorkoutPlanPage() {
               key={day}
               id={day.toLowerCase()}
               title={day}
-              action={<span className="text-caption text-secondary">{plan ? "Strength Protocol" : "Rest & Sauna"}</span>}
+              action={<span className="text-caption text-secondary">{plan ? "Strength Protocol" : "Complete Rest"}</span>}
             >
               <p className="text-body font-medium text-primary">
-                {plan?.sessionName ?? restInfo?.title ?? "Rest & Recovery — Sauna Only"}
+                {plan?.sessionName ?? restInfo?.title ?? "Complete Rest Day — Sleep & Stay Home"}
               </p>
 
               {plan ? (
@@ -303,7 +303,7 @@ export default async function WorkoutPlanPage() {
                   </Rows>
                 ) : (
                   <p className="mt-5 border-t border-rule pt-4 text-row text-secondary">
-                    {restInfo?.description ?? "No lifting today. Optional sauna or gentle recovery mobility only if time permits."}
+                    {restInfo?.description ?? "No lifting and no sauna today. Sleep in and stay home."}
                   </p>
                 )}
               </details>

@@ -1203,7 +1203,7 @@ test("Area 5: six-day-mon-sat-v32 plan invariants (version, Mon-Sat schedule, Su
   assert.deepEqual(DEFAULT_REST_DAYS, [0]);
 
   assert.equal(getPlanDay(0), null);
-  assert.equal(getRestDayInfo(0).title, "Rest & Recovery — Sauna Only");
+  assert.equal(getRestDayInfo(0).title, "Complete Rest Day — Sleep & Stay Home");
   assert.equal(isStepGoalSuspendedByPlan("2027-01-03"), true); // Sunday
   assert.equal(isStepGoalSuspendedByPlan("2027-01-02"), false); // Saturday
 

@@ -56,10 +56,10 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   const exerciseNames = (number) => Array.from(day(number).exercises, (exercise) => exercise.exerciseName);
   assert.equal(workoutPlan.DEFAULT_WORKOUT_PLAN_VERSION, "six-day-mon-sat-v32");
   assert.deepEqual(Array.from(days, (entry) => entry.dayOfWeek), [1, 2, 3, 4, 5, 6]);
-  assert.equal(day(0), undefined, "Sunday is Rest & Recovery — Sauna Only");
-  assert.equal(workoutPlan.getRestDayInfo(0).title, "Rest & Recovery — Sauna Only");
-  assert.match(workoutPlan.getRestDayInfo(0).description, /No lifting on Sunday.*sauna is optional/);
-  assert.match(workoutPlan.ADJUSTED_WEEK_HEADER_COPY, /Monday through Saturday.*30–35 minutes on Saturday.*Sunday is a rest day/);
+  assert.equal(day(0), undefined, "Sunday is Complete Rest Day — Sleep & Stay Home");
+  assert.equal(workoutPlan.getRestDayInfo(0).title, "Complete Rest Day — Sleep & Stay Home");
+  assert.match(workoutPlan.getRestDayInfo(0).description, /No lifting and no sauna on Sunday.*Sleep in, stay home/);
+  assert.match(workoutPlan.ADJUSTED_WEEK_HEADER_COPY, /Monday through Saturday.*30–35 minutes on Saturday.*Sunday is a complete rest day/);
   assert.doesNotMatch([planSource, trainingPlanSource].join("\n"), /\b\d{1,2}:\d{2}\s*[ap]m\b/i);
   assert.equal(day(6).sessionName, "Saturday — Weak-point pump: glutes, abs and forearms");
 
@@ -76,7 +76,7 @@ test("the reviewed six-day programme uses the approved order, sets, and rep rang
   for (const [index, entry] of days.entries()) {
     assert.ok(trainingPlanSource.includes(`| ${entry.sessionName} | ${mandatoryTotals[index]} |`), entry.sessionName);
   }
-  assert.match(trainingPlanSource, /\| Sunday \| Rest & Recovery .*\| 0 \|/);
+  assert.match(trainingPlanSource, /\| Sunday \| Complete Rest Day .*\| 0 \|/);
   assert.deepEqual(optionalTotals, [0, 0, 0, 0, 0, 0]);
   assert.equal(optionalTotals.reduce((sum, sets) => sum + sets, 0), 0);
 
@@ -277,7 +277,7 @@ test("the recurring Saturday session and Sunday rest follow local calendar days 
   assert.deepEqual(Array.from(constants.DEFAULT_REST_DAYS), [0]);
   assert.match(constants.TRAINING_DAY_LABELS[6], /Saturday.*Weak-point pump/i);
   assert.equal(constants.TRAINING_DAY_LABELS[0], undefined);
-  assert.match(workoutPlan.DEFAULT_WEEKLY_RHYTHM[0], /Sunday.*Sauna/);
+  assert.match(workoutPlan.DEFAULT_WEEKLY_RHYTHM[0], /Sunday.*Complete Rest Day/);
   assert.match(workoutPlan.DEFAULT_WEEKLY_RHYTHM[6], /Saturday.*Weak-point pump/);
   const timezone = "America/New_York";
   const saturday = new Date("2027-01-03T04:59:59Z");
@@ -285,7 +285,7 @@ test("the recurring Saturday session and Sunday rest follow local calendar days 
   assert.equal(dates.getTrainingDayNumber(saturday, timezone), 6);
   assert.match(dates.getTrainingDayLabel(saturday, timezone), /Saturday Weak-Point Pump/);
   assert.equal(dates.getTrainingDayNumber(sunday, timezone), null);
-  assert.match(dates.getTrainingDayLabel(sunday, timezone), /Rest & Sauna/);
+  assert.equal(dates.getTrainingDayLabel(sunday, timezone), "Complete Rest");
   assert.equal(preview.isStepGoalSuspendedByPlan("2027-01-02"), false);
   assert.equal(preview.isStepGoalSuspendedByPlan("2027-01-03"), true);
   assert.equal(preview.findNextTrainingDay(5).dayOfWeek, 6);
@@ -315,7 +315,8 @@ test("Christmas changes just three local dates and leaves the recurring programm
   }
   assert.equal(preview.isStepGoalSuspendedByPlan("2026-12-27"), false);
   assert.equal(preview.getPlanDayForDate("2027-01-01"), preview.getPlanDay(5));
-  assert.equal(preview.getPlanDayForDate("2027-01-02"), preview.getPlanDay(6));
+  assert.match(preview.getPlanDayForDate("2027-01-02")?.sessionName ?? "", /Catch-up & weak-point pump \(2 Jan\)/);
+  assert.equal(preview.getPlanDayForDate("2027-01-09"), preview.getPlanDay(6));
   assert.equal(preview.getPlanDayForDate("2027-01-03"), null);
   assert.equal(preview.getPlanDay(0), null);
   const names = sunday.exercises.map(ex => ex.exerciseName);
@@ -403,7 +404,7 @@ test("mobility later recovery and rest routines match the next-week block", () =
     mobility.getTrainingSessionKey("Upper C — Chest, rear delts, glutes, carries and warrior flow"),
     "UPPER_ACCESSORY"
   );
-  assert.equal(mobility.getMobilityProgram(0).sessionTitle, "Rest & Recovery — Sauna Only");
+  assert.equal(mobility.getMobilityProgram(0).sessionTitle, "Complete Rest Day — Sleep & Stay Home");
   assert.equal(mobility.getMobilityProgram(0).logType, "POST_WORKOUT");
   assert.equal(mobility.getMobilityProgram(6).sessionTitle, "Weak-point pump primer");
   assert.equal(mobility.getMobilityProgram(6).totalDuration, "4-6 min");

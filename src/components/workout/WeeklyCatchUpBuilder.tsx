@@ -195,7 +195,7 @@ export function WeeklyCatchUpBuilder({
           </h3>
           <p className="mt-1 text-caption text-secondary">
             {report.isRestDay
-              ? "Sunday is Rest & Sauna. Nothing here is required. You can review any missed sets without changing the weekly plan."
+              ? "Sunday is a complete rest day (sleep & stay home — no lifting, no sauna). Nothing here is required. You can review any missed sets without changing the weekly plan."
               : "Uncheck or trim anything below. Launches a one-off session without changing your weekly plan or rest days."}
           </p>
         </div>

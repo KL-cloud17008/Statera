@@ -358,7 +358,164 @@ export function getOneOffLoadCeiling(date: string, sessionName: string, exercise
   return christmasExercises.find(({ exercise }) => exercise.exerciseName === exerciseName)?.loadCeilingKg;
 }
 
+export const SATURDAY_JAN_2_2027_DATE = "2027-01-02";
+export const SATURDAY_JAN_2_2027_PLAN_ID = "one-off-plan:2027-01-02";
+export const SATURDAY_JAN_2_2027_SESSION_NAME =
+  "Saturday — Catch-up & weak-point pump (2 Jan)";
+
+/**
+ * Date-scoped one-off merged session for Saturday, 2 January 2027 combining:
+ * - 19 remaining missed sets from Mon 28 Dec 2026 – Fri 1 Jan 2027
+ *   (Wed: Pendulum/Goblet Squat 2, Seated Leg Curl 1, Glute Kickback 1, Hip Adduction 1, Hip Abduction 1;
+ *    Thu: Incline Machine Chest Press 1, Abdominal Crunch 1, Rotary Torso 2;
+ *    Fri: Seated Machine Chest Fly 3, Reverse Pec Deck 3, Kettlebell Farmer Walk 3)
+ * - 18 standard Saturday Weak-Point Pump sets
+ * Deduplicated into 13 exercises (37 total mandatory sets), ordered with heavier
+ * missed lifts first while fresh. Strictly scoped to 2027-01-02; next Saturday
+ * (2027-01-09) returns to the standard 18-set Saturday Weak-Point Pump.
+ */
+export const SATURDAY_JAN_2_2027_CATCH_UP_PLAN: DefaultWorkoutDay = {
+  dayOfWeek: 6,
+  sessionName: SATURDAY_JAN_2_2027_SESSION_NAME,
+  exercises: [
+    catchUpExercise(
+      "B3 Pendulum Squat / Goblet Squat",
+      2,
+      "4-6",
+      120,
+      "6-7",
+      "Missed Wednesday main quad compound — 2 remaining sets while fresh. Default Pendulum Squat (4–6 reps) or Goblet Squat (8–12 reps), Hack Squat, Leg Press, or Heels-Elevated Dumbbell Squat in the variation picker.",
+      null,
+      "WORKING"
+    ),
+    catchUpExercise(
+      "A1 Incline Machine Chest Press",
+      1,
+      "4-6",
+      120,
+      "7",
+      "Missed Thursday opening press — 1 remaining working set while fresh. Ramp up briefly on the incline machine and keep your back on the pad.",
+      null,
+      "WORKING"
+    ),
+    catchUpExercise(
+      "A1 Seated Machine Chest Fly",
+      3,
+      "8-12",
+      0,
+      "6-7",
+      "Missed Friday pec-deck superset (3 sets). Set a comfortable stretch, keep elbows softly bent, and move straight to reverse pec deck.",
+      "Pec deck",
+      "WORKING"
+    ),
+    catchUpExercise(
+      "A2 Reverse Pec Deck / Seated Machine Reverse Fly",
+      3,
+      "8-12",
+      75,
+      "7",
+      "Missed Friday rear-delt superset (3 sets). Face the pad, keep elbows soft, sweep out without shrugging, and rest 75 seconds after each round.",
+      "Pec deck",
+      "WORKING"
+    ),
+    catchUpExercise(
+      "C2 Seated Leg Curl",
+      1,
+      "8-12",
+      90,
+      "7",
+      "Missed Wednesday hamstring curl — 1 remaining set. Align your knees with the pivot, keep thighs down, and lower under control.",
+      null,
+      "WORKING"
+    ),
+    catchUpExercise(
+      "Hip Adduction Machine",
+      1,
+      "8-12",
+      45,
+      "5-6",
+      "Missed Wednesday hip adduction — 1 remaining set. Use a comfortable width and move smoothly.",
+      null,
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Machine Glute Kickback",
+      4,
+      "12-15 per leg",
+      0,
+      "7",
+      "Merged: 3 Saturday Weak-Point Pump sets + 1 missed Wednesday set. Keep hips square, train both legs, and move straight to hip abduction. Swap to Hip Thrust Machine if preferred.",
+      "Glute pump",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Hip Abduction Machine",
+      4,
+      "12-15",
+      60,
+      "7",
+      "Merged: 3 Saturday Weak-Point Pump sets + 1 missed Wednesday set. Lean slightly forward, pause at peak contraction, and rest 60 seconds after each pair.",
+      "Glute pump",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Abdominal Crunch Machine / Plate-Weighted Decline Bench Crunch",
+      4,
+      "10-15",
+      0,
+      "8",
+      "Merged: 3 Saturday Weak-Point Pump sets + 1 missed Thursday set. Use either the abdominal crunch machine or a plate-weighted decline bench crunch (log plate weight in kg, or 0 kg for bodyweight) and pair with rotary torso. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+      "Core",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Rotary Torso Machine",
+      5,
+      "10-12 per side",
+      60,
+      "7",
+      "Merged: 3 Saturday Weak-Point Pump sets + 2 missed Thursday sets. Rotate under control with a steady pelvis and train both sides before resting 60 seconds after each pair. Skip if lower-back pain is 3/10 or higher or symptoms increase.",
+      "Core",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Reverse EZ-Bar Curl",
+      3,
+      "10-12",
+      0,
+      "7-8",
+      "Standard Saturday forearms superset. Keep strict wrists and elbows for brachioradialis and forearm thickness with zero shoulder momentum, then move straight to hammer curls.",
+      "Forearms & brachialis",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Hammer Curl (Rope or Dumbbell)",
+      3,
+      "10-12",
+      60,
+      "7-8",
+      "Standard Saturday forearms superset. Use a neutral grip with elbows pinned to your sides and rest 60 seconds after each pair.",
+      "Forearms & brachialis",
+      "ACCESSORY"
+    ),
+    catchUpExercise(
+      "Kettlebell Farmer Walk",
+      3,
+      "60 sec",
+      60,
+      "6-7",
+      "Missed Friday carry finisher — 3 rounds of 60 seconds walking and 60 seconds resting. Log load per hand in kg. Skip if sole or ankle pain reaches 3/10, gait changes, or symptoms increase.",
+      null,
+      "TIMED"
+    ),
+  ],
+};
+
 const ONE_OFF_PLANS_BY_DATE: Record<string, { planId: string; day: DefaultWorkoutDay }> = {
+  [SATURDAY_JAN_2_2027_DATE]: {
+    planId: SATURDAY_JAN_2_2027_PLAN_ID,
+    day: SATURDAY_JAN_2_2027_CATCH_UP_PLAN,
+  },
   [SUNDAY_DEC_27_2026_DATE]: {
     planId: `one-off-plan:${SUNDAY_DEC_27_2026_DATE}`,
     day: {

@@ -184,7 +184,7 @@ export function MissedThisWeekCard({
             </h2>
             {calmRestDay ? (
               <p className="mt-1 text-caption text-secondary">
-                Sunday is Rest &amp; Recovery — Sauna Only. Nothing here is required; review or save for later without changing your weekly plan.
+                Sunday is a complete rest day (sleep &amp; stay home — no lifting, no sauna). Nothing here is required; review or save for later without changing your weekly plan.
               </p>
             ) : null}
           </div>

@@ -125,7 +125,7 @@ export function getTrainingDayLabel(
   const dayNum = getTrainingDayNumber(timestamp, userTimezone);
   if (dayNum === 5) return "Upper C";
   if (dayNum === 6) return "Saturday Weak-Point Pump";
-  return dayNum === null ? "Rest & Sauna" : `Day ${dayNum}`;
+  return dayNum === null ? "Complete Rest" : `Day ${dayNum}`;
 }
 
 export function isTrainingDay(date: Date, trainingDays: number[]): boolean {

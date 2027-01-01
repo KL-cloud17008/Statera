@@ -4,7 +4,6 @@ import { getLatestPainCheckIn } from "@/actions/pain";
 import { getWeeklyCatchUpReport, getWorkoutPlanDayStatuses } from "@/actions/workout";
 import { DashboardPageClient } from "@/components/dashboard/DashboardPageClient";
 import { DashboardQuickCheckIn } from "@/components/dashboard/DashboardQuickCheckIn";
-import { RestSaunaCheckInButton } from "@/components/workout/RestSaunaCheckInButton";
 import { WeeklyCatchUpBuilder } from "@/components/workout/WeeklyCatchUpBuilder";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/db";
@@ -44,7 +43,6 @@ export default async function DashboardPage() {
       })
     : null;
   const isRestDayToday = getPlanDayForDate(ledgerBrief.todayDate, trainingDayOfWeek) == null;
-  const saunaRecoveryLogged = todayMobilityLogs.some((log) => log.type === "POST_WORKOUT");
   const showSundayCatchUp = Boolean(
     trainingDayOfWeek === 0 &&
       isRestDayToday &&
@@ -72,11 +70,7 @@ export default async function DashboardPage() {
           </details>
         ) : null
       }
-      restCheckInSlot={
-        isRestDayToday && !hasOpenSession ? (
-          <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />
-        ) : null
-      }
+      restCheckInSlot={null}
       quickCheckInSlot={
         <DashboardQuickCheckIn
           todayDate={ledgerBrief.todayDate}

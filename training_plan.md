@@ -1,6 +1,6 @@
 # Athanor training programme
 
-Train **Monday through Saturday**. Allow 45–55 minutes on weekdays and 30–35 minutes for Saturday’s glutes, core and forearms. **Sunday** is a rest day with an optional sauna. The recurring plan lives in `src/lib/default-workout-plan.ts` (`six-day-mon-sat-v32`).
+Train **Monday through Saturday**. Allow 45–55 minutes on weekdays and 30–35 minutes for Saturday’s glutes, core and forearms. **Sunday** is a complete rest day — sleep and stay home (no lifting, no sauna). The recurring plan lives in `src/lib/default-workout-plan.ts` (`six-day-mon-sat-v32`).
 
 Opening compounds stay at 3 working sets. Use 4–6 reps on machine chest presses, wide-grip lat pulldown, T-bar row and Pendulum Squat. When short on time, choose Goblet Squat for 8–12 reps. Weekday accessories generally use 8–12 reps. Cable lateral raises use 10–12 per arm, rotary torso uses 10–12 per side and walking lunges use 6–10 steps per leg.
 
@@ -12,7 +12,7 @@ Opening compounds stay at 3 working sets. Use 4–6 reps on machine chest presse
 | Thursday | Upper B — Incline chest press, T-bar row, arms, side delts and abs | 24 | ~50–55 min |
 | Friday | Upper C — Chest, rear delts, glutes and carries | 18 | ~45–50 min |
 | Saturday | Saturday — Weak-point pump: glutes, abs and forearms | 18 | ~30–35 min |
-| Sunday | Rest & Recovery — Sauna Only (optional 15–20 min) | 0 | Rest |
+| Sunday | Complete Rest Day — Sleep & Stay Home (no lifting, no sauna) | 0 | Rest |
 
 The recurring week contains **124 mandatory working sets and carry rounds**.
 
@@ -72,9 +72,13 @@ Allow 30–35 minutes including setup and equipment changes. Complete three roun
 2. **Core** — Abdominal crunch machine / plate-weighted decline bench crunch · 3 × 10–15 (RPE 8) → Rotary torso machine · 3 × 10–12 per side (RPE 7).
 3. **Forearms and brachialis** — Reverse EZ-bar curl · 3 × 10–12 (RPE 7–8, keep wrists and elbows steady) → Hammer curl with rope or dumbbells · 3 × 10–12 (RPE 7–8, use a neutral grip and keep elbows at your sides).
 
-## Sunday — Rest & Recovery (Sauna Only)
+### Saturday 2 January 2027 only — Catch-up & weak-point pump
 
-Sunday normally has no lifting. A 15–20 minute sauna is optional. Rest days never count as missed workouts.
+The date-scoped one-off session in `src/lib/one-off-workout-plans.ts` (`one-off-plan:2027-01-02`) merges **19 remaining missed sets** from Mon 28 Dec – Fri 1 Jan (Wed: Pendulum/Goblet Squat 2, Seated Leg Curl 1, Glute Kickback 1, Hip Adduction 1, Hip Abduction 1; Thu: Incline Machine Chest Press 1, Abdominal Crunch 1, Rotary Torso 2; Fri: Seated Machine Chest Fly 3, Reverse Pec Deck 3, Kettlebell Farmer Walk 3) with the **18 standard Saturday Weak-Point Pump sets** into **13 deduplicated exercises (37 total mandatory sets)** ordered with heavier missed compounds first while fresh. Saturday 9 January 2027 returns automatically to the standard 18-set Saturday Weak-Point Pump.
+
+## Sunday — Complete Rest Day (No Lifting, No Sauna)
+
+Sunday is a complete rest day — sleep and stay home. Zero lifting and zero sauna. Rest days never count as missed workouts.
 
 ### Sunday 20 December 2026 only — Catch-up & weak points
 

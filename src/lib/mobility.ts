@@ -2313,26 +2313,26 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
   0: {
     dayOfWeek: 0,
     dayName: "Sunday",
-    trainingRole: "Rest & Recovery — Sauna Only",
-    sessionTitle: "Rest & Recovery — Sauna Only",
+    trainingRole: "Complete Rest Day — Sleep & Stay Home",
+    sessionTitle: "Complete Rest Day — Sleep & Stay Home",
     totalDuration: "0-8 min if stiff",
     todayPurpose:
-      "No lifting today. A 15–20 minute sauna is optional before work.",
+      "No lifting and no sauna today. Sleep in, stay home, and recover.",
     previousDayReason:
       "Rest after Saturday’s weak-point pump and before Monday’s Lower A session.",
     adaptationNote:
-      "Sauna and gentle mobility are optional. Skip both if you need the time to rest.",
-    completionSummary: "Rest is enough on a Sunday workday.",
+      "Complete passive recovery at home. Gentle mobility is optional — skip it if you want to stay home and rest.",
+    completionSummary: "Complete rest at home is enough on Sunday.",
     logType: "POST_WORKOUT",
     focus: [
-      { label: "Rest match", value: "Sauna only", note: "Zero lifting. Optional 15–20 min sauna only if time permits." },
+      { label: "Rest match", value: "Complete rest", note: "Zero lifting and zero sauna. Sleep and stay home." },
       { label: "Optional reset", value: "If helpful", note: "Use only if it improves foot, ankle, hip, or lower-back comfort." },
       { label: "Foot rule", value: "No step chasing", note: "Work steps count as load. Let foot comfort guide any extra walking." },
     ],
     blocks: [
       block({
         id: "sunday-rest-sauna-optional-reset",
-        title: "Rest & Sauna Optional Reset",
+        title: "Optional Gentle Reset (Home)",
         duration: "0-8 min if helpful",
         purpose: "Use only if it improves foot, ankle, hip, or lower-back comfort. Keep it gentle and do not train.",
         adaptationNote: RECOVERY_STOP_NOTE,
@@ -2380,7 +2380,7 @@ const MOBILITY_PROGRAMS: Record<number, MobilityDayProgram> = {
     focus: [
       { label: "Training match", value: "Glutes, abs & forearms", note: "Glute kickback and abduction, crunch and rotary torso, reverse EZ-bar curl and hammer curl." },
       { label: "Saturday session", value: "30–35 min", note: "Allow time for the regular session before work." },
-      { label: "Usual Sunday", value: "Rest & sauna", note: "Sauna is optional before Monday’s Lower A session." },
+      { label: "Usual Sunday", value: "Complete rest", note: "Sleep and stay home before Monday’s Lower A session." },
     ],
     blocks: [
       block({

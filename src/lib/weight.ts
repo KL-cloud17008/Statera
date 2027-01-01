@@ -32,6 +32,57 @@ export type ChartPoint = {
   avg7: number | null;
 };
 
+export type EnrichedChartPoint = ChartPoint & {
+  status: SerializedWeightEntry["status"] | null;
+  bodyFatPercent: number | null;
+  deltaVsAvg7: number | null;
+};
+
+export type WeightHistoryFilter = "all" | "fasting" | "new_lows" | "with_notes";
+
+export type WeightMonthGroup = {
+  monthKey: string;
+  monthLabel: string;
+  count: number;
+  averageWeight: number;
+  entries: SerializedWeightEntry[];
+};
+
+export type WeightRangeSummary = {
+  low30: number | null;
+  high30: number | null;
+  allTimeLow: number | null;
+  allTimeLowDate: string | null;
+};
+
+export type WeeklyConsistencySummary = {
+  loggedDays: number;
+  windowDays: number;
+};
+
+function round1(value: number) {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function sortEntriesChronological(entries: SerializedWeightEntry[]) {
+  return [...entries].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+function sortEntriesDescending(entries: SerializedWeightEntry[]) {
+  return [...entries].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      b.createdAt.localeCompare(a.createdAt) ||
+      b.id.localeCompare(a.id)
+  );
+}
+
 function formatDateISO(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -111,6 +162,44 @@ export function buildChartData(entries: SerializedWeightEntry[]): ChartPoint[] {
     weight: byDay.get(date) ?? null,
     avg7: average(getWindowValues(byDay, date, 7)),
   }));
+}
+
+export function buildEnrichedChartData(entries: SerializedWeightEntry[]): EnrichedChartPoint[] {
+  if (entries.length === 0) {
+    return [];
+  }
+
+  const base = buildChartData(entries);
+  const descending = sortEntriesDescending(entries);
+  const metaByDate = new Map<
+    string,
+    { status: SerializedWeightEntry["status"]; bodyFatPercent: number | null }
+  >();
+
+  for (const entry of descending) {
+    const existing = metaByDate.get(entry.date);
+    if (!existing) {
+      metaByDate.set(entry.date, {
+        status: entry.status,
+        bodyFatPercent: entry.bodyFatPercent,
+      });
+    } else if (existing.bodyFatPercent == null && entry.bodyFatPercent != null) {
+      existing.bodyFatPercent = entry.bodyFatPercent;
+    }
+  }
+
+  return base.map((point) => {
+    const meta = metaByDate.get(point.date);
+    const deltaVsAvg7 =
+      point.weight != null && point.avg7 != null ? round1(point.weight - point.avg7) : null;
+
+    return {
+      ...point,
+      status: meta?.status ?? null,
+      bodyFatPercent: meta?.bodyFatPercent ?? null,
+      deltaVsAvg7,
+    };
+  });
 }
 
 export function computeBMI(weightLbs: number | null, heightInches: number | null) {
@@ -295,4 +384,213 @@ export function parseCSVDate(mdy: string): string | null {
   }
 
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function getNewLowEntryIds(entries: SerializedWeightEntry[]): Set<string> {
+  const newLowIds = new Set<string>();
+  const chronological = sortEntriesChronological(entries);
+  let runningMin = Number.POSITIVE_INFINITY;
+
+  for (const entry of chronological) {
+    if (runningMin !== Number.POSITIVE_INFINITY && entry.weight < runningMin) {
+      newLowIds.add(entry.id);
+    }
+    runningMin = Math.min(runningMin, entry.weight);
+  }
+
+  return newLowIds;
+}
+
+export function computeEntryDeltas(entries: SerializedWeightEntry[]): Map<string, number | null> {
+  const deltas = new Map<string, number | null>();
+  const chronological = sortEntriesChronological(entries);
+
+  for (let index = 0; index < chronological.length; index += 1) {
+    const current = chronological[index];
+    if (index === 0) {
+      deltas.set(current.id, null);
+    } else {
+      const previous = chronological[index - 1];
+      deltas.set(current.id, round1(current.weight - previous.weight));
+    }
+  }
+
+  return deltas;
+}
+
+function formatMonthLabel(monthKey: string): string {
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number.parseInt(yearStr, 10);
+  const month = Number.parseInt(monthStr, 10);
+  if (Number.isNaN(year) || Number.isNaN(month) || month < 1 || month > 12) {
+    return monthKey;
+  }
+
+  return new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export function groupWeightEntriesByMonth(entries: SerializedWeightEntry[]): WeightMonthGroup[] {
+  if (entries.length === 0) {
+    return [];
+  }
+
+  const descending = sortEntriesDescending(entries);
+  const groups = new Map<string, SerializedWeightEntry[]>();
+
+  for (const entry of descending) {
+    const monthKey = entry.date.slice(0, 7);
+    const bucket = groups.get(monthKey) ?? [];
+    bucket.push(entry);
+    groups.set(monthKey, bucket);
+  }
+
+  return Array.from(groups.entries()).map(([monthKey, monthEntries]) => {
+    const sum = monthEntries.reduce((total, item) => total + item.weight, 0);
+    return {
+      monthKey,
+      monthLabel: formatMonthLabel(monthKey),
+      count: monthEntries.length,
+      averageWeight: round1(sum / monthEntries.length),
+      entries: monthEntries,
+    };
+  });
+}
+
+export function compute30DayRange(
+  entries: SerializedWeightEntry[],
+  referenceDate?: string
+): WeightRangeSummary {
+  if (entries.length === 0) {
+    return {
+      low30: null,
+      high30: null,
+      allTimeLow: null,
+      allTimeLowDate: null,
+    };
+  }
+
+  const chronological = sortEntriesChronological(entries);
+  const latestEntryDate = chronological[chronological.length - 1].date;
+  const anchorDate =
+    referenceDate && isValidISODateString(referenceDate) ? referenceDate : latestEntryDate;
+
+  let allTimeLow = Number.POSITIVE_INFINITY;
+  let allTimeLowDate: string | null = null;
+  let low30 = Number.POSITIVE_INFINITY;
+  let high30 = Number.NEGATIVE_INFINITY;
+
+  for (const entry of chronological) {
+    if (entry.weight < allTimeLow) {
+      allTimeLow = entry.weight;
+      allTimeLowDate = entry.date;
+    }
+
+    const daysAgo = diffDays(entry.date, anchorDate);
+    if (daysAgo >= 0 && daysAgo <= 29) {
+      if (entry.weight < low30) {
+        low30 = entry.weight;
+      }
+      if (entry.weight > high30) {
+        high30 = entry.weight;
+      }
+    }
+  }
+
+  return {
+    low30: Number.isFinite(low30) ? round1(low30) : null,
+    high30: Number.isFinite(high30) ? round1(high30) : null,
+    allTimeLow: Number.isFinite(allTimeLow) ? round1(allTimeLow) : null,
+    allTimeLowDate,
+  };
+}
+
+export function computeWeeklyConsistency(
+  entries: SerializedWeightEntry[],
+  todayDate?: string
+): WeeklyConsistencySummary {
+  const windowDays = 7;
+  if (entries.length === 0) {
+    return { loggedDays: 0, windowDays };
+  }
+
+  const chronological = sortEntriesChronological(entries);
+  const latestEntryDate = chronological[chronological.length - 1].date;
+  const anchorDate =
+    todayDate && isValidISODateString(todayDate) ? todayDate : latestEntryDate;
+
+  const distinctDays = new Set<string>();
+  for (const entry of entries) {
+    const daysAgo = diffDays(entry.date, anchorDate);
+    if (daysAgo >= 0 && daysAgo <= windowDays - 1) {
+      distinctDays.add(entry.date);
+    }
+  }
+
+  return {
+    loggedDays: distinctDays.size,
+    windowDays,
+  };
+}
+
+export function filterWeightHistory(
+  entries: SerializedWeightEntry[],
+  filter: WeightHistoryFilter,
+  newLowIds?: Set<string>
+): SerializedWeightEntry[] {
+  if (filter === "all") {
+    return [...entries];
+  }
+
+  if (filter === "fasting") {
+    return entries.filter((entry) => entry.status === "FASTING");
+  }
+
+  if (filter === "new_lows") {
+    const lows = newLowIds ?? getNewLowEntryIds(entries);
+    return entries.filter((entry) => lows.has(entry.id));
+  }
+
+  return entries.filter((entry) => Boolean(entry.notes?.trim()));
+}
+
+export function getBmiCategory(bmi: number | null): string | null {
+  if (bmi == null || !Number.isFinite(bmi)) {
+    return null;
+  }
+
+  if (bmi < 18.5) {
+    return "Underweight";
+  }
+  if (bmi < 25) {
+    return "Healthy";
+  }
+  if (bmi < 30) {
+    return "Overweight";
+  }
+  return "Obese";
+}
+
+export function computeWeeksRemaining(
+  currentWeight: number | null,
+  goalWeight: number | null,
+  weeklyRate: number | null
+): number | null {
+  if (currentWeight == null || goalWeight == null || weeklyRate == null || weeklyRate === 0) {
+    return null;
+  }
+
+  const remaining = goalWeight - currentWeight;
+  if ((remaining < 0 && weeklyRate >= 0) || (remaining > 0 && weeklyRate <= 0)) {
+    return null;
+  }
+
+  const weeks = remaining / weeklyRate;
+  if (!Number.isFinite(weeks) || weeks <= 0 || weeks > 260) {
+    return null;
+  }
+
+  return round1(weeks);
 }

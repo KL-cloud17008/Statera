@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, ChevronDown, ClipboardList, Flame, History } from "lucide-react";
+import { ArrowRight, BarChart3, ChevronDown, ClipboardList, History, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { LOWER_B_BACK_PAIN_READINESS_NOTE, getRestDayInfo } from "@/lib/default-workout-plan";
@@ -11,7 +11,6 @@ import { isOneOffRestDate } from "@/lib/one-off-workout-plans";
 import { SessionLogger } from "./SessionLogger";
 import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
-import { RestSaunaCheckInButton } from "./RestSaunaCheckInButton";
 import { MissedThisWeekCard } from "./MissedThisWeekCard";
 import { OfflineWorkoutControls } from "./OfflineWorkout";
 import { cn } from "@/lib/utils";
@@ -56,7 +55,6 @@ export function WorkoutPageClient({
   trainingDayOfWeek,
   todayBackPain = null,
   footPainGateActive = false,
-  saunaRecoveryLogged = false,
 }: {
   todayPlan: TodayPlan;
   activeSession: ActiveWorkout | null;
@@ -65,7 +63,6 @@ export function WorkoutPageClient({
   trainingDayOfWeek: number;
   todayBackPain?: number | null;
   footPainGateActive?: boolean;
-  saunaRecoveryLogged?: boolean;
 }) {
   const [sundayCatchUpOpen, setSundayCatchUpOpen] = useState(false);
   const replacementRest = !!catchUpReport && isOneOffRestDate(catchUpReport.todayDate);
@@ -198,14 +195,16 @@ export function WorkoutPageClient({
         </>
       ) : dayGuidance ? (
         <>
-          <section aria-label="Rest and recovery summary" className="session-banner rest-banner">
-            <p className="session-kicker"><Flame size={16} aria-hidden />Rest day</p>
+          <section aria-label="Complete rest day summary" className="session-banner rest-banner">
+            <p className="session-kicker"><Moon size={16} aria-hidden />Complete rest day</p>
             <h2>{dayGuidance.title}</h2>
             <p className="session-summary">{dayGuidance.description}</p>
             <div className="session-actions">
-              <RestSaunaCheckInButton initialLogged={saunaRecoveryLogged} />
               <Link href="/mobility#session" className="session-companion">
                 Gentle mobility <ArrowRight size={16} aria-hidden />
+              </Link>
+              <Link href="/workout/plan" className="session-companion">
+                Full plan <ArrowRight size={16} aria-hidden />
               </Link>
             </div>
           </section>

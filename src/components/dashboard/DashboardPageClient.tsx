@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Flame, Footprints } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Footprints, Moon } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
 import { SessionBanner } from "@/components/workout/SessionBanner";
 import { Button } from "@/components/ui/button";
@@ -128,10 +128,12 @@ export function DashboardPageClient({
               <Link href="/workout/plan" className="session-companion">Full plan <ArrowUpRight size={16} aria-hidden /></Link>
             </SessionBanner>
           ) : (
-            <section className="session-banner rest-banner" aria-label="Rest day">
-              <p className="session-kicker">Rest day</p>
-              <h2 title={restInfo?.title}>{restInfo?.title.split(" — ")[0]}</h2>
-              <p className="session-summary">{restInfo?.description}</p>
+            <section className="session-banner rest-banner" aria-label="Complete rest day">
+              <p className="session-kicker">Complete rest</p>
+              <h2 title={restInfo?.title}>{restInfo?.title.split(" — ")[0] ?? "Complete Rest Day"}</h2>
+              <p className="session-summary">
+                Sleep &amp; stay home · {restInfo?.description ?? "No lifting and no sauna today."}
+              </p>
               <div className="session-actions">
                 {restCheckInSlot}
                 <Link className="session-companion" href="/workout/plan">Full plan <ArrowUpRight size={16} aria-hidden /></Link>
@@ -180,7 +182,7 @@ export function DashboardPageClient({
                 const stateDetail =
                   state === "Rest"
                     ? dayNum === 0
-                      ? "Rest & Sauna"
+                      ? "Complete rest"
                       : "Rest"
                     : fractionText && (state === "Partial" || state === "Done" || state === "Missed")
                       ? `${state} (${fractionText})`
@@ -207,7 +209,7 @@ export function DashboardPageClient({
                       ) : state === "Missed" ? (
                         <span className="week-state-missed" />
                       ) : state === "Rest" ? (
-                        dayNum === 0 ? <Flame size={12} strokeWidth={2.2} /> : <span>Rest</span>
+                        dayNum === 0 ? <Moon size={12} strokeWidth={2.2} /> : <span>Rest</span>
                       ) : state === "Planned" ? (
                         <span className="week-state-planned" />
                       ) : (
