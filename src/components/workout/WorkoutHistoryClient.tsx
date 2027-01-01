@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Figure, PageTitle, Section } from "@/components/ui/ledger";
 import { formatWorkoutVolume } from "@/lib/units";
 import { cn } from "@/lib/utils";
-import { buildWorkoutCalendar } from "@/lib/workout-stats";
+import { buildWorkoutCalendar, type SessionCompletionStatus } from "@/lib/workout-stats";
 
 type HistorySession = {
   id: string;
   trainingDate: string;
   label: string;
   setCount: number;
+  plannedSets: number | null;
+  loggedWorkingSets: number;
+  missedSets: number;
+  completionStatus: SessionCompletionStatus;
+  completionLabel: string;
   volume: number;
   durationMinutes: number | null;
   prCount: number;
@@ -162,8 +167,28 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                         </Link>
                       </Button>
                     </div>
+                    <div className="history-completion-row">
+                      <span
+                        className="completion-badge"
+                        data-status={session.completionStatus}
+                      >
+                        {session.completionStatus === "complete" ? (
+                          <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
+                        ) : session.completionStatus === "partial" ? (
+                          <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+                        ) : null}
+                        <span>{session.completionLabel}</span>
+                      </span>
+                    </div>
                     <dl className="grid grid-cols-4 gap-2">
-                      <Figure label="Sets" value={session.setCount} />
+                      <Figure
+                        label="Sets"
+                        value={
+                          session.plannedSets != null
+                            ? `${session.loggedWorkingSets}/${session.plannedSets}`
+                            : session.setCount
+                        }
+                      />
                       <Figure label="Volume" value={formatWorkoutVolume(session.volume)} />
                       <Figure label="Duration" value={session.durationMinutes != null ? `${session.durationMinutes}m` : "--"} />
                       <Figure label="PRs" value={session.prCount} tone={session.prCount > 0 ? "accent" : "primary"} />

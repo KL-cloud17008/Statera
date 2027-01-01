@@ -14,8 +14,9 @@ import {
 } from "@/actions/workout";
 import { WorkoutPageClient } from "@/components/workout/WorkoutPageClient";
 import { isCurrentPlanBackedWorkoutSession } from "@/lib/workout-session-state";
-import { isAtHomePrimerExerciseName, isLoggableTrainingExercise, KETTLEBELL_FLOWS } from "@/lib/training-session";
+import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise, KETTLEBELL_FLOWS } from "@/lib/training-session";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
+import { previousPerformanceIdentity } from "@/lib/workout-prescription";
 
 export const metadata: Metadata = {
   title: "Training | Athanor",
@@ -63,7 +64,7 @@ export default async function WorkoutPage() {
   if (openSession) {
     const meta = parseWorkoutSessionMeta(openSession.notes);
     const loadUnit = getWorkoutSessionLoadUnit(openSession.notes);
-    const exercises = (
+    const baseExercises = (
       openSession.workoutPlan?.exercises ??
       meta?.exercises?.map((exercise, index) => ({
         id: `${exercise.exerciseId}-${index}`,
@@ -83,12 +84,51 @@ export default async function WorkoutPage() {
       openSession.sets.some((set) => set.exerciseName === exercise.exerciseName)
     );
 
-    const previousSets = openSession.workoutPlanId
+    const baseExerciseNames = new Set(
+      baseExercises.map((exercise) => exercise.exerciseName.trim().toLowerCase())
+    );
+    const addedExercises = (meta?.addedExercises ?? [])
+      .filter((exercise) => !baseExerciseNames.has(exercise.name.trim().toLowerCase()))
+      .map((exercise, index) => ({
+        id: exercise.exerciseId || `catchup-added-${index}`,
+        exerciseName: exercise.name,
+        sets: exercise.sets,
+        reps: exercise.reps,
+        tempo: null,
+        restSeconds: exercise.restSeconds,
+        targetRPE: null,
+        cues: exercise.notes ?? null,
+        supersetGroup: exercise.supersetGroup ?? null,
+        exerciseType: isContinuousTrainingExercise(exercise.name) ? "TIMED" : "ACCESSORY",
+      }))
+      .filter(isLoggableTrainingExercise);
+
+    const exercises = [...baseExercises, ...addedExercises];
+
+    let previousSets = openSession.workoutPlanId
       ? await getPreviousSessionSets(user.id, openSession.workoutPlanId)
       : await getPreviousSetsForExercises(
           user.id,
           exercises.map((ex) => ex.exerciseName)
         );
+
+    if (openSession.workoutPlanId && addedExercises.length > 0) {
+      const addedPrevSets = await getPreviousSetsForExercises(
+        user.id,
+        addedExercises.map((ex) => ex.exerciseName)
+      );
+      if (addedPrevSets.length > 0) {
+        const seenPrev = new Set(
+          previousSets.map((set) => `${previousPerformanceIdentity(set.exerciseName)}:${set.setNumber}`)
+        );
+        previousSets = [
+          ...previousSets,
+          ...addedPrevSets.filter(
+            (set) => !seenPrev.has(`${previousPerformanceIdentity(set.exerciseName)}:${set.setNumber}`)
+          ),
+        ];
+      }
+    }
 
     activeSession = {
       id: openSession.id,

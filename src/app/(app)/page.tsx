@@ -63,6 +63,7 @@ export default async function DashboardPage() {
       painCheckIn={painCheckIn}
       ledgerBrief={ledgerBrief}
       weekDayStatuses={catchUpReport?.dayBreakdown ?? null}
+      missedSetsThisWeek={catchUpReport?.totalDeficitSets ?? 0}
       catchUpSlot={
         showSundayCatchUp && catchUpReport ? (
           <details className="mt-3">

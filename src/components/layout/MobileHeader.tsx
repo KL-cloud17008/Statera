@@ -14,7 +14,13 @@ import { cn } from "@/lib/utils";
 import { routeTone } from "@/lib/presentation";
 import { bindOfflineWorkoutAccount } from "@/lib/offline-workout";
 
-export function MobileHeader({ openSession = null }: { openSession?: OpenSessionIndicator }) {
+export function MobileHeader({
+  openSession = null,
+  missedSetsThisWeek = 0,
+}: {
+  openSession?: OpenSessionIndicator;
+  missedSetsThisWeek?: number;
+}) {
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const activeItem = currentNavItem(pathname);
@@ -94,6 +100,23 @@ export function MobileHeader({ openSession = null }: { openSession?: OpenSession
                       <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-accent">
                         Resume workout <ArrowRight className="size-3" aria-hidden />
                       </p>
+                    </Link>
+                  </SheetClose>
+                </div>
+              ) : null}
+
+              {missedSetsThisWeek > 0 ? (
+                <div className="border-b border-rule px-3 py-2.5">
+                  <SheetClose asChild>
+                    <Link
+                      href="/workout#missed-this-week"
+                      className="missed-shortcut flex min-h-touch items-center justify-between gap-2 rounded-control border px-3 py-2 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="missed-dot size-2 shrink-0 rounded-full" aria-hidden />
+                        <span className="truncate tabular-nums">Missed this week ({missedSetsThisWeek})</span>
+                      </span>
+                      <ArrowRight className="size-3.5 shrink-0" aria-hidden />
                     </Link>
                   </SheetClose>
                 </div>

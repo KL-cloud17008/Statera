@@ -212,6 +212,48 @@ html.dark body:has(.login-screen)::before { opacity: .56; }
 .history-index > :is(span,time) { display: flex; align-items: center; gap: 8px; padding: 5px 6px; background: var(--surface-sunken); }
 .history-index time { font-size: .75rem; color: var(--text-secondary); }
 .history-index .session-label { font-size: .875rem; font-weight: 540; overflow-wrap: anywhere; }
+.history-completion-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.completion-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: .75rem;
+  font-weight: 550;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.completion-badge[data-status="complete"] {
+  border-color: rgb(5 150 105 / 0.28);
+  background: rgb(16 185 129 / 0.1);
+  color: #065f46;
+}
+html.dark .completion-badge[data-status="complete"] {
+  border-color: rgb(52 211 153 / 0.34);
+  background: rgb(52 211 153 / 0.15);
+  color: #a7f3d0;
+}
+.completion-badge[data-status="partial"] {
+  border-color: rgb(217 119 6 / 0.32);
+  background: rgb(245 158 11 / 0.12);
+  color: #78350f;
+}
+html.dark .completion-badge[data-status="partial"] {
+  border-color: rgb(251 191 36 / 0.36);
+  background: rgb(251 191 36 / 0.15);
+  color: #fde68a;
+}
 .history-session { padding-block: 8px 0; }
 .history-session dl { margin: 6px 0 0; }
 .history-session .metric-figure .num { font-size: .875rem; }

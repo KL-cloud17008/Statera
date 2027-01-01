@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  addCatchUpExercisesToOpenSession,
   completeSession,
   discardWorkoutSession,
   logSet,
@@ -111,6 +113,11 @@ import {
 import { forgetOfflineWorkout, rememberOfflineSets } from "@/lib/offline-workout";
 import { mergeSavedSessionExercises } from "@/lib/workout-session-exercises";
 import { getIntroductorySets, formatSetPrescription, previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
+import {
+  buildCatchUpExercisesForActiveSession,
+  type CatchUpDeficitExercise,
+  type WeeklyCatchUpReport,
+} from "@/lib/weekly-catch-up";
 import { cn } from "@/lib/utils";
 
 type SessionSet = SavedEntry & { exerciseName: string; setNumber: number };
@@ -127,6 +134,7 @@ export function SessionLogger({
   existingSets,
   previousSets,
   initialFlexibility = null,
+  catchUpReport = null,
   startTime,
   trainingDate,
   isStale,
@@ -142,6 +150,7 @@ export function SessionLogger({
   existingSets: SessionSet[];
   previousSets: PrevSet[];
   initialFlexibility?: LocalSessionFlexibilityState | null;
+  catchUpReport?: WeeklyCatchUpReport | null;
   startTime: string;
   trainingDate: string;
   isStale: boolean;
@@ -165,6 +174,18 @@ export function SessionLogger({
     setPreviousExistingSets(existingSets);
     setLoggedSets(existingSets);
   }
+  const [sessionAddedExercises, setSessionAddedExercises] = useState<PlanExercise[]>([]);
+  const [previousExercisesProp, setPreviousExercisesProp] = useState(exercises);
+  if (previousExercisesProp !== exercises) {
+    setPreviousExercisesProp(exercises);
+    const serverNames = new Set(exercises.map((ex) => ex.exerciseName.trim().toLowerCase()));
+    setSessionAddedExercises((curr) =>
+      curr.filter((ex) => !serverNames.has(ex.exerciseName.trim().toLowerCase()))
+    );
+  }
+  const [catchUpMerged, setCatchUpMerged] = useState(false);
+  const [addingCatchUp, setAddingCatchUp] = useState(false);
+  const [showCatchUpPreview, setShowCatchUpPreview] = useState(false);
   const [selected, setSelected] = useState<Target | null>(null);
   const [editing, setEditing] = useState<SessionSet | null>(null);
   const editOpener = useRef<HTMLElement | null>(null);
@@ -243,11 +264,20 @@ export function SessionLogger({
     () => false
   );
 
+  const combinedExercises = useMemo(() => {
+    if (sessionAddedExercises.length === 0) return exercises;
+    const existingNames = new Set(exercises.map((ex) => ex.exerciseName.trim().toLowerCase()));
+    const pendingLocal = sessionAddedExercises.filter(
+      (ex) => !existingNames.has(ex.exerciseName.trim().toLowerCase())
+    );
+    return pendingLocal.length > 0 ? [...exercises, ...pendingLocal] : exercises;
+  }, [exercises, sessionAddedExercises]);
+
   const loggableExercises = useMemo(() => {
     const gated = ({ exerciseName }: PlanExercise) =>
       (backPainGateActive && isBackPainGatedExercise(exerciseName)) ||
       (footPainGateActive && isFootPainGatedExercise(exerciseName));
-    const planned = exercises
+    const planned = combinedExercises
       .filter(isLoggableTrainingExercise)
       .filter((exercise) => !gated(exercise))
       .map((exercise) => ({
@@ -270,7 +300,70 @@ export function SessionLogger({
             }
           : exercise
     ) as PlanExercise[];
-  }, [exercises, targetConfirmed, loggedSets, sessionId, draftsRaw, backPainGateActive, footPainGateActive, flexibility]);
+  }, [combinedExercises, targetConfirmed, loggedSets, sessionId, draftsRaw, backPainGateActive, footPainGateActive, flexibility]);
+
+  const remainingCatchUpDeficits = useMemo<CatchUpDeficitExercise[]>(() => {
+    if (!catchUpReport || catchUpReport.deficitExercises.length === 0) return [];
+    const reverseSwapMap = new Map<string, string>();
+    for (const swap of flexibility.swaps) {
+      reverseSwapMap.set(previousPerformanceIdentity(swap.swappedExerciseName), swap.originalExerciseName);
+    }
+
+    const result: CatchUpDeficitExercise[] = [];
+    for (const item of catchUpReport.deficitExercises) {
+      if (
+        (backPainGateActive && isBackPainGatedExercise(item.exerciseName)) ||
+        (footPainGateActive && isFootPainGatedExercise(item.exerciseName))
+      ) {
+        continue;
+      }
+      const aliases = new Set<string>([
+        item.canonicalName,
+        previousPerformanceIdentity(item.exerciseName),
+        ...previousPerformanceAliases(item.exerciseName),
+      ]);
+      const loggedInOpenSession = loggedSets.filter((set) => {
+        const rawId = previousPerformanceIdentity(set.exerciseName);
+        const original = reverseSwapMap.get(rawId) ?? set.exerciseName;
+        return aliases.has(rawId) || aliases.has(previousPerformanceIdentity(original));
+      }).length;
+      const alreadyAddedInSession = combinedExercises
+        .filter(
+          (ex) =>
+            ex.id.startsWith("catchup-") &&
+            previousPerformanceAliases(ex.exerciseName).some((alias) => aliases.has(alias))
+        )
+        .reduce((sum, ex) => sum + ex.sets, 0);
+      const extraSetsInSession = Object.entries(flexibility.extraSets).reduce((sum, [name, count]) => {
+        if (count > 0 && previousPerformanceAliases(name).some((alias) => aliases.has(alias))) {
+          return sum + count;
+        }
+        return sum;
+      }, 0);
+
+      const basePlannedInOpenSession = combinedExercises
+        .filter(
+          (ex) =>
+            !ex.id.startsWith("catchup-") &&
+            previousPerformanceAliases(ex.exerciseName).some((alias) => aliases.has(alias))
+        )
+        .reduce((sum, ex) => sum + ex.sets, 0);
+      const loggedBeyondBase = Math.max(0, loggedInOpenSession - basePlannedInOpenSession);
+
+      const covered = Math.max(loggedBeyondBase, alreadyAddedInSession + extraSetsInSession);
+      const liveRemaining = Math.max(0, item.remainingSets - covered);
+      if (liveRemaining > 0) {
+        result.push({ ...item, remainingSets: liveRemaining });
+      }
+    }
+    return result;
+  }, [catchUpReport, flexibility.swaps, flexibility.extraSets, loggedSets, combinedExercises, backPainGateActive, footPainGateActive]);
+
+  const catchUpMergePreview = useMemo(() => {
+    if (offlineMode || catchUpMerged || remainingCatchUpDeficits.length === 0) return null;
+    const merge = buildCatchUpExercisesForActiveSession(loggableExercises, remainingCatchUpDeficits);
+    return merge.addedSetCount > 0 ? merge : null;
+  }, [offlineMode, catchUpMerged, remainingCatchUpDeficits, loggableExercises]);
 
   const hasIntro = exercises.some((exercise) => getIntroductorySets(exercise) < exercise.sets);
   const activeLoggableExercises = useMemo(
@@ -585,6 +678,79 @@ export function SessionLogger({
 
   function persistLocalFlexibility(next: LocalSessionFlexibilityState) {
     writeWorkoutStorage(flexKey, JSON.stringify(next));
+  }
+
+  async function handleAddMissedSetsToSession() {
+    if (!catchUpMergePreview || addingCatchUp || controlsBusy || offlineMode || !online) return;
+    const merge = buildCatchUpExercisesForActiveSession(loggableExercises, remainingCatchUpDeficits);
+    if (merge.addedSetCount <= 0) return;
+
+    const clampedExtraSets: Record<string, number> = {};
+    for (const [name, delta] of Object.entries(merge.extraSetsByExercise)) {
+      const clamped = Math.min(20, Math.max(0, Math.trunc(delta)));
+      if (clamped > 0) clampedExtraSets[name] = clamped;
+    }
+    const clampedAppended = merge.appendedExercises.slice(0, 25);
+    const newPlanExercises: PlanExercise[] = merge.mergedExercises
+      .slice(loggableExercises.length)
+      .slice(0, 25);
+
+    const prevAdded = sessionAddedExercises;
+    const prevFlexRaw = readWorkoutStorage(flexKey);
+
+    if (Object.keys(clampedExtraSets).length > 0) {
+      const nextExtraSets = { ...flexibility.extraSets };
+      for (const [name, delta] of Object.entries(clampedExtraSets)) {
+        nextExtraSets[name] = Math.min(20, (nextExtraSets[name] ?? 0) + delta);
+      }
+      persistLocalFlexibility({ ...flexibility, extraSets: nextExtraSets });
+    }
+    if (newPlanExercises.length > 0) {
+      setSessionAddedExercises((curr) => {
+        const existingNames = new Set([
+          ...exercises.map((ex) => ex.exerciseName.trim().toLowerCase()),
+          ...curr.map((ex) => ex.exerciseName.trim().toLowerCase()),
+        ]);
+        const unique = newPlanExercises.filter(
+          (ex) => !existingNames.has(ex.exerciseName.trim().toLowerCase())
+        );
+        return unique.length > 0 ? [...curr, ...unique] : curr;
+      });
+    }
+    setCatchUpMerged(true);
+    setShowCatchUpPreview(false);
+    setAddingCatchUp(true);
+
+    try {
+      const form = new FormData();
+      form.set("sessionId", sessionId);
+      form.set("extraSetsByExercise", JSON.stringify(clampedExtraSets));
+      form.set("appendedExercises", JSON.stringify(clampedAppended));
+      const res = await addCatchUpExercisesToOpenSession(form);
+      if (res.error) {
+        throw new Error(res.error);
+      }
+      const parts: string[] = [];
+      if (merge.combinedCount > 0) parts.push(`${merge.combinedCount} combined`);
+      if (merge.appendedCount > 0) parts.push(`${merge.appendedCount} added`);
+      const detail = parts.length > 0 ? ` (${parts.join(", ")})` : "";
+      const totalAdded = res.addedSetCount ?? merge.addedSetCount;
+      toast.success(
+        `Added ${totalAdded} missed ${totalAdded === 1 ? "set" : "sets"} to this session${detail}`
+      );
+      router.refresh();
+    } catch (cause) {
+      setSessionAddedExercises(prevAdded);
+      writeWorkoutStorage(flexKey, prevFlexRaw);
+      setCatchUpMerged(false);
+      toast.error(
+        cause instanceof Error
+          ? cause.message
+          : "Could not add missed sets. Check your connection and retry."
+      );
+    } finally {
+      setAddingCatchUp(false);
+    }
   }
 
   async function handleSwapExercise(nextExerciseName: string) {
@@ -1054,6 +1220,63 @@ export function SessionLogger({
           </div>
         </div>
         <Progress value={progressPercent} aria-label="Session progress" />
+        {catchUpMergePreview ? (
+          <div id="missed-this-week" className="mt-2.5 flex scroll-mt-20 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={addingCatchUp || controlsBusy || !online}
+                onClick={() => void handleAddMissedSetsToSession()}
+                className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-pill border border-amber-600/35 bg-amber-500/12 px-3.5 py-2 text-left text-caption font-semibold text-amber-900 transition-colors hover:bg-amber-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-200"
+              >
+                {addingCatchUp ? (
+                  <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+                ) : (
+                  <Plus className="size-3.5 shrink-0" aria-hidden />
+                )}
+                <span className="break-words tabular-nums">
+                  Add {catchUpMergePreview.addedSetCount} missed{" "}
+                  {catchUpMergePreview.addedSetCount === 1 ? "set" : "sets"} from this week
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-expanded={showCatchUpPreview}
+                onClick={() => setShowCatchUpPreview((curr) => !curr)}
+                className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 py-1.5 text-caption font-medium text-secondary hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                <span>{showCatchUpPreview ? "Hide list" : "Preview"}</span>
+                <ChevronDown
+                  className={cn("size-3.5 transition-transform", showCatchUpPreview && "rotate-180")}
+                  aria-hidden
+                />
+              </button>
+            </div>
+
+            {showCatchUpPreview ? (
+              <div className="rounded-control border border-rule bg-sunken/70 px-3 py-2.5 text-caption">
+                <ul className="space-y-1.5" aria-label="Catch-up sets to merge into this session">
+                  {Object.entries(catchUpMergePreview.extraSetsByExercise).map(([name, delta]) => (
+                    <li key={`combine-${name}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 break-words font-medium text-primary">{name}</span>
+                      <span className="tabular-nums text-amber-900 dark:text-amber-300">
+                        +{delta} {delta === 1 ? "set" : "sets"} combined
+                      </span>
+                    </li>
+                  ))}
+                  {catchUpMergePreview.appendedExercises.map((ex) => (
+                    <li key={`append-${ex.exerciseId}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 break-words font-medium text-primary">{ex.name}</span>
+                      <span className="tabular-nums text-secondary">
+                        {ex.sets} {ex.sets === 1 ? "set" : "sets"} · appended
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {showShortcuts ? (
           <div className="hidden flex-wrap gap-x-5 gap-y-1.5 rounded-control border border-rule bg-sunken/70 px-3 py-2 text-caption text-secondary md:flex">
             <span><kbd className="rounded border border-rule bg-raised px-1 font-mono text-[11px]">Enter</kbd> Advance / save set</span>

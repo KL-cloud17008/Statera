@@ -3,7 +3,7 @@ import { getRecentSessions } from "@/actions/workout";
 import { WorkoutHistoryClient } from "@/components/workout/WorkoutHistoryClient";
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getWorkoutSessionLoadUnit } from "@/lib/workout-session-meta";
-import { calculateSessionVolume, calculateSetVolume, getSessionLabel } from "@/lib/workout-stats";
+import { calculateSessionVolume, calculateSetVolume, classifySessionCompletion, getSessionLabel } from "@/lib/workout-stats";
 import { workoutLoadToKg } from "@/lib/units";
 
 export const metadata: Metadata = {
@@ -37,11 +37,18 @@ export default async function WorkoutHistoryPage() {
       });
     }
 
+    const completion = classifySessionCompletion(session);
+
     return {
       id: session.id,
       trainingDate: session.trainingDate.toISOString().split("T")[0],
       label: getSessionLabel(session),
       setCount: session.sets.length,
+      plannedSets: completion.plannedSets,
+      loggedWorkingSets: completion.loggedSets,
+      missedSets: completion.missedSets,
+      completionStatus: completion.status,
+      completionLabel: completion.label,
       volume: calculateSessionVolume(session.sets, loadUnit),
       durationMinutes:
         session.startTime && session.endTime

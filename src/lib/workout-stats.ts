@@ -1,3 +1,13 @@
+import {
+  DEFAULT_WORKOUT_PLAN,
+  isOptionalPlanExercise,
+  isSaturdayPumpFromLegacySunday,
+} from "@/lib/default-workout-plan";
+import {
+  isAtHomePrimerExerciseName,
+  isContinuousTrainingExercise,
+  isLoggableTrainingExercise,
+} from "@/lib/training-session";
 import { parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
 import { WORKOUT_LOAD_UNIT, workoutLoadToKg, type WorkoutLoadUnit } from "@/lib/units";
 
@@ -15,6 +25,122 @@ type SessionLike = {
   workoutPlan?: { sessionName: string } | null;
   sets: SessionSetLike[];
 };
+
+export type SessionCompletionStatus = "complete" | "partial" | "custom";
+
+export type SessionCompletionSummary = {
+  loggedSets: number;
+  plannedSets: number | null;
+  missedSets: number;
+  status: SessionCompletionStatus;
+  label: string;
+};
+
+export type SessionCompletionInput = {
+  trainingDate: Date | string;
+  notes: string | null;
+  workoutPlan?: {
+    dayOfWeek?: number;
+    sessionName?: string;
+    exercises?: Array<{
+      exerciseName: string;
+      sets: number;
+      cues?: string | null;
+      optional?: boolean;
+    }>;
+  } | null;
+  sets: Array<{
+    exerciseName: string;
+    setNumber?: number;
+  }>;
+};
+
+export function classifySessionCompletion(session: SessionCompletionInput): SessionCompletionSummary {
+  const loggedSets = session.sets.filter(
+    (set) =>
+      !isAtHomePrimerExerciseName(set.exerciseName) &&
+      !isContinuousTrainingExercise(set.exerciseName)
+  ).length;
+
+  const meta = parseWorkoutSessionMeta(session.notes);
+  let plannedSets: number | null = null;
+
+  if (Array.isArray(session.workoutPlan?.exercises) && session.workoutPlan.exercises.length > 0) {
+    plannedSets = session.workoutPlan.exercises
+      .filter(
+        (ex) =>
+          isLoggableTrainingExercise(ex) &&
+          !isContinuousTrainingExercise(ex.exerciseName) &&
+          !isOptionalPlanExercise(ex)
+      )
+      .reduce((sum, ex) => sum + ex.sets, 0);
+  } else if (meta?.exercises && meta.exercises.length > 0) {
+    plannedSets = meta.exercises
+      .filter(
+        (ex) =>
+          !isAtHomePrimerExerciseName(ex.name) &&
+          !isContinuousTrainingExercise(ex.name)
+      )
+      .reduce((sum, ex) => sum + ex.sets, 0);
+  } else if (meta?.source === "plan" || session.workoutPlan != null) {
+    const rawDay = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
+    const trainingDateObj =
+      session.trainingDate instanceof Date
+        ? session.trainingDate
+        : new Date(`${session.trainingDate.slice(0, 10)}T00:00:00Z`);
+    const resolvedDay =
+      rawDay != null &&
+      isSaturdayPumpFromLegacySunday(
+        rawDay,
+        session.workoutPlan?.sessionName ?? meta?.label,
+        trainingDateObj
+      )
+        ? 6
+        : rawDay;
+    const planDay =
+      resolvedDay != null
+        ? DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === resolvedDay) ?? null
+        : null;
+    if (planDay) {
+      plannedSets = planDay.exercises
+        .filter(
+          (ex) =>
+            isLoggableTrainingExercise(ex) &&
+            !isContinuousTrainingExercise(ex.exerciseName) &&
+            !isOptionalPlanExercise(ex)
+        )
+        .reduce((sum, ex) => sum + ex.sets, 0);
+    }
+  }
+
+  if (plannedSets != null && plannedSets > 0) {
+    if (loggedSets >= plannedSets) {
+      return {
+        loggedSets,
+        plannedSets,
+        missedSets: 0,
+        status: "complete",
+        label: `${loggedSets}/${plannedSets} · Complete`,
+      };
+    }
+    const missedSets = plannedSets - loggedSets;
+    return {
+      loggedSets,
+      plannedSets,
+      missedSets,
+      status: "partial",
+      label: `${loggedSets}/${plannedSets} · ${missedSets} missed`,
+    };
+  }
+
+  return {
+    loggedSets,
+    plannedSets: null,
+    missedSets: 0,
+    status: "custom",
+    label: `${loggedSets} ${loggedSets === 1 ? "set" : "sets"}`,
+  };
+}
 
 export function calculateSetVolume(
   weightUsed: number | null,

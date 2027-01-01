@@ -12,7 +12,7 @@ import { Figure, Num, PageTitle, Row, Rows, Section, Sub } from "@/components/ui
 import { getExerciseSetupNoteFromRaw, readSetupNotesSnapshot } from "@/lib/workout-convenience";
 import { subscribeWorkoutStorage } from "@/lib/workout-entry-state";
 import { SKIP_REASON_LABELS, type SkipReasonCode } from "@/lib/workout-flexibility";
-import type { TrainingAnalyticsReport } from "@/lib/training-analytics";
+import type { SkippedExerciseScope, TrainingAnalyticsReport } from "@/lib/training-analytics";
 import { formatWorkoutLoad } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ const WEEK_COLS_MD = "minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) minmax(0,1fr
 const MUSCLE_COLS = "minmax(0,1.3fr) auto auto";
 const DAY_COLS = "minmax(0,1.4fr) auto auto";
 const SKIP_COLS = "minmax(0,1.5fr) auto auto";
+const SKIP_WEEK_COLS = "minmax(0,1.5fr) auto auto";
 
 // Legacy loads converted from lb can carry many decimal places in the report.
 function displayBestSet(label: string) {
@@ -30,6 +31,9 @@ function displayBestSet(label: string) {
 
 export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsReport }) {
   const [activeTab, setActiveTab] = useState<"overview" | "prs">("overview");
+  const [skippedScope, setSkippedScope] = useState<SkippedExerciseScope>(() =>
+    report.thisWeekSkippedExercises.length > 0 ? "this-week" : "multi-week"
+  );
   const [prSearch, setPrSearch] = useState("");
   const [selectedMuscle, setSelectedMuscle] = useState<string>("All");
   const setupNotesRaw = useSyncExternalStore(subscribeWorkoutStorage, readSetupNotesSnapshot, () => "{}");
@@ -417,9 +421,113 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         title="Skipped & truncated exercise detector"
         action={<Link href="/mobility#pain-check-in" className="text-caption text-accent hover:underline">Pain check-in →</Link>}
       >
-        {report.skippedExercises.length === 0 ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Skipped exercise timeframe"
+            className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-control border border-rule bg-sunken p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={skippedScope === "this-week"}
+              onClick={() => setSkippedScope("this-week")}
+              className={cn(
+                "inline-flex min-h-touch items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                skippedScope === "this-week"
+                  ? "bg-ink text-on-ink"
+                  : "text-secondary hover:text-primary"
+              )}
+            >
+              <span>This week</span>
+              {report.thisWeekSkippedExercises.length > 0 ? (
+                <span
+                  data-active={skippedScope === "this-week" ? "true" : "false"}
+                  className="skipped-count-pill"
+                >
+                  {report.thisWeekSkippedExercises.length}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              aria-pressed={skippedScope === "multi-week"}
+              onClick={() => setSkippedScope("multi-week")}
+              className={cn(
+                "inline-flex min-h-touch items-center justify-center rounded-md px-2.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                skippedScope === "multi-week"
+                  ? "bg-ink text-on-ink"
+                  : "text-secondary hover:text-primary"
+              )}
+            >
+              Multi-week (6 wks)
+            </button>
+          </div>
+
+          {skippedScope === "this-week" && report.thisWeekSkippedExercises.length > 0 ? (
+            <Link
+              href="/workout#missed-this-week"
+              className="inline-flex min-h-touch items-center gap-1 text-caption font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              Catch up on Training →
+            </Link>
+          ) : null}
+        </div>
+
+        {skippedScope === "this-week" ? (
+          report.thisWeekSkippedExercises.length === 0 ? (
+            <div className="flex items-center gap-2.5 rounded-control border border-rule bg-raised p-4 text-row text-secondary">
+              <CheckCircle2 className="status-icon-complete size-4 shrink-0" aria-hidden />
+              <span>No missed or partial sets detected so far this week.</span>
+            </div>
+          ) : (
+            <Rows
+              columns={SKIP_WEEK_COLS}
+              head={
+                <>
+                  <span>Movement</span>
+                  <span className="text-right">Logged</span>
+                  <span className="text-right">Missed</span>
+                </>
+              }
+            >
+              {report.thisWeekSkippedExercises.map((item) => (
+                <Row key={item.exerciseName} columns={SKIP_WEEK_COLS}>
+                  <div className="min-w-0">
+                    <span className="block break-words font-medium text-primary">{item.exerciseName}</span>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="num text-caption text-tertiary">
+                        {item.loggedSetsCount}/{item.plannedSetsCount} logged · {item.missedSetsCount}{" "}
+                        {item.missedSetsCount === 1 ? "set" : "sets"} missed
+                      </span>
+                      {item.sourceDays.map((day) => (
+                        <Badge key={`${item.exerciseName}-${day}`} variant="secondary" className="px-1.5 py-0 text-xs">
+                          {day}
+                        </Badge>
+                      ))}
+                      {item.painCorrelatedCount > 0 ? (
+                        <Badge variant="ember">
+                          <AlertTriangle className="size-3" aria-hidden />
+                          {item.painCorrelatedCount}× with {item.painType === "back" ? "lower-back" : "foot"} pain ≥3/10
+                        </Badge>
+                      ) : null}
+                      {item.reasons.map((reason) => (
+                        <Badge key={reason} variant="secondary">
+                          {SKIP_REASON_LABELS[reason as SkipReasonCode] ?? reason}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <Num tone="secondary">
+                    {item.loggedSetsCount}/{item.plannedSetsCount}
+                  </Num>
+                  <Num className="status-text-partial font-semibold">{item.missedSetsCount}</Num>
+                </Row>
+              ))}
+            </Rows>
+          )
+        ) : report.skippedExercises.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-control border border-rule bg-raised p-4 text-row text-secondary">
-            <CheckCircle2 className="size-4 shrink-0 text-accent" aria-hidden />
+            <CheckCircle2 className="status-icon-complete size-4 shrink-0" aria-hidden />
             <span>
               {report.totals.sessionsCompleted > 0
                 ? "No skipped or truncated exercises detected across completed programme workouts in the last 6 weeks."
@@ -440,7 +548,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
             {report.skippedExercises.slice(0, 12).map((item) => (
               <Row key={item.exerciseName} columns={SKIP_COLS}>
                 <div className="min-w-0">
-                  <span className="block font-medium text-primary">{item.exerciseName}</span>
+                  <span className="block break-words font-medium text-primary">{item.exerciseName}</span>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-caption text-tertiary">Scheduled {item.scheduledCount}×</span>
                     {item.painCorrelatedCount > 0 ? (

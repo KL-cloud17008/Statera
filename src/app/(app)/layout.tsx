@@ -1,3 +1,4 @@
+import { getWeeklyCatchUpReport } from "@/actions/workout";
 import { MobileHeader } from "@/components/layout/MobileHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { DesktopSidebar, type OpenSessionIndicator } from "@/components/layout/DesktopSidebar";
@@ -36,26 +37,38 @@ async function loadOpenSessionIndicator(): Promise<OpenSessionIndicator> {
   }
 }
 
+async function loadMissedSetsThisWeek(): Promise<number> {
+  try {
+    const user = await getOrCreateCurrentUser();
+    if (!user) return 0;
+    const report = await getWeeklyCatchUpReport(user.id, user.timezone);
+    return report?.totalDeficitSets ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [authUser, openSession] = await Promise.all([
+  const [authUser, openSession, missedSetsThisWeek] = await Promise.all([
     getCurrentAuthUser(),
     loadOpenSessionIndicator(),
+    loadMissedSetsThisWeek(),
   ]);
 
   return (
     <div className="min-h-dvh">
       <OfflineWorkoutAccount accountId={authUser?.id ?? null} />
       <a href="#main-content" className="skip-link">Skip to content</a>
-      <DesktopSidebar openSession={openSession} />
-      <MobileHeader openSession={openSession} />
+      <DesktopSidebar openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
+      <MobileHeader openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
       <OfflineQueueIndicator />
-      <CommandPalette openSession={openSession} />
+      <CommandPalette openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
       <PersistentRestDock activeSession={openSession} />
 
       <main
         id="main-content"
         tabIndex={-1}
-        className="pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-rail"
+        className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-rail"
       >
         <PresentationFrame>{children}</PresentationFrame>
       </main>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowRight,
   BarChart3,
   BookOpen,
@@ -49,7 +50,13 @@ type CommandItem = {
   onSelect: () => void;
 };
 
-export function CommandPalette({ openSession = null }: { openSession?: OpenSessionIndicator }) {
+export function CommandPalette({
+  openSession = null,
+  missedSetsThisWeek = 0,
+}: {
+  openSession?: OpenSessionIndicator;
+  missedSetsThisWeek?: number;
+}) {
   const router = useRouter();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -137,6 +144,19 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
         icon: Play,
         onSelect: () => go("/workout"),
       },
+      ...(missedSetsThisWeek > 0
+        ? [
+            {
+              id: "action-missed-this-week",
+              group: "Actions" as const,
+              label: `Missed this week (${missedSetsThisWeek} ${missedSetsThisWeek === 1 ? "set" : "sets"})`,
+              subtitle: "Jump to weekly catch-up & gym checklist on Training",
+              keywords: "missed catch up deficit sets this week checklist",
+              icon: AlertCircle,
+              onSelect: () => go("/workout#missed-this-week"),
+            },
+          ]
+        : []),
       {
         id: "action-analytics",
         group: "Actions",
@@ -230,7 +250,7 @@ export function CommandPalette({ openSession = null }: { openSession?: OpenSessi
     }));
 
     return [...actionItems, ...navItems, ...exerciseItems];
-  }, [exerciseCatalogue, openSession, resolvedTheme, router, toggleTheme]);
+  }, [exerciseCatalogue, missedSetsThisWeek, openSession, resolvedTheme, router, toggleTheme]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

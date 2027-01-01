@@ -159,6 +159,8 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
   justify-items: center;
   align-content: center;
   min-height: 70px;
+  min-width: 0;
+  padding-inline: 2px;
   background: var(--surface-row-hover);
   gap: 3px;
   font-size: .75rem;
@@ -166,15 +168,146 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
 }
-.week-days a:hover { background: var(--surface-sunken); }
+.week-days a:hover:not([aria-current="date"]) { background: var(--surface-sunken); }
 .week-days time { color: var(--text-primary); font-size: 1rem; font-weight: 600; }
-.week-state { display: grid; place-content: center; height: 16px; font-size: .6875rem; }
-.week-days [data-state="Done"] .week-state { background: var(--tone-training); width: 16px; border-radius: 50%; color: var(--surface-raised); }
-.week-days [data-state="Partial"] .week-state { color: var(--ember); }
-.week-days [aria-current="date"][data-state="Partial"] .week-state { color: var(--ink-text); }
-.week-days [data-state="Planned"] .week-state { font-size: 1.125rem; }
+.week-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 18px;
+  max-width: 100%;
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.week-state-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  flex: none;
+  background: #d97706;
+}
+.week-state-fraction { font-weight: 600; letter-spacing: -.02em; }
+.week-state-missed {
+  width: 9px;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgb(180 83 9 / 0.65);
+}
+.week-state-planned {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--text-tertiary);
+  opacity: 0.65;
+}
+.week-days [data-state="Done"] .week-state {
+  background: #059669;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  color: #ffffff;
+}
+.week-days [data-state="Partial"] .week-state { color: #92400e; }
+.week-days [data-state="Rest"] .week-state { color: #b45309; }
 .week-days [aria-current="date"]:focus-visible { outline-offset: 1px; }
 .week-days [aria-current="date"], .week-days [aria-current="date"] time { color: var(--ink-text); background: var(--ink-900); }
+.week-days [aria-current="date"][data-state="Done"] .week-state { background: #34d399; color: #052e16; }
+.week-days [aria-current="date"][data-state="Partial"] .week-state { color: #fde68a; }
+.week-days [aria-current="date"][data-state="Partial"] .week-state-dot { background: #fbbf24; }
+.week-days [aria-current="date"][data-state="Missed"] .week-state-missed { background: #fde68a; }
+.week-days [aria-current="date"][data-state="Rest"] .week-state { color: #fde68a; }
+.week-days [aria-current="date"][data-state="Planned"] .week-state-planned { background: var(--ink-text); opacity: 0.75; }
+
+html.dark .week-days [data-state="Done"] .week-state { background: #34d399; color: #052e16; }
+html.dark .week-days [data-state="Partial"] .week-state { color: #fcd34d; }
+html.dark .week-state-dot { background: #fbbf24; }
+html.dark .week-state-missed { background: rgb(251 191 36 / 0.72); }
+html.dark .week-days [data-state="Rest"] .week-state { color: #fcd34d; }
+html.dark .week-days [aria-current="date"][data-state="Done"] .week-state { background: #047857; color: #ecfdf5; }
+html.dark .week-days [aria-current="date"][data-state="Partial"] .week-state { color: #92400e; }
+html.dark .week-days [aria-current="date"][data-state="Partial"] .week-state-dot { background: #b45309; }
+html.dark .week-days [aria-current="date"][data-state="Missed"] .week-state-missed { background: #92400e; }
+html.dark .week-days [aria-current="date"][data-state="Rest"] .week-state { color: #92400e; }
+
+.week-catchup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgb(217 119 6 / 0.28);
+  background: rgb(245 158 11 / 0.09);
+  color: #78350f;
+  font-size: .8125rem;
+}
+html.dark .week-catchup-bar {
+  border-color: rgb(251 191 36 / 0.3);
+  background: rgb(251 191 36 / 0.12);
+  color: #fde68a;
+}
+.week-catchup-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-weight: 600;
+  color: inherit;
+}
+.week-catchup-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+/* Navigation & analytics missed-sets shortcuts */
+.missed-shortcut {
+  border-color: rgb(217 119 6 / 0.3);
+  background: rgb(245 158 11 / 0.1);
+  color: #78350f;
+}
+.missed-shortcut:hover { background: rgb(245 158 11 / 0.17); }
+.missed-dot { background: #d97706; }
+html.dark .missed-shortcut {
+  border-color: rgb(251 191 36 / 0.32);
+  background: rgb(251 191 36 / 0.12);
+  color: #fde68a;
+}
+html.dark .missed-shortcut:hover { background: rgb(251 191 36 / 0.2); }
+html.dark .missed-dot { background: #fbbf24; }
+
+/* Analytics skipped scope & status accents */
+.skipped-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding-inline: 5px;
+  border-radius: 9999px;
+  font-size: .6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.skipped-count-pill[data-active="true"] {
+  background: rgb(255 255 255 / 0.2);
+  color: var(--ink-text);
+}
+html.dark .skipped-count-pill[data-active="true"] {
+  background: rgb(9 37 86 / 0.18);
+  color: var(--ink-text);
+}
+.skipped-count-pill[data-active="false"] {
+  background: rgb(245 158 11 / 0.18);
+  color: #92400e;
+}
+html.dark .skipped-count-pill[data-active="false"] {
+  background: rgb(251 191 36 / 0.2);
+  color: #fde68a;
+}
+.status-icon-complete { color: #059669; }
+html.dark .status-icon-complete { color: #34d399; }
+.status-text-partial { color: #92400e; }
+html.dark .status-text-partial { color: #fcd34d; }
 .dashboard-mobility, .dashboard-support > section { gap: 12px; }
 :is(.dashboard-mobility, .dashboard-support) .section-rail { border: 0; padding: 0; min-height: 0; }
 .dashboard-mobility .section-body > div:first-child h3 { color: var(--frame-accent); }
@@ -271,4 +404,6 @@ body:has(.session-banner[data-active]) .resume-shortcut { display: none; }
 @media (max-width: 390px) {
   .workout-preview .view-links a svg { display: none; }
   .week-days { gap: 2px; }
+  .week-state { font-size: .625rem; gap: 2px; }
+  .week-state-dot { width: 4px; height: 4px; }
 }

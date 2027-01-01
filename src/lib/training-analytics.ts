@@ -9,7 +9,7 @@ import { DAY_NAMES } from "@/lib/plan-preview";
 import { isAtHomePrimerExerciseName, isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { workoutLoadToKg } from "@/lib/units";
 import { estimateOneRepMax } from "@/lib/workout-intelligence";
-import { previousPerformanceIdentity } from "@/lib/workout-prescription";
+import { previousPerformanceAliases, previousPerformanceIdentity } from "@/lib/workout-prescription";
 import { getWorkoutSessionLoadUnit, parseWorkoutSessionMeta } from "@/lib/workout-session-meta";
 import { calculateSetVolume } from "@/lib/workout-stats";
 
@@ -76,11 +76,17 @@ export type DayComplianceSummary = {
   sessionsLogged: number;
 };
 
+export type SkippedExerciseScope = "this-week" | "multi-week";
+
 export type SkippedExerciseInsight = {
   exerciseName: string;
   scheduledCount: number;
   skippedCount: number;
   truncatedCount: number;
+  missedSetsCount: number;
+  plannedSetsCount: number;
+  loggedSetsCount: number;
+  sourceDays: string[];
   painCorrelatedCount: number;
   painType: "back" | "foot" | null;
   reasons: string[];
@@ -119,6 +125,7 @@ export type TrainingAnalyticsReport = {
   muscleGroups: MuscleGroupVolume[];
   byDay: DayComplianceSummary[];
   skippedExercises: SkippedExerciseInsight[];
+  thisWeekSkippedExercises: SkippedExerciseInsight[];
   keyLifts: KeyLiftProgression[];
   exerciseDirectory: ExerciseDirectoryEntry[];
   totals: {
@@ -162,6 +169,152 @@ function addDaysUtc(dateStr: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+const SHORT_DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+export function computeSkippedExerciseInsights({
+  sessions,
+  painCheckIns = [],
+  todayDate,
+  scope = "multi-week",
+  weekCount = 6,
+}: {
+  sessions: AnalyticsSessionInput[];
+  painCheckIns?: AnalyticsPainInput[];
+  todayDate: string;
+  scope?: SkippedExerciseScope;
+  weekCount?: number;
+}): SkippedExerciseInsight[] {
+  const currentWeekMonday = mondayWeekStart(todayDate);
+  const windowStart =
+    scope === "this-week"
+      ? currentWeekMonday
+      : addDaysUtc(currentWeekMonday, -(Math.max(1, weekCount) - 1) * 7);
+
+  const painByDate = new Map<string, AnalyticsPainInput>();
+  for (const checkIn of painCheckIns) {
+    painByDate.set(checkIn.date, checkIn);
+  }
+
+  const completedInWindow = sessions.filter(
+    (s) => s.completed && s.trainingDate >= windowStart && s.trainingDate <= todayDate
+  );
+
+  const skipTracker = new Map<
+    string,
+    {
+      scheduledCount: number;
+      skippedCount: number;
+      truncatedCount: number;
+      missedSetsCount: number;
+      plannedSetsCount: number;
+      loggedSetsCount: number;
+      sourceDays: Set<string>;
+      painCorrelatedCount: number;
+      painType: "back" | "foot" | null;
+      reasons: Set<string>;
+    }
+  >();
+
+  for (const session of completedInWindow) {
+    const meta = parseWorkoutSessionMeta(session.notes);
+    const sessionDay = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
+    const plannedExercises =
+      session.workoutPlan?.exercises?.length
+        ? session.workoutPlan.exercises.filter(isLoggableTrainingExercise)
+        : sessionDay != null
+          ? DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === sessionDay)?.exercises.filter(isLoggableTrainingExercise)
+          : undefined;
+    if (!plannedExercises?.length) continue;
+
+    const pain = painByDate.get(session.trainingDate);
+    const resolvedDow = sessionDay ?? new Date(`${session.trainingDate}T00:00:00Z`).getUTCDay();
+    const shortDay = DAY_NAMES[resolvedDow]?.slice(0, 3);
+
+    const swappedOrigins = new Map<string, string>();
+    for (const swap of meta?.swaps ?? []) {
+      swappedOrigins.set(swap.originalExerciseName, swap.swappedExerciseName);
+      swappedOrigins.set(previousPerformanceIdentity(swap.originalExerciseName), swap.swappedExerciseName);
+    }
+    const explicitSkips = new Map((meta?.skippedExercises ?? []).map((s) => [s.exerciseName, s.reason]));
+
+    for (const planned of plannedExercises) {
+      if (isOptionalPlanExercise(planned)) continue;
+      const plannedIdentity = previousPerformanceIdentity(planned.exerciseName);
+      const swappedTo = swappedOrigins.get(planned.exerciseName) ?? swappedOrigins.get(plannedIdentity);
+      const matchIdentities = new Set<string>(previousPerformanceAliases(planned.exerciseName));
+      if (swappedTo) {
+        for (const alias of previousPerformanceAliases(swappedTo)) {
+          matchIdentities.add(alias);
+        }
+      }
+
+      const rawLoggedCount = session.sets.filter((s) => {
+        if (isAtHomePrimerExerciseName(s.exerciseName)) return false;
+        if (s.exerciseName === planned.exerciseName) return true;
+        if (swappedTo && s.exerciseName === swappedTo) return true;
+        return matchIdentities.has(previousPerformanceIdentity(s.exerciseName));
+      }).length;
+      const isFlow = isContinuousTrainingExercise(planned.exerciseName);
+      const expectedCount = isFlow ? 1 : planned.sets;
+      const loggedCount = isFlow ? Math.min(1, rawLoggedCount) : rawLoggedCount;
+      const backGated = isBackPainGatedExercise(planned.exerciseName);
+      const footGated = isFootPainGatedExercise(planned.exerciseName);
+
+      const record = skipTracker.get(planned.exerciseName) ?? {
+        scheduledCount: 0,
+        skippedCount: 0,
+        truncatedCount: 0,
+        missedSetsCount: 0,
+        plannedSetsCount: 0,
+        loggedSetsCount: 0,
+        sourceDays: new Set<string>(),
+        painCorrelatedCount: 0,
+        painType: backGated ? "back" : footGated ? "foot" : null,
+        reasons: new Set<string>(),
+      };
+      record.scheduledCount += 1;
+      record.plannedSetsCount += expectedCount;
+      record.loggedSetsCount += loggedCount;
+
+      if (loggedCount < expectedCount) {
+        record.missedSetsCount += expectedCount - loggedCount;
+        if (shortDay) record.sourceDays.add(shortDay);
+      }
+
+      if (loggedCount === 0) {
+        record.skippedCount += 1;
+        const explicitReason = explicitSkips.get(planned.exerciseName) ?? (swappedTo ? explicitSkips.get(swappedTo) : undefined);
+        if (explicitReason) record.reasons.add(explicitReason);
+        if ((backGated && (pain?.lowerBackPain ?? 0) >= 3) || (footGated && (pain?.footPain ?? 0) >= 3)) {
+          record.painCorrelatedCount += 1;
+          record.reasons.add(backGated ? "Lower-back pain ≥3/10" : "Foot pain ≥3/10");
+        }
+      } else if (loggedCount < expectedCount) {
+        record.truncatedCount += 1;
+      }
+
+      skipTracker.set(planned.exerciseName, record);
+    }
+  }
+
+  return [...skipTracker.entries()]
+    .filter(([, data]) => data.skippedCount > 0 || data.truncatedCount > 0)
+    .map(([exerciseName, data]) => ({
+      exerciseName,
+      scheduledCount: data.scheduledCount,
+      skippedCount: data.skippedCount,
+      truncatedCount: data.truncatedCount,
+      missedSetsCount: data.missedSetsCount,
+      plannedSetsCount: data.plannedSetsCount,
+      loggedSetsCount: data.loggedSetsCount,
+      sourceDays: SHORT_DAY_ORDER.filter((day) => data.sourceDays.has(day)),
+      painCorrelatedCount: data.painCorrelatedCount,
+      painType: data.painType,
+      reasons: [...data.reasons],
+    }))
+    .sort((a, b) => b.skippedCount - a.skippedCount || b.truncatedCount - a.truncatedCount || b.missedSetsCount - a.missedSetsCount);
+}
+
 export function buildTrainingAnalytics({
   sessions,
   painCheckIns = [],
@@ -194,11 +347,6 @@ export function buildTrainingAnalytics({
     addDaysUtc(currentWeekMonday, -(weekCount - 1 - idx) * 7)
   );
   const earliestDate = weekStarts[0];
-
-  const painByDate = new Map<string, AnalyticsPainInput>();
-  for (const checkIn of painCheckIns) {
-    painByDate.set(checkIn.date, checkIn);
-  }
 
   const completedInWindow = sessions.filter(
     (s) => s.completed && s.trainingDate >= earliestDate && s.trainingDate <= todayDate
@@ -322,80 +470,20 @@ export function buildTrainingAnalytics({
   });
 
   // 4. Skipped-exercise detector + pain check-in correlation
-  const skipTracker = new Map<
-    string,
-    {
-      scheduledCount: number;
-      skippedCount: number;
-      truncatedCount: number;
-      painCorrelatedCount: number;
-      painType: "back" | "foot" | null;
-      reasons: Set<string>;
-    }
-  >();
-
-  for (const session of completedInWindow) {
-    const meta = parseWorkoutSessionMeta(session.notes);
-    const sessionDay = meta?.dayOfWeek ?? session.workoutPlan?.dayOfWeek;
-    const plannedExercises =
-      session.workoutPlan?.exercises?.filter(isLoggableTrainingExercise) ??
-      (sessionDay != null
-        ? DEFAULT_WORKOUT_PLAN.find((d) => d.dayOfWeek === sessionDay)?.exercises.filter(isLoggableTrainingExercise)
-        : undefined);
-    if (!plannedExercises?.length) continue;
-
-    const pain = painByDate.get(session.trainingDate);
-    const swappedOrigins = new Map((meta?.swaps ?? []).map((s) => [s.originalExerciseName, s.swappedExerciseName]));
-    const explicitSkips = new Map((meta?.skippedExercises ?? []).map((s) => [s.exerciseName, s.reason]));
-
-    for (const planned of plannedExercises) {
-      if (isOptionalPlanExercise(planned)) continue;
-      const swappedTo = swappedOrigins.get(planned.exerciseName);
-      const loggedCount = session.sets.filter(
-        (s) => s.exerciseName === planned.exerciseName || (swappedTo && s.exerciseName === swappedTo)
-      ).length;
-      const expectedCount = isContinuousTrainingExercise(planned.exerciseName) ? 1 : planned.sets;
-      const backGated = isBackPainGatedExercise(planned.exerciseName);
-      const footGated = isFootPainGatedExercise(planned.exerciseName);
-
-      const record = skipTracker.get(planned.exerciseName) ?? {
-        scheduledCount: 0,
-        skippedCount: 0,
-        truncatedCount: 0,
-        painCorrelatedCount: 0,
-        painType: backGated ? "back" : footGated ? "foot" : null,
-        reasons: new Set<string>(),
-      };
-      record.scheduledCount += 1;
-
-      if (loggedCount === 0) {
-        record.skippedCount += 1;
-        const explicitReason = explicitSkips.get(planned.exerciseName) ?? (swappedTo ? explicitSkips.get(swappedTo) : undefined);
-        if (explicitReason) record.reasons.add(explicitReason);
-        if ((backGated && (pain?.lowerBackPain ?? 0) >= 3) || (footGated && (pain?.footPain ?? 0) >= 3)) {
-          record.painCorrelatedCount += 1;
-          record.reasons.add(backGated ? "Lower-back pain ≥3/10" : "Foot pain ≥3/10");
-        }
-      } else if (loggedCount < expectedCount) {
-        record.truncatedCount += 1;
-      }
-
-      skipTracker.set(planned.exerciseName, record);
-    }
-  }
-
-  const skippedExercises: SkippedExerciseInsight[] = [...skipTracker.entries()]
-    .filter(([, data]) => data.skippedCount > 0 || data.truncatedCount > 0)
-    .map(([exerciseName, data]) => ({
-      exerciseName,
-      scheduledCount: data.scheduledCount,
-      skippedCount: data.skippedCount,
-      truncatedCount: data.truncatedCount,
-      painCorrelatedCount: data.painCorrelatedCount,
-      painType: data.painType,
-      reasons: [...data.reasons],
-    }))
-    .sort((a, b) => b.skippedCount - a.skippedCount || b.truncatedCount - a.truncatedCount);
+  const skippedExercises = computeSkippedExerciseInsights({
+    sessions,
+    painCheckIns,
+    todayDate,
+    scope: "multi-week",
+    weekCount,
+  });
+  const thisWeekSkippedExercises = computeSkippedExerciseInsights({
+    sessions,
+    painCheckIns,
+    todayDate,
+    scope: "this-week",
+    weekCount,
+  });
 
   // 5. Key lift progression cards (across all completed sessions chronologically)
   const completedAllAsc = [...sessions]
@@ -563,6 +651,7 @@ export function buildTrainingAnalytics({
     muscleGroups,
     byDay,
     skippedExercises,
+    thisWeekSkippedExercises,
     keyLifts,
     exerciseDirectory,
     totals: {

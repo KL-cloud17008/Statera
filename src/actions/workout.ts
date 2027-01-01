@@ -35,7 +35,7 @@ import {
 import { createDefaultWorkoutPlans, ensureDefaultWorkoutPlans } from "@/lib/workout-plan-seed";
 import { isAtHomePrimerExerciseName, isLoggableTrainingExercise, KETTLEBELL_FLOWS } from "@/lib/training-session";
 import { WORKOUT_LOAD_UNIT, poundsToKg, workoutLoadToKg } from "@/lib/units";
-import type { WorkoutTemplateExercise } from "@/lib/exercise-library";
+import type { MuscleGroup, WorkoutTemplateExercise } from "@/lib/exercise-library";
 import { withWorkoutTransaction } from "@/lib/workout-transaction";
 import { parseWorkoutSetBaseline, parseWorkoutSetInput, parseWorkoutSetTarget, sameSavedWorkoutSet, type SavedWorkoutSet } from "@/lib/workout-set-input";
 import { estimateOneRepMax } from "@/lib/workout-intelligence";
@@ -634,7 +634,15 @@ async function saveWorkoutSet(formData: FormData, editingHistory: boolean): Prom
     const existingSet = session.sets.find((set) => set.exerciseName === exerciseName && set.setNumber === setNumber);
     // Derive the foreign key from the owned session. Never trust a submitted planExerciseId.
     const isAuthorizedSwap = Boolean(meta?.swaps?.some((swap) => swap.swappedExerciseName === exerciseName));
-    if (!editingHistory && !planExercise && !isAuthorizedSwap && !meta?.retainedExerciseNames?.includes(exerciseName) && !meta?.exercises?.some((exercise) => exercise.name === exerciseName) && !session.sets.some((set) => set.exerciseName === exerciseName)) {
+    if (
+      !editingHistory &&
+      !planExercise &&
+      !isAuthorizedSwap &&
+      !meta?.retainedExerciseNames?.includes(exerciseName) &&
+      !meta?.exercises?.some((exercise) => exercise.name === exerciseName) &&
+      !meta?.addedExercises?.some((exercise) => exercise.name === exerciseName) &&
+      !session.sets.some((set) => set.exerciseName === exerciseName)
+    ) {
       return { error: "Exercise not found in this session. Refresh Training and try again." };
     }
     const loadUnit = getWorkoutSessionLoadUnit(session.notes);
@@ -816,7 +824,9 @@ export async function getRecentSessions(userId: string, limit = 30) {
     where: { userId, completed: true },
     include: {
       sets: true,
-      workoutPlan: true,
+      workoutPlan: {
+        include: { exercises: { orderBy: { sortOrder: "asc" } } },
+      },
     },
     orderBy: { trainingDate: "desc" },
     take: Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.trunc(limit))) : 30,
@@ -1330,4 +1340,190 @@ export async function getWeeklyCatchUpReport(
       })),
     })),
   });
+}
+
+const VALID_CATCH_UP_MUSCLE_GROUPS = new Set<string>([
+  "Chest",
+  "Back",
+  "Legs",
+  "Shoulders",
+  "Arms",
+  "Core",
+  "Cardio",
+  "Full Body",
+]);
+
+/**
+ * Merges missed weekly catch-up sets into an open workout session's metadata
+ * (combining extra sets for matching exercises and appending distinct catch-up
+ * movements) without touching logged sets, swaps, or skip states.
+ */
+export async function addCatchUpExercisesToOpenSession(
+  formData: FormData
+): Promise<{ error?: string; addedSetCount?: number }> {
+  const user = await getOrCreateCurrentUser();
+  if (!user) return { error: "Not authenticated" };
+
+  const sessionId = formText(formData, "sessionId");
+  if (!sessionId || sessionId.length > 200) {
+    return { error: "Choose an active workout session." };
+  }
+
+  const validatedExtraSets: Record<string, number> = {};
+  const rawExtra = formData.get("extraSetsByExercise");
+  if (rawExtra != null && String(rawExtra).trim() !== "") {
+    let parsedExtra: unknown;
+    try {
+      parsedExtra = JSON.parse(String(rawExtra));
+    } catch {
+      return { error: "Invalid extra sets payload." };
+    }
+    if (!parsedExtra || typeof parsedExtra !== "object" || Array.isArray(parsedExtra)) {
+      return { error: "Invalid extra sets payload." };
+    }
+    const entries = Object.entries(parsedExtra as Record<string, unknown>);
+    if (entries.length > 50) {
+      return { error: "Too many exercise adjustments in one request." };
+    }
+    for (const [rawName, rawDelta] of entries) {
+      const name = rawName.trim();
+      if (!name || name.length > 240 || isAtHomePrimerExerciseName(name)) {
+        return { error: "Invalid exercise name for catch-up sets." };
+      }
+      if (typeof rawDelta !== "number" || !Number.isInteger(rawDelta) || rawDelta < 0 || rawDelta > 20) {
+        return { error: "Invalid extra set count." };
+      }
+      if (rawDelta > 0) {
+        validatedExtraSets[name] = rawDelta;
+      }
+    }
+  }
+
+  const validatedAppended: WorkoutTemplateExercise[] = [];
+  const rawAppended = formData.get("appendedExercises");
+  if (rawAppended != null && String(rawAppended).trim() !== "") {
+    let parsedAppended: unknown;
+    try {
+      parsedAppended = JSON.parse(String(rawAppended));
+    } catch {
+      return { error: "Invalid catch-up exercises payload." };
+    }
+    if (!Array.isArray(parsedAppended) || parsedAppended.length > 25) {
+      return { error: "Invalid catch-up exercises payload." };
+    }
+    for (const item of parsedAppended) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return { error: "Invalid catch-up exercise entry." };
+      }
+      const ex = item as Record<string, unknown>;
+      if (
+        typeof ex.name !== "string" ||
+        !ex.name.trim() ||
+        ex.name.length > 240 ||
+        isAtHomePrimerExerciseName(ex.name) ||
+        typeof ex.sets !== "number" ||
+        !Number.isInteger(ex.sets) ||
+        ex.sets < 1 ||
+        ex.sets > 20 ||
+        typeof ex.reps !== "string" ||
+        !ex.reps.trim() ||
+        ex.reps.length > 80 ||
+        typeof ex.restSeconds !== "number" ||
+        !Number.isInteger(ex.restSeconds) ||
+        ex.restSeconds < 0 ||
+        ex.restSeconds > 7200 ||
+        (ex.supersetGroup != null && (typeof ex.supersetGroup !== "string" || ex.supersetGroup.length > 20)) ||
+        (ex.notes != null && (typeof ex.notes !== "string" || ex.notes.length > 2000))
+      ) {
+        return { error: "Invalid catch-up exercise entry." };
+      }
+      const name = ex.name.trim();
+      const muscleGroup: MuscleGroup =
+        typeof ex.muscleGroup === "string" && VALID_CATCH_UP_MUSCLE_GROUPS.has(ex.muscleGroup)
+          ? (ex.muscleGroup as MuscleGroup)
+          : "Full Body";
+      const exerciseId =
+        typeof ex.exerciseId === "string" && ex.exerciseId.trim()
+          ? ex.exerciseId.trim().slice(0, 120)
+          : `catchup-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      validatedAppended.push({
+        exerciseId,
+        name,
+        muscleGroup,
+        sets: ex.sets,
+        reps: ex.reps.trim(),
+        restSeconds: ex.restSeconds,
+        ...(typeof ex.supersetGroup === "string" && ex.supersetGroup.trim()
+          ? { supersetGroup: ex.supersetGroup.trim() }
+          : {}),
+        ...(typeof ex.notes === "string" && ex.notes.trim() ? { notes: ex.notes.trim() } : {}),
+      });
+    }
+  }
+
+  if (Object.keys(validatedExtraSets).length === 0 && validatedAppended.length === 0) {
+    return { error: "Select at least one catch-up exercise to add." };
+  }
+
+  const result = await withWorkoutTransaction(prisma, user.id, async (tx) => {
+    const session = await tx.workoutSession.findFirst({
+      where: { id: sessionId, userId: user.id },
+      include: { workoutPlan: true },
+    });
+    if (!session) return { error: "Session not found" };
+    if (session.completed) return { error: "Completed sessions cannot be modified here." };
+
+    const meta: WorkoutSessionMeta = parseWorkoutSessionMeta(session.notes) ?? {
+      label: session.workoutPlan?.sessionName || "Training Session",
+      source: session.workoutPlanId ? "plan" : "free",
+      loadUnit: WORKOUT_LOAD_UNIT,
+    };
+
+    let addedSetCount = 0;
+
+    const nextExtraSets: Record<string, number> = { ...(meta.extraSetsByExercise ?? {}) };
+    for (const [name, delta] of Object.entries(validatedExtraSets)) {
+      const current = Number.isInteger(nextExtraSets[name]) && nextExtraSets[name] > 0 ? nextExtraSets[name] : 0;
+      const updated = Math.min(20, current + delta);
+      const actualAdded = updated - current;
+      if (actualAdded > 0) {
+        nextExtraSets[name] = updated;
+        addedSetCount += actualAdded;
+      }
+    }
+    if (Object.keys(nextExtraSets).length > 0) {
+      meta.extraSetsByExercise = nextExtraSets;
+    }
+
+    const nextAdded: WorkoutTemplateExercise[] = (meta.addedExercises ?? []).map((ex) => ({ ...ex }));
+    for (const incoming of validatedAppended) {
+      const incomingId = previousPerformanceIdentity(incoming.name);
+      const existingIdx = nextAdded.findIndex((ex) => previousPerformanceIdentity(ex.name) === incomingId);
+      if (existingIdx >= 0) {
+        const existing = nextAdded[existingIdx];
+        const updatedSets = Math.min(20, existing.sets + incoming.sets);
+        const actualAdded = updatedSets - existing.sets;
+        nextAdded[existingIdx] = { ...existing, sets: updatedSets };
+        addedSetCount += actualAdded;
+      } else {
+        nextAdded.push(incoming);
+        addedSetCount += incoming.sets;
+      }
+    }
+    if (nextAdded.length > 0) {
+      meta.addedExercises = nextAdded;
+    }
+
+    await tx.workoutSession.update({
+      where: { id: session.id },
+      data: { notes: serializeWorkoutSessionMeta(meta) },
+    });
+
+    return { addedSetCount };
+  });
+
+  if (!result.error) {
+    revalidateWorkoutSessionPaths();
+  }
+  return result;
 }

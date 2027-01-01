@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Footprints } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, Flame, Footprints } from "lucide-react";
 import type { SerializedPainCheckIn } from "@/actions/pain";
 import { SessionBanner } from "@/components/workout/SessionBanner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export function DashboardPageClient({
   painCheckIn,
   ledgerBrief = null,
   weekDayStatuses = null,
+  missedSetsThisWeek = 0,
   catchUpSlot = null,
   restCheckInSlot = null,
   quickCheckInSlot = null,
@@ -44,6 +45,7 @@ export function DashboardPageClient({
   painCheckIn: SerializedPainCheckIn | null;
   ledgerBrief?: DashboardLedgerBrief | null;
   weekDayStatuses?: CatchUpDaySummary[] | null;
+  missedSetsThisWeek?: number;
   catchUpSlot?: React.ReactNode;
   restCheckInSlot?: React.ReactNode;
   quickCheckInSlot?: React.ReactNode;
@@ -169,22 +171,66 @@ export function DashboardPageClient({
                   : dayState?.status === "resume" || (isToday && !isRest)
                     ? "/workout"
                     : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
+                const hasFraction =
+                  breakdown != null &&
+                  typeof breakdown.plannedSets === "number" &&
+                  breakdown.plannedSets > 0 &&
+                  typeof breakdown.loggedSets === "number";
+                const fractionText = hasFraction ? `${breakdown.loggedSets}/${breakdown.plannedSets}` : null;
+                const stateDetail =
+                  state === "Rest"
+                    ? dayNum === 0
+                      ? "Rest & Sauna"
+                      : "Rest"
+                    : fractionText && (state === "Partial" || state === "Done" || state === "Missed")
+                      ? `${state} (${fractionText})`
+                      : state;
+                const dayOfMonth = Number(date.slice(8));
+                const dayLabel = `${DAY_NAMES[dayNum]} ${dayOfMonth}, ${stateDetail}`;
                 return (
                   <Link key={dayNum} href={href}
                     aria-current={isToday ? "date" : undefined}
-                    aria-label={`${DAY_NAMES[dayNum]} ${Number(date.slice(8))}, ${state}`}
+                    aria-label={dayLabel}
                     data-state={state}
-                    title={state}
+                    title={stateDetail}
                   >
                     <span>{DAY_NAMES[dayNum].slice(0, 3)}</span>
-                    <time dateTime={date}>{Number(date.slice(8))}</time>
+                    <time dateTime={date}>{dayOfMonth}</time>
                     <span className="week-state" aria-hidden>
-                      {state === "Done" ? <Check size={12} strokeWidth={3} /> : state === "Planned" ? "·" : state}
+                      {state === "Done" ? (
+                        <Check size={11} strokeWidth={3} />
+                      ) : state === "Partial" ? (
+                        <>
+                          <span className="week-state-dot" />
+                          {fractionText ? <span className="week-state-fraction">{fractionText}</span> : <span>Partial</span>}
+                        </>
+                      ) : state === "Missed" ? (
+                        <span className="week-state-missed" />
+                      ) : state === "Rest" ? (
+                        dayNum === 0 ? <Flame size={12} strokeWidth={2.2} /> : <span>Rest</span>
+                      ) : state === "Planned" ? (
+                        <span className="week-state-planned" />
+                      ) : (
+                        state
+                      )}
                     </span>
                   </Link>
                 );
               })}
             </nav>
+            {trainingDayOfWeek !== 0 && missedSetsThisWeek > 0 ? (
+              <div className="week-catchup-bar">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="missed-dot size-1.5 shrink-0 rounded-full" aria-hidden />
+                  <span className="truncate tabular-nums">
+                    {missedSetsThisWeek} missed {missedSetsThisWeek === 1 ? "set" : "sets"}
+                  </span>
+                </span>
+                <Link href="/workout#missed-this-week" className="week-catchup-link shrink-0">
+                  Catch up →
+                </Link>
+              </div>
+            ) : null}
           </section>
         ) : null}
       </div>

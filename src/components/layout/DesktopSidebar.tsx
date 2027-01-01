@@ -24,7 +24,13 @@ const SECTION_HEADINGS: Record<string, string> = {
   "/settings": "Account",
 };
 
-export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessionIndicator }) {
+export function DesktopSidebar({
+  openSession = null,
+  missedSetsThisWeek = 0,
+}: {
+  openSession?: OpenSessionIndicator;
+  missedSetsThisWeek?: number;
+}) {
   const pathname = usePathname();
   const activeItem = currentNavItem(pathname);
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -94,6 +100,21 @@ export function DesktopSidebar({ openSession = null }: { openSession?: OpenSessi
           })}
         </ul>
       </nav>
+
+      {missedSetsThisWeek > 0 ? (
+        <div className="shrink-0 border-t border-rule px-3 py-2">
+          <Link
+            href="/workout#missed-this-week"
+            className="missed-shortcut flex min-h-touch items-center justify-between gap-2 rounded-control border px-2.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="missed-dot size-2 shrink-0 rounded-full" aria-hidden />
+              <span className="truncate tabular-nums">Missed this week ({missedSetsThisWeek})</span>
+            </span>
+            <ArrowRight className="size-3.5 shrink-0" aria-hidden />
+          </Link>
+        </div>
+      ) : null}
 
       {openSession && pathname !== "/workout" ? (
         <div className="resume-shortcut shrink-0 border-t border-rule p-3" data-tone="training">

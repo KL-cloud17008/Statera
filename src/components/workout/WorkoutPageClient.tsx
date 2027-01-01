@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, ClipboardList, Flame, History } from "lucide-react";
+import { ArrowRight, BarChart3, ChevronDown, ClipboardList, Flame, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { LOWER_B_BACK_PAIN_READINESS_NOTE, getRestDayInfo } from "@/lib/default-workout-plan";
@@ -11,8 +12,9 @@ import { SessionLogger } from "./SessionLogger";
 import { WorkoutDayPreview } from "./WorkoutDayPreview";
 import { CustomWorkoutBuilder } from "./CustomWorkoutBuilder";
 import { RestSaunaCheckInButton } from "./RestSaunaCheckInButton";
-import { WeeklyCatchUpBuilder } from "./WeeklyCatchUpBuilder";
+import { MissedThisWeekCard } from "./MissedThisWeekCard";
 import { OfflineWorkoutControls } from "./OfflineWorkout";
+import { cn } from "@/lib/utils";
 import type { ActiveWorkout } from "@/lib/offline-workout";
 import type { WeeklyCatchUpReport } from "@/lib/weekly-catch-up";
 
@@ -65,14 +67,20 @@ export function WorkoutPageClient({
   footPainGateActive?: boolean;
   saunaRecoveryLogged?: boolean;
 }) {
+  const [sundayCatchUpOpen, setSundayCatchUpOpen] = useState(false);
   const replacementRest = !!catchUpReport && isOneOffRestDate(catchUpReport.todayDate);
   const dayGuidance = !todayPlan ? getDayGuidance(trainingDayOfWeek, replacementRest) : null;
   const backPainGateActive = todayBackPain != null && todayBackPain >= 3;
   const nextTrainingDay = dayGuidance ? findNextTrainingDay(trainingDayOfWeek, catchUpReport?.todayDate) : null;
   const nextTrainingStats = nextTrainingDay ? buildPlanDayStats(nextTrainingDay.day) : null;
   const hasCatchUpDeficits = Boolean(
-    !replacementRest && catchUpReport && (catchUpReport.deficitExercises.length > 0 || catchUpReport.missedFlows.length > 0)
+    !replacementRest &&
+      catchUpReport &&
+      (catchUpReport.totalDeficitSets > 0 || catchUpReport.missedFlows.length > 0)
   );
+  const sundayDaySummary = catchUpReport?.missedDaySummaries
+    .map((day) => `${day.shortName} (${day.missedSets})`)
+    .join(" · ");
 
   const trainingTools = (
     <nav aria-label="Training tools" className="mt-4 flex flex-wrap gap-2">
@@ -84,8 +92,8 @@ export function WorkoutPageClient({
 
   return (
     <>
-      {/* WorkoutDayPreview prints its own masthead, so the page-level title is
-          suppressed in that branch rather than printing two. */}
+      {/* When MissedThisWeekCard sits at the top of a programmed training day,
+          render PageTitle once here and suppress WorkoutDayPreview's duplicate. */}
       {activeSession ? (
         <header className="live-heading">
           <div className="min-w-0">
@@ -99,7 +107,19 @@ export function WorkoutPageClient({
           </nav>
           <OfflineWorkoutControls accountId={offlineAccountId} session={activeSession} backPainGateActive={backPainGateActive} footPainGateActive={footPainGateActive} />
         </header>
-      ) : todayPlan ? null : (
+      ) : todayPlan ? (
+        hasCatchUpDeficits ? (
+          <PageTitle
+            title="Training"
+            action={
+              <nav className="view-links" aria-label="Training views">
+                <Link href="/workout/history"><History size={16} aria-hidden /> History</Link>
+                <Link href="/workout/plan"><ClipboardList size={16} aria-hidden /> Full plan</Link>
+              </nav>
+            }
+          />
+        ) : null
+      ) : (
         <PageTitle
           title={dayGuidance ? "Training" : "Custom training"}
           action={
@@ -135,6 +155,7 @@ export function WorkoutPageClient({
             existingSets={activeSession.sets}
             previousSets={activeSession.previousSets}
             initialFlexibility={activeSession.initialFlexibility ?? null}
+            catchUpReport={replacementRest ? null : catchUpReport}
             startTime={activeSession.startTime}
             trainingDate={activeSession.trainingDate}
             isStale={activeSession.isStale}
@@ -146,31 +167,22 @@ export function WorkoutPageClient({
         </>
       ) : todayPlan ? (
         <>
+          {hasCatchUpDeficits && catchUpReport ? (
+            <div className="mb-5">
+              <MissedThisWeekCard
+                id="missed-this-week"
+                report={catchUpReport}
+                hasActiveSession={false}
+              />
+            </div>
+          ) : null}
           <WorkoutDayPreview
             plan={todayPlan}
             dayOfWeek={todayPlan.dayOfWeek ?? trainingDayOfWeek}
+            hideHeader={hasCatchUpDeficits}
             backPainGateActive={backPainGateActive}
           />
           {trainingTools}
-          {hasCatchUpDeficits && catchUpReport ? (
-            <Section>
-              <details className="group">
-                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                  <span>
-                    Weekly catch-up generator{" "}
-                    <span className="num text-caption font-normal text-accent">
-                      ({catchUpReport.totalDeficitSets} missed {catchUpReport.totalDeficitSets === 1 ? "set" : "sets"})
-                    </span>
-                  </span>
-                  <span className="text-label uppercase text-tertiary group-open:hidden">Open</span>
-                  <span className="hidden text-label uppercase text-tertiary group-open:inline">Close</span>
-                </summary>
-                <div className="mt-4">
-                  <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} compact />
-                </div>
-              </details>
-            </Section>
-          ) : null}
           <Section>
             <details className="group">
               <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
@@ -222,21 +234,40 @@ export function WorkoutPageClient({
 
           {hasCatchUpDeficits && catchUpReport ? (
             <Section>
-              <details className="group">
-                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-4 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                  <span>
-                    Optional weekly catch-up builder{" "}
-                    <span className="num text-caption font-normal text-secondary">
-                      ({catchUpReport.totalDeficitSets} unlogged {catchUpReport.totalDeficitSets === 1 ? "set" : "sets"} from earlier training days)
+              <div id="missed-this-week" className="scroll-mt-20">
+                <button
+                  type="button"
+                  aria-expanded={sundayCatchUpOpen}
+                  onClick={() => setSundayCatchUpOpen((open) => !open)}
+                  className="flex min-h-touch w-full items-center justify-between gap-4 rounded-control text-left text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <span className="min-w-0">
+                    <span>Optional Mon–Sat catch-up</span>
+                    <span className="mt-0.5 block text-caption font-normal text-secondary tabular-nums">
+                      {catchUpReport.totalDeficitSets > 0
+                        ? `${catchUpReport.totalDeficitSets} unlogged ${catchUpReport.totalDeficitSets === 1 ? "set" : "sets"}${sundayDaySummary ? ` · ${sundayDaySummary}` : ""}`
+                        : `${catchUpReport.missedFlows.length} optional timed ${catchUpReport.missedFlows.length === 1 ? "flow" : "flows"}`}
                     </span>
                   </span>
-                  <span className="text-label uppercase text-tertiary group-open:hidden">Open</span>
-                  <span className="hidden text-label uppercase text-tertiary group-open:inline">Close</span>
-                </summary>
-                <div className="mt-4">
-                  <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={false} compact />
-                </div>
-              </details>
+                  <ChevronDown
+                    className={cn(
+                      "size-4 shrink-0 text-tertiary transition-transform",
+                      sundayCatchUpOpen && "rotate-180"
+                    )}
+                    aria-hidden
+                  />
+                </button>
+                {sundayCatchUpOpen ? (
+                  <div className="mt-4">
+                    <MissedThisWeekCard
+                      id={null}
+                      report={catchUpReport}
+                      hasActiveSession={false}
+                      calmRestDay
+                    />
+                  </div>
+                ) : null}
+              </div>
             </Section>
           ) : null}
 
@@ -255,6 +286,15 @@ export function WorkoutPageClient({
         </>
       ) : (
         <Section className="mt-6">
+          {hasCatchUpDeficits && catchUpReport ? (
+            <div className="mb-5">
+              <MissedThisWeekCard
+                id="missed-this-week"
+                report={catchUpReport}
+                hasActiveSession={false}
+              />
+            </div>
+          ) : null}
           {trainingTools}
           <p className="mt-4 text-body text-secondary">
             No programmed session is queued. Use templates or compose a working session.

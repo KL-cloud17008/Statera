@@ -1,16 +1,46 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Flame, Loader2, Minus, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { Check, Copy, Flame, Loader2, Minus, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { startCustomWorkoutSession } from "@/actions/workout";
 import { Button } from "@/components/ui/button";
 import {
   buildCatchUpWorkoutExercises,
+  formatMissedSetsChecklist,
   type WeeklyCatchUpReport,
 } from "@/lib/weekly-catch-up";
 import { cn } from "@/lib/utils";
+
+async function copyChecklistToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back to textarea copy
+    }
+  }
+  if (typeof document === "undefined" || !document.body) return false;
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.top = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return ok;
+}
 
 export function WeeklyCatchUpBuilder({
   report,
@@ -23,6 +53,16 @@ export function WeeklyCatchUpBuilder({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(report.deficitExercises.map((item) => [item.id, true]))
   );
@@ -82,6 +122,23 @@ export function WeeklyCatchUpBuilder({
     setSelectedIds(Object.fromEntries(report.deficitExercises.map((item) => [item.id, true])));
     setSetCounts(Object.fromEntries(report.deficitExercises.map((item) => [item.id, item.remainingSets])));
     setSelectedFlowIds(Object.fromEntries(report.missedFlows.map((flow) => [flow.id, !flow.optional])));
+  }
+
+  async function handleCopyChecklist() {
+    const ok = await copyChecklistToClipboard(formatMissedSetsChecklist(report));
+    if (!ok) {
+      toast.error("Could not copy checklist on this device.");
+      return;
+    }
+    setCopied(true);
+    toast.success("Gym checklist copied");
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
   }
 
   function handleStartCatchUp() {
@@ -278,16 +335,31 @@ export function WeeklyCatchUpBuilder({
           </strong>{" "}
           {totalSelectedExercises > 0 ? `· ~${estMinutes} min` : ""}
         </p>
-        <Button
-          type="button"
-          variant="primary"
-          className="min-h-12 w-full sm:w-auto"
-          disabled={pending || totalSelectedExercises === 0 || hasActiveSession}
-          onClick={handleStartCatchUp}
-        >
-          {pending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-          {hasActiveSession ? "Finish open session first" : "Start Catch-Up Session"}
-        </Button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-12 flex-1 sm:flex-none"
+            onClick={() => void handleCopyChecklist()}
+          >
+            {copied ? (
+              <Check className="size-4 text-emerald-700 dark:text-emerald-400" />
+            ) : (
+              <Copy className="size-4" />
+            )}
+            {copied ? "Copied" : "Copy gym checklist"}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            className="min-h-12 flex-1 sm:flex-none"
+            disabled={pending || totalSelectedExercises === 0 || hasActiveSession}
+            onClick={handleStartCatchUp}
+          >
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+            {hasActiveSession ? "Finish open session first" : "Start Catch-Up Session"}
+          </Button>
+        </div>
       </div>
     </div>
   );
