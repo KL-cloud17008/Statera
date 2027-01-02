@@ -8,7 +8,6 @@ import {
   Line,
   ReferenceLine,
   ResponsiveContainer,
-  Scatter,
   Tooltip,
   XAxis,
   YAxis,
@@ -21,16 +20,14 @@ import { normalizeGoalTargetDate } from "@/lib/app-settings";
 import { formatDate, getTodayDateString, parseDate } from "@/lib/dates";
 import {
   formatBodyweight,
-  formatBodyweightRate,
   formatBodyweightSecondary,
   formatBodyweightWithConversions,
   poundsToKg,
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import {
-  buildEnrichedChartData,
+  buildWeighInSeries,
   computeRequiredWeeklyLossPace,
-  type EnrichedChartPoint,
   type SerializedWeightEntry,
 } from "@/lib/weight";
 
@@ -38,9 +35,13 @@ type ZoomRange = "1W" | "1M" | "3M" | "6M" | "ALL";
 
 const ZOOM_RANGES: readonly ZoomRange[] = ["1W", "1M", "3M", "6M", "ALL"];
 
-type WeightChartPoint = EnrichedChartPoint & {
+type WeightChartPoint = {
+  date: string;
+  status: SerializedWeightEntry["status"] | null;
+  bodyFatPercent: number | null;
+  time: number;
   displayWeight: number | null;
-  displayAvg7: number | null;
+  delta: number | null;
   targetPath: number | null;
 };
 
@@ -88,9 +89,9 @@ export function WeightChart({
   const { settings } = useAppSettings();
   const [zoom, setZoom] = useState<ZoomRange>("1M");
   const rawId = useId();
-  const gradientId = `weight-avg-fill-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const gradientId = `weight-fill-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
-  const allChartData = useMemo(() => buildEnrichedChartData(entries), [entries]);
+  const allChartData = useMemo(() => buildWeighInSeries(entries), [entries]);
   const targetDate = normalizeGoalTargetDate(settings.weightGoalTargetDate);
   // On short windows the far-off goal would crush the Y-axis and flatten real
   // progress; scale to visible data and annotate the goal in the header strip instead.
@@ -102,7 +103,7 @@ export function WeightChart({
     }
 
     const lastPoint = allChartData[allChartData.length - 1];
-    const currentWeight = lastPoint?.weight ?? lastPoint?.avg7 ?? null;
+    const currentWeight = lastPoint?.weight ?? null;
     return {
       targetDate,
       requiredPace: lastPoint
@@ -136,7 +137,6 @@ export function WeightChart({
     const transformed: WeightChartPoint[] = filteredData.map((point) => ({
       ...point,
       displayWeight: point.weight,
-      displayAvg7: point.avg7,
       targetPath: null,
     }));
 
@@ -146,44 +146,12 @@ export function WeightChart({
 
     const lastPoint = transformed[transformed.length - 1];
     if (targetDate <= lastPoint.date) return transformed;
-    const currentWeight = lastPoint.displayWeight ?? lastPoint.displayAvg7;
-    const targetWeight = goalWeight;
-    if (currentWeight == null) {
-      return transformed;
-    }
-
-    const hasTarget = transformed.some((point) => point.date === targetDate);
-    const base = transformed.map((point) => ({
-      ...point,
-      targetPath: point.date === lastPoint.date ? currentWeight : null,
-    }));
-
-    if (hasTarget) {
-      return base.map((point) => ({
-        ...point,
-        targetPath:
-          point.date === lastPoint.date
-            ? currentWeight
-            : point.date === targetDate
-              ? targetWeight
-              : point.targetPath,
-      }));
-    }
-
     return [
-      ...base,
-      {
-        date: targetDate,
-        weight: null,
-        avg7: null,
-        status: null,
-        bodyFatPercent: null,
-        deltaVsAvg7: null,
-        displayWeight: null,
-        displayAvg7: null,
-        targetPath: targetWeight,
-      },
-    ].sort((a, b) => a.date.localeCompare(b.date));
+      ...transformed.slice(0, -1),
+      { ...lastPoint, targetPath: lastPoint.displayWeight },
+      { date: targetDate, time: Date.parse(targetDate), displayWeight: null, delta: null, status: null,
+        bodyFatPercent: null, targetPath: goalWeight },
+    ];
   }, [filteredData, goalWeight, showFullGoal, targetDate]);
 
   if (entries.length === 0) {
@@ -198,7 +166,7 @@ export function WeightChart({
   }
 
   const values = chartData.flatMap((point) =>
-    [point.displayWeight, point.displayAvg7, point.targetPath].filter(
+    [point.displayWeight, point.targetPath].filter(
       (value): value is number => value != null
     )
   );
@@ -248,7 +216,7 @@ export function WeightChart({
                 aria-pressed={active}
                 onClick={() => setZoom(range)}
                 className={cn(
-                  "min-h-11 rounded-control px-2.5 text-caption font-medium tabular-nums transition-colors sm:px-3",
+                  "min-h-11 min-w-11 rounded-control px-2.5 text-caption font-medium tabular-nums transition-colors sm:px-3",
                   active
                     ? "bg-ink text-on-ink"
                     : "text-secondary hover:bg-row-hover hover:text-primary"
@@ -277,8 +245,8 @@ export function WeightChart({
             >
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-chart-2)" stopOpacity={0.22} />
-                  <stop offset="100%" stopColor="var(--color-chart-2)" stopOpacity={0.01} />
+                  <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -288,8 +256,11 @@ export function WeightChart({
                 opacity={0.5}
               />
               <XAxis
-                dataKey="date"
-                tickFormatter={(value: string) => formatChartDate(value, zoom)}
+                dataKey="time"
+                type="number"
+                domain={["dataMin", "dataMax"]}
+                ticks={chartData.map(point => point.time)}
+                tickFormatter={(value: number) => formatChartDate(new Date(value).toISOString().slice(0, 10), zoom)}
                 tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }}
                 axisLine={{ stroke: "var(--color-border)" }}
                 tickLine={false}
@@ -316,29 +287,13 @@ export function WeightChart({
               ) : null}
               <Area
                 isAnimationActive={false}
-                dataKey="displayAvg7"
-                type="monotone"
-                stroke="none"
-                fill={`url(#${gradientId})`}
-                connectNulls
-                tooltipType="none"
-              />
-              <Line
-                isAnimationActive={false}
-                dataKey="displayAvg7"
-                stroke="var(--color-chart-2)"
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4, fill: "var(--color-chart-2)", stroke: "var(--surface-raised)", strokeWidth: 2 }}
-                connectNulls
-                type="monotone"
-              />
-              <Scatter
-                isAnimationActive={false}
                 dataKey="displayWeight"
-                fill="var(--color-chart-1)"
-                opacity={0.85}
-                r={3.5}
+                type="monotone"
+                stroke="var(--color-chart-1)"
+                strokeWidth={2.5}
+                fill={`url(#${gradientId})`}
+                dot={filteredData.length < 50 ? { r: 2.5, fill: "var(--color-chart-1)" } : false}
+                activeDot={{ r: 5, stroke: "var(--surface-raised)", strokeWidth: 2 }}
               />
               <Line
                 isAnimationActive={false}
@@ -362,10 +317,6 @@ export function WeightChart({
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="size-2 rounded-full bg-chart-1" />
           Weigh-ins
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className="h-0.5 w-5 bg-chart-2" />
-          7-day average
         </span>
         {showFullGoal && goalWeight != null ? (
           <span className="inline-flex items-center gap-2">
@@ -398,17 +349,10 @@ function WeightChartTooltip({ active, payload, label }: WeightChartTooltipProps)
   }
 
   const weight = point.displayWeight;
-  const avg7 = point.displayAvg7;
-  const delta = point.deltaVsAvg7;
+  const delta = point.delta;
   const secondaryWeight = weight != null ? formatBodyweightSecondary(weight) : "";
-  const formattedDelta =
-    delta == null
-      ? null
-      : delta < 0
-        ? `−${Math.abs(delta).toFixed(1)} lb vs 7d avg`
-        : delta > 0
-          ? `+${delta.toFixed(1)} lb vs 7d avg`
-          : "On 7d avg";
+  const formattedDelta = delta == null ? null
+    : `${delta > 0 ? "+" : ""}${delta.toFixed(1)} lb vs previous`;
 
   const deltaToneClass =
     delta == null || Math.abs(delta) < 0.2
@@ -441,13 +385,6 @@ function WeightChartTooltip({ active, payload, label }: WeightChartTooltipProps)
           </div>
         ) : null}
 
-        {avg7 != null ? (
-          <div className="flex items-baseline justify-between gap-4">
-            <span className="text-tertiary">7-day avg</span>
-            <span className="num font-medium text-primary">{formatBodyweight(avg7)}</span>
-          </div>
-        ) : null}
-
         {formattedDelta ? (
           <p className={cn("num text-[12px] font-medium", deltaToneClass)}>{formattedDelta}</p>
         ) : null}
@@ -461,7 +398,7 @@ function WeightChartTooltip({ active, payload, label }: WeightChartTooltipProps)
           </div>
         ) : null}
 
-        {weight == null && avg7 == null && point.targetPath != null ? (
+        {weight == null && point.targetPath != null ? (
           <div>
             <div className="flex items-baseline justify-between gap-4">
               <span className="text-tertiary">Target path</span>
@@ -484,21 +421,12 @@ function TargetDateNote({ summary }: { summary: TargetDateSummary | null }) {
     return null;
   }
 
-  const paceCopy =
-    summary.requiredPace != null
-      ? `Required pace: about ${formatBodyweightRate(-summary.requiredPace)}. ${
-          summary.requiredPace >= 2
-            ? "This is an aggressive target; use the trend as guidance, not medical advice."
-            : "Use the trend as guidance, not medical advice."
-        }`
-      : "Log current weight and goal weight to estimate the required pace.";
-
   const isAggressive = summary.requiredPace != null && summary.requiredPace >= 2;
 
   return (
     <Notice tone={isAggressive ? "ember" : "accent"} className="mt-4">
-      Target date: {formatTargetDate(summary.targetDate)}. {paceCopy} The target path connects your
-      latest reading to your chosen goal; it is not a prediction.
+      Target date: {formatTargetDate(summary.targetDate)}. The dashed path connects your latest
+      reading to your goal. {isAggressive && "This is an aggressive target; use the trend as guidance, not medical advice."}
     </Notice>
   );
 }
@@ -520,7 +448,7 @@ function formatChartDate(dateStr: string, zoom: ZoomRange): string {
     return date.toLocaleDateString("en-US", { weekday: "short" });
   }
   if (zoom === "ALL") {
-    return date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
   }
 
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });

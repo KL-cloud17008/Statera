@@ -16,6 +16,7 @@ import {
   FlexibilityLiveOverview,
   FlexibilityLiveOverviewFallback,
 } from "@/components/mobility/FlexibilityLiveOverview";
+import { MobilityChecklist } from "@/components/mobility/MobilityChecklist";
 import { Badge } from "@/components/ui/badge";
 import { PageTitle, Section } from "@/components/ui/ledger";
 import {
@@ -45,14 +46,7 @@ export const metadata: Metadata = {
     "The reference for home core strength, mobility and balance — purpose, standards and progression. Perform and log routines on Mobility.",
 };
 
-/**
- * The reference/system surface.
- *
- * This page explains what each block is FOR and how it progresses. It
- * deliberately does not reproduce per-drill dosage — that lives on Mobility,
- * which is the working surface — and it carries no logging controls. Every
- * block links into the matching Mobility section to actually perform it.
- */
+// Optional practice uses local checkmarks. Scheduled completion stays on Mobility.
 export default function FlexibilityBalancePage() {
   const programs = getAllMobilityPrograms();
   const allBlocks = programs.flatMap((program) => program.blocks);
@@ -109,6 +103,7 @@ export default function FlexibilityBalancePage() {
 
       <nav aria-label="Movement reference sections" className="mt-6 flex flex-wrap gap-2">
         {[
+          { href: "#practice", label: "Practice drills" },
           { href: "#home-core", label: "Home core" },
           { href: "#ankle-range", label: "Ankle range" },
           { href: "#supported-balance", label: "Balance" },
@@ -125,6 +120,19 @@ export default function FlexibilityBalancePage() {
           </a>
         ))}
       </nav>
+
+      <details id="practice" className="mt-5 min-w-0 scroll-mt-24">
+        <summary className="min-h-12 cursor-pointer rounded-panel border border-rule bg-raised px-4 py-3 text-row font-medium">
+          Practice ankle range &amp; balance · hold timers
+        </summary>
+        <p className="my-3 text-caption text-secondary">Practice checks stay on this page. Log scheduled routines on Mobility.</p>
+        <MobilityChecklist title="Ankle range & balance" blocks={[
+          dailyMinimum,
+          { id: "balance-practice", title: "Supported balance", duration: "2–5 min",
+            purpose: "Keep support within reach and your eyes open.",
+            exercises: balanceDrills.filter(drill => !dailyMinimum.exercises.some(other => other.id === drill.id)) },
+        ].filter(block => block.exercises.length)} />
+      </details>
 
       <Section title="When to use each routine" className="mt-8">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

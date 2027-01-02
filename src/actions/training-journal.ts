@@ -96,6 +96,19 @@ export async function saveRecoveryCheckIn(form: FormData): Promise<JournalResult
   return result;
 }
 
+export async function undoNewRecovery(date: string, revision: string): Promise<JournalResult> {
+  const user = await getOrCreateCurrentUser();
+  if (!user || !revision || date !== getTodayDateString(user.timezone) || !await trainingJournalInstalled()) return unavailable;
+  const result = await prisma.recoveryCheckIn.deleteMany({
+    where: { userId: user.id, date: measurementDate(date), updatedAt: new Date(revision) },
+  });
+  if (!result.count) return changed;
+  revalidatePath("/");
+  revalidatePath("/workout/journal");
+  revalidatePath("/workout/suggestions");
+  return {};
+}
+
 export async function saveSupplement(form: FormData): Promise<JournalResult & { entry?: SupplementEntry }> {
   const user = await getOrCreateCurrentUser();
   if (!user) return { error: "Sign in to save a supplement entry." };

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, PageTitle, Section } from "@/components/ui/ledger";
 import { SessionPrepStrip } from "@/components/workout/SessionPrepStrip";
 import { ExerciseFormGuide } from "@/components/workout/ExerciseFormGuide";
+import { PlanSearch } from "@/components/workout/PlanSearch";
 import { PlanExerciseDrawerTrigger } from "@/components/workout/PlanExerciseDrawerTrigger";
 import { WorkoutSessionActionButton } from "@/components/workout/WorkoutSessionActionButton";
 import { WorkoutPlanResetButton } from "@/components/workout/WorkoutPlanResetButton";
@@ -105,12 +106,66 @@ export default async function WorkoutPlanPage() {
         }
       />
 
+      {plans.length > 0 && (
+        <div className="mb-4 min-w-0 space-y-2">
+          <nav
+            aria-label="Plan days"
+            className="grid grid-cols-7 gap-0.5 rounded-control border border-rule bg-sunken p-1"
+          >
+            {PLAN_DAYS.map((dayOfWeek) => {
+              const day = DAY_NAMES[dayOfWeek];
+              const dayPlan = shownPlan(dayOfWeek);
+              const dayLoggable = dayPlan?.exercises.filter(isLoggableTrainingExercise) ?? [];
+              const daySets = dayLoggable
+                .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
+                .reduce((s, ex) => s + ex.sets, 0);
+              const dayOptionalSets = dayLoggable
+                .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
+                .reduce((s, ex) => s + ex.sets, 0);
+              const dayFlowCount = dayLoggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
+              const isToday = dayOfWeek === trainingDayOfWeek;
+              return (
+                <a
+                  key={day}
+                  aria-label={isToday ? `${day} · Today` : day}
+                  aria-current={isToday ? "location" : undefined}
+                  href={`#${day.toLowerCase()}`}
+                  className={cn(
+                    "inline-flex min-h-12 flex-col items-center justify-center rounded-control px-1 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                    isToday
+                      ? "bg-ink text-on-ink"
+                      : "text-secondary hover:bg-raised hover:text-primary"
+                  )}
+                >
+                  <span className="lg:hidden">{day.slice(0, 3)}</span>
+                  <span className="hidden lg:inline">{day}</span>
+                  <span
+                    className={cn(
+                      "num text-[11px] font-normal md:inline",
+                      !isToday && "hidden",
+                      isToday ? "text-on-ink/80" : "text-tertiary"
+                    )}
+                  >
+                    {isToday ? "Today" : dayPlan
+                      ? `${daySets}s${dayOptionalSets ? `+${dayOptionalSets}` : ""}${dayFlowCount ? ` + ${dayFlowCount}F` : ""}`
+                      : "Rest"}
+                  </span>
+                </a>
+              );
+            })}
+          </nav>
+          <PlanSearch days={PLAN_DAYS.map(day => ({
+            name: DAY_NAMES[day],
+            movements: shownPlan(day)?.exercises.filter(isLoggableTrainingExercise).map(ex => ex.exerciseName) ?? [],
+          }))} />
+        </div>
+      )}
       {plans.length > 0 ? (
         <section
           aria-label="Weekly programme overview"
           className="min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
             <div className="min-w-0 flex-1">
               <p className="text-caption font-medium text-tertiary">Weekly protocol</p>
               <p className="mt-1.5 max-w-3xl text-body leading-relaxed text-secondary">
@@ -156,51 +211,7 @@ export default async function WorkoutPlanPage() {
             </div>
           </dl>
 
-          <nav
-            aria-label="Plan days"
-            className="mt-5 grid grid-cols-7 gap-1 rounded-control border border-rule bg-sunken p-1"
-          >
-            {PLAN_DAYS.map((dayOfWeek) => {
-              const day = DAY_NAMES[dayOfWeek];
-              const dayPlan = shownPlan(dayOfWeek);
-              const dayLoggable = dayPlan?.exercises.filter(isLoggableTrainingExercise) ?? [];
-              const daySets = dayLoggable
-                .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && !isOptionalPlanExercise(ex))
-                .reduce((s, ex) => s + ex.sets, 0);
-              const dayOptionalSets = dayLoggable
-                .filter((ex) => !isContinuousTrainingExercise(ex.exerciseName) && isOptionalPlanExercise(ex))
-                .reduce((s, ex) => s + ex.sets, 0);
-              const dayFlowCount = dayLoggable.filter((ex) => isContinuousTrainingExercise(ex.exerciseName)).length;
-              const isToday = dayOfWeek === trainingDayOfWeek;
-              return (
-                <a
-                  key={day}
-                  aria-label={day}
-                  aria-current={isToday ? "location" : undefined}
-                  href={`#${day.toLowerCase()}`}
-                  className={cn(
-                    "inline-flex min-h-12 flex-col items-center justify-center rounded-control px-1 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                    isToday
-                      ? "bg-ink text-on-ink"
-                      : "text-secondary hover:bg-raised hover:text-primary"
-                  )}
-                >
-                  <span className="lg:hidden">{day.slice(0, 3)}</span>
-                  <span className="hidden lg:inline">{day}</span>
-                  <span
-                    className={cn(
-                      "num hidden text-[11px] font-normal md:inline",
-                      isToday ? "text-on-ink/80" : "text-tertiary"
-                    )}
-                  >
-                    {dayPlan
-                      ? `${daySets}s${dayOptionalSets ? `+${dayOptionalSets}` : ""}${dayFlowCount ? ` + ${dayFlowCount}F` : ""}`
-                      : "Rest"}
-                  </span>
-                </a>
-              );
-            })}
-          </nav>
+
         </section>
       ) : (
         <Section className="mt-6">
@@ -214,7 +225,7 @@ export default async function WorkoutPlanPage() {
 
       {special ? (
         <Notice tone="accent" className="mt-5">
-          {christmas ? "27 December only" : "Today only"} · <a className="underline" href={`#${DAY_NAMES[special.dayOfWeek].toLowerCase()}`}>{special.sessionName}</a>.
+          {christmas ? "27 December only" : "Today only"} · <a className="inline-flex min-h-11 max-w-full items-center underline" href={`#${DAY_NAMES[special.dayOfWeek].toLowerCase()}`}>{special.sessionName}</a>.
           {" "}The weekly targets above stay the same.
         </Notice>
       ) : null}
@@ -368,7 +379,8 @@ export default async function WorkoutPlanPage() {
                   return (
                     <li
                       key={exercise.id}
-                      className="py-3 first:pt-1 last:pb-0"
+                      id={`${day.toLowerCase()}-${idx}`}
+                      className="scroll-mt-24 py-3 first:pt-1 last:pb-0"
                       data-kind={optional ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -409,6 +421,8 @@ export default async function WorkoutPlanPage() {
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 pl-6">
+                        <Link className="inline-flex min-h-11 items-center text-caption font-medium text-accent hover:underline"
+                          href={`/workout/exercise/${encodeURIComponent(exercise.exerciseName)}`}>Progression ↗</Link>
                         <PlanExerciseDrawerTrigger exerciseName={exercise.exerciseName} cues={exercise.cues} />
                         <ExerciseFormGuide name={exercise.exerciseName} cues={exercise.cues} />
                       </div>

@@ -414,6 +414,20 @@ export async function resetCurrentWorkoutPlan(): Promise<WorkoutMutationResult> 
   return result;
 }
 
+export async function openTodaysWorkout() {
+  const user = await getOrCreateCurrentUser();
+  if (!user) return { error: "Sign in to start training." };
+  const today = getTrainingDate(new Date(), user.timezone);
+  const date = today.toISOString().slice(0, 10);
+  if (!getPlanDayForDate(date, today.getUTCDay())) return { href: "/workout" };
+  const statuses = await getWorkoutPlanDayStatuses(user.id, user.timezone);
+  const target = statuses.find(day => day.dayOfWeek === today.getUTCDay());
+  if (!target || statuses.some(day => day.status === "resume")) return { href: "/workout" };
+  if (target.status === "view") return { href: `/workout/history/${target.sessionId}` };
+  const result = await startWorkoutSession(target.planId);
+  return { href: "/workout", error: result.error };
+}
+
 export async function startWorkoutSession(planId: string): Promise<WorkoutSessionActionResult> {
   const user = await getOrCreateCurrentUser();
   if (!user) return { error: "Not authenticated" };

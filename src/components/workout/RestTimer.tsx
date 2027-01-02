@@ -129,10 +129,10 @@ export function RestTimer({ defaultSeconds = 90, sessionId = "preview" }: { defa
             type="button"
             variant="ghost"
             className="min-h-12 min-w-12 px-2 tabular-nums"
-            onClick={() => adjust(15)}
-            aria-label="Increase rest by 15 seconds"
+            onClick={() => adjust(30)}
+            aria-label="Increase rest by 30 seconds"
           >
-            +15
+            +30
           </Button>
           {running ? (
             <Button

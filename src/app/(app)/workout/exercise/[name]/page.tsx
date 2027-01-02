@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getExerciseHistory } from "@/actions/workout";
+import { ExerciseTrend } from "@/components/workout/ExerciseTrend";
 import { ExerciseFormGuide } from "@/components/workout/ExerciseFormGuide";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,7 +10,7 @@ import { Figure, Num, PageTitle, Row, Rows, Section, Sub } from "@/components/ui
 import { getOrCreateCurrentUser } from "@/lib/current-user";
 import { getWorkoutSessionLoadUnit } from "@/lib/workout-session-meta";
 import { calculateSetVolume } from "@/lib/workout-stats";
-import { formatWorkoutLoad, formatWorkoutVolume } from "@/lib/units";
+import { formatWorkoutLoad, formatWorkoutVolume, workoutLoadToKg } from "@/lib/units";
 import { ListChecks } from "lucide-react";
 
 export async function generateMetadata({
@@ -64,6 +65,11 @@ export default async function ExerciseHistoryPage({
     }
   }
 
+  const trend = [...dates].reverse().flatMap(date => {
+    const kg = Math.max(0, ...(byDate.get(date) ?? []).map(set =>
+      workoutLoadToKg(set.weightUsed, getWorkoutSessionLoadUnit(set.workoutSession.notes)) ?? 0));
+    return kg ? [{ date, kg: Number(kg.toFixed(2)) }] : [];
+  });
   return (
     <>
       <PageTitle
@@ -71,7 +77,7 @@ export default async function ExerciseHistoryPage({
         title={exerciseName}
         lead={`${sets.length} total sets across ${dates.length} logged sessions.`}
         action={
-          <Button asChild variant="secondary" size="sm">
+          <Button asChild variant="secondary" size="sm" className="min-h-11">
             <Link href="/workout/history">
               <ArrowLeft className="size-4" />
               Back to history
@@ -81,10 +87,11 @@ export default async function ExerciseHistoryPage({
       />
 
       <ExerciseFormGuide name={exerciseName} />
+      {trend.length > 1 && <ExerciseTrend data={trend} />}
 
       {bestSet ? (
-        <Section className="mt-6" title="Highest-volume set">
-          <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+        <Section className="mt-6 min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5" title="Highest-volume set">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
             <Figure label="Load" value={formatWorkoutLoad(bestSet.weightUsed, bestSetLoadUnit)} size="lg" tone="accent" />
             <Figure label="Reps" value={bestSet.repsCompleted ?? "--"} size="lg" />
             <Figure label="Volume" value={formatWorkoutVolume(bestVolume)} size="lg" />
@@ -107,6 +114,7 @@ export default async function ExerciseHistoryPage({
         return (
           <Section
             key={date}
+            className="mt-5 min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5"
             title={new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
               weekday: "short",
               month: "short",

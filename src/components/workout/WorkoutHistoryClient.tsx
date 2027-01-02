@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertCircle, Award, CheckCircle2, ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { filterHistory, type HistoryFilter } from "@/lib/training-review";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageTitle, Section } from "@/components/ui/ledger";
@@ -24,15 +26,14 @@ type HistorySession = {
   durationMinutes: number | null;
   prCount: number;
   exercises: string[];
+  lifts: { name: string; dose: string; pr: boolean }[];
 };
-
-type HistoryFilter = "all" | "complete" | "partial" | "prs";
 
 const FILTER_OPTIONS: ReadonlyArray<{ value: HistoryFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "complete", label: "Complete" },
-  { value: "partial", label: "Partial" },
-  { value: "prs", label: "With PRs" },
+  { value: "partial", label: "Partial / Missed" },
+  { value: "prs", label: "Has PRs" },
 ];
 
 type MonthGroup = {
@@ -63,6 +64,7 @@ function groupSessionsByMonth(sessions: HistorySession[]): MonthGroup[] {
 
 export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] }) {
   const [monthDate, setMonthDate] = useState(() => new Date());
+  const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<HistoryFilter>("all");
   const [visibleCount, setVisibleCount] = useState(20);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -89,23 +91,11 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
     );
   }, [monthDate, sessions]);
 
-  const filterCounts = useMemo<Record<HistoryFilter, number>>(
-    () => ({
-      all: sessions.length,
-      complete: sessions.filter((s) => s.completionStatus === "complete").length,
-      partial: sessions.filter((s) => s.completionStatus === "partial").length,
-      prs: sessions.filter((s) => s.prCount > 0).length,
-    }),
-    [sessions]
-  );
-
-  const filteredSessions = useMemo(() => {
-    const base = selectedDate ? sessionMap.get(selectedDate) ?? [] : sessions;
-    if (selectedDate || activeFilter === "all") return base;
-    if (activeFilter === "complete") return base.filter((s) => s.completionStatus === "complete");
-    if (activeFilter === "partial") return base.filter((s) => s.completionStatus === "partial");
-    return base.filter((s) => s.prCount > 0);
-  }, [sessions, selectedDate, sessionMap, activeFilter]);
+  const matches = useMemo(() => filterHistory(sessions, query, "all"), [sessions, query]);
+  const filteredSessions = useMemo(() => filterHistory(
+    selectedDate ? matches.filter(s => s.trainingDate === selectedDate) : matches,
+    "", activeFilter
+  ), [matches, selectedDate, activeFilter]);
 
   const visibleSessions = selectedDate ? filteredSessions : filteredSessions.slice(0, visibleCount);
   const monthGroups = useMemo(() => groupSessionsByMonth(visibleSessions), [visibleSessions]);
@@ -156,7 +146,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
           <div className="min-w-0 space-y-4 xl:col-span-4 xl:sticky xl:top-6">
             <section
               aria-label="Training calendar"
-              className="min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5"
+              className="min-w-0 rounded-panel border border-rule bg-raised px-2 py-4 sm:px-4 sm:py-5"
             >
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-rule pb-3">
                 <h2 className="text-body font-semibold text-primary">
@@ -216,7 +206,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                       type="button"
                       aria-pressed={isSelected}
                       aria-label={`${label}, ${daySessions.length} ${daySessions.length === 1 ? "session" : "sessions"}`}
-                      onClick={() => setSelectedDate(isSelected ? null : day.date)}
+                      onClick={() => { setActiveFilter("all"); setSelectedDate(isSelected ? null : day.date); }}
                       className={cn(
                         "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control border px-1 py-1.5",
                         "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
@@ -267,6 +257,9 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
 
           {/* Right: Filter Bar + Month-Grouped Session Ledger */}
           <div className="min-w-0 xl:col-span-8">
+            <Input className="mb-3 h-12 bg-raised" type="search" aria-label="Find a session or exercise"
+              value={query} placeholder="Find a session or exercise…"
+              onChange={event => { setQuery(event.target.value); setVisibleCount(20); setSelectedDate(null); }} />
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div
                 role="group"
@@ -275,7 +268,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
               >
                 {FILTER_OPTIONS.map((option) => {
                   const active = !selectedDate && activeFilter === option.value;
-                  const count = filterCounts[option.value];
+                  const count = filterHistory(matches, "", option.value).length;
                   return (
                     <button
                       key={option.value}
@@ -325,7 +318,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => handleSelectFilter("all")}
+                  onClick={() => { setQuery(""); handleSelectFilter("all"); }}
                 >
                   Show all sessions
                 </Button>
@@ -354,10 +347,11 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-body font-semibold leading-snug text-primary break-words">
-                                  {session.label}
+                                  <Link href={`/workout/history/${session.id}`} className="inline-flex min-h-11 items-center hover:text-accent">{session.label}</Link>
                                 </h3>
                               </div>
                               <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                <Link className="inline-flex min-h-11 items-center gap-1 text-accent" href={`/workout/history/${session.id}#edit-date`} title="Edit session date">
                                 <time
                                   dateTime={session.trainingDate}
                                   className="num text-caption font-medium text-secondary"
@@ -367,7 +361,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                                     month: "short",
                                     day: "numeric",
                                   })}
-                                </time>
+                                </time><Pencil className="size-3" aria-hidden /><span className="sr-only">Edit date</span></Link>
                                 <span
                                   className="completion-badge"
                                   data-status={session.completionStatus}
@@ -390,7 +384,7 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
 
                             <Button asChild variant="secondary" size="icon-sm" className="size-11 shrink-0">
                               <Link
-                                href={`/workout/history/${session.id}`}
+                                href={`/workout/history/${session.id}#edit-sets`}
                                 aria-label={`Edit session · ${session.label} · ${session.trainingDate}`}
                               >
                                 <Pencil className="size-4" aria-hidden />
@@ -427,18 +421,17 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
                             </div>
                           </dl>
 
-                          <details className="mt-2">
-                            <summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary hover:text-primary">
-                              Exercise history · {session.exercises.length} movements
+                          <details className="group mt-2">
+                            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-caption font-medium text-secondary hover:text-primary">
+                              Top lifts &amp; PRs · {session.exercises.length} movements
+                              <span aria-hidden="true" className="text-lg text-accent group-open:rotate-180">⌄</span>
                             </summary>
                             <div className="flex flex-wrap gap-1.5 pt-1 pb-1">
-                              {session.exercises.map((exercise) => (
-                                <Link
-                                  key={`${session.id}-${exercise}`}
-                                  href={`/workout/exercise/${encodeURIComponent(exercise)}`}
-                                  className="inline-flex min-h-11 items-center rounded-control border border-rule bg-sunken/50 px-2.5 text-caption text-secondary transition-colors hover:border-rule-strong hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                                >
-                                  {exercise}
+                              {session.lifts.map(lift => (
+                                <Link key={lift.name} href={`/workout/exercise/${encodeURIComponent(lift.name)}`}
+                                  className="flex min-h-11 w-full min-w-0 flex-wrap items-center justify-between gap-1 border-t border-rule text-caption text-secondary hover:text-accent">
+                                  <span className="min-w-0">{lift.name} {lift.pr && <strong className="text-accent">PR</strong>}</span>
+                                  <span className="num whitespace-normal">{lift.dose}</span>
                                 </Link>
                               ))}
                             </div>

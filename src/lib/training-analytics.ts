@@ -59,6 +59,7 @@ export type WeeklyCompliancePoint = {
 };
 
 export type MuscleGroupVolume = {
+  leadingExercise: string;
   muscleGroup: string;
   completedWorkingSets: number;
   weeklyAverageSets: number;
@@ -118,6 +119,8 @@ export type ExerciseDirectoryEntry = {
 };
 
 export type TrainingAnalyticsReport = {
+  todayDate: string;
+  weeklyRecords: string[];
   plannedWeeklyWorkingSets: number;
   plannedWeeklyOptionalSets: number;
   plannedWeeklyFlows: number;
@@ -392,14 +395,15 @@ export function buildTrainingAnalytics({
   });
 
   // 2. Per-muscle-group volume (excluding continuous flows from working-set totals)
-  const muscleMap = new Map<string, { sets: number; tonnageKg: number }>();
+  const muscleMap = new Map<string, { sets: number; tonnageKg: number; lifts: Map<string, number> }>();
   for (const session of completedInWindow) {
     const loadUnit = getWorkoutSessionLoadUnit(session.notes);
     for (const set of session.sets) {
       if (isAtHomePrimerExerciseName(set.exerciseName)) continue;
       if (isContinuousTrainingExercise(set.exerciseName)) continue;
       const group = classifyMuscleGroup(set.exerciseName);
-      const existing = muscleMap.get(group) ?? { sets: 0, tonnageKg: 0 };
+      const existing = muscleMap.get(group) ?? { sets: 0, tonnageKg: 0, lifts: new Map<string, number>() };
+      existing.lifts.set(set.exerciseName, (existing.lifts.get(set.exerciseName) ?? 0) + 1);
       existing.sets += 1;
       existing.tonnageKg += calculateSetVolume(set.weightUsed, set.repsCompleted, loadUnit);
       muscleMap.set(group, existing);
@@ -409,6 +413,7 @@ export function buildTrainingAnalytics({
   const muscleGroups: MuscleGroupVolume[] = [...muscleMap.entries()]
     .map(([muscleGroup, data]) => ({
       muscleGroup,
+      leadingExercise: [...data.lifts].sort((a, b) => b[1] - a[1])[0][0],
       completedWorkingSets: data.sets,
       weeklyAverageSets: Math.round((data.sets / activeWeekDivisor) * 10) / 10,
       tonnageKg: Math.round(data.tonnageKg),
@@ -487,7 +492,7 @@ export function buildTrainingAnalytics({
 
   // 5. Key lift progression cards (across all completed sessions chronologically)
   const completedAllAsc = [...sessions]
-    .filter((s) => s.completed)
+    .filter((s) => s.completed && s.trainingDate <= todayDate)
     .sort((a, b) => a.trainingDate.localeCompare(b.trainingDate));
 
   const byLift = new Map<
@@ -534,6 +539,8 @@ export function buildTrainingAnalytics({
           bestE1rmKg:
             e1rm != null && (prev?.bestE1rmKg == null || e1rm > prev.bestE1rmKg) ? e1rm : (prev?.bestE1rmKg ?? null),
         });
+      } else if (e1rm != null && (prev.bestE1rmKg == null || e1rm > prev.bestE1rmKg)) {
+        prev.bestE1rmKg = e1rm;
       }
     }
 
@@ -550,10 +557,15 @@ export function buildTrainingAnalytics({
     }
   }
 
+  const weeklyRecords: string[] = [];
   const allLoggedLifts = [...byLift.entries()].map(([identity, { displayName, sessions: liftSessions }]) => {
     const latest = liftSessions.at(-1)!;
     const first = liftSessions[0]!;
     const allTimeTop = Math.max(...liftSessions.map((s) => s.topWeightKg));
+    // Include records followed by another workout later in the same week.
+    const beforeWeek = liftSessions.filter(lift => lift.date < currentWeekMonday);
+    const priorBest = Math.max(first.topWeightKg, ...beforeWeek.map(lift => lift.topWeightKg));
+    if (allTimeTop > priorBest) weeklyRecords.push(`${displayName} · ${Number(allTimeTop.toFixed(2))} kg`);
     const priorTop = liftSessions.length > 1 ? Math.max(...liftSessions.slice(0, -1).map((s) => s.topWeightKg)) : 0;
     const bestOverall = liftSessions.reduce((best, curr) => (curr.topWeightKg >= best.topWeightKg ? curr : best), first);
     const bestE1rmKg = liftSessions.reduce<number | null>(
@@ -644,6 +656,8 @@ export function buildTrainingAnalytics({
   );
 
   return {
+    todayDate,
+    weeklyRecords,
     plannedWeeklyWorkingSets,
     plannedWeeklyOptionalSets,
     plannedWeeklyFlows,

@@ -155,20 +155,38 @@ export default async function WorkoutPage() {
   }
 
   return (
-    <WorkoutPageClient
-      offlineAccountId={user.supabaseUserId}
-      todayPlan={todayPlan ? {
-        id: todayPlan.id,
-        completedSessionId: oneOff?.completedSessionId,
-        dayOfWeek: todayPlan.dayOfWeek,
-        sessionName: todayPlan.sessionName,
-        exercises: todayPlan.exercises.filter(isLoggableTrainingExercise),
-      } : null}
-      activeSession={activeSession}
-      catchUpReport={oneOff ? null : catchUpReport}
-      trainingDayOfWeek={trainingDayOfWeek}
-      todayBackPain={todaysPain?.lowerBackPain}
-      footPainGateActive={(todaysPain?.footPain ?? 0) >= 3}
-    />
+    <>
+      <WorkoutPageClient
+        offlineAccountId={user.supabaseUserId}
+        todayPlan={todayPlan ? {
+          id: todayPlan.id,
+          completedSessionId: oneOff?.completedSessionId,
+          dayOfWeek: todayPlan.dayOfWeek,
+          sessionName: todayPlan.sessionName,
+          exercises: todayPlan.exercises.filter(isLoggableTrainingExercise),
+        } : null}
+        activeSession={activeSession}
+        catchUpReport={oneOff ? null : catchUpReport}
+        trainingDayOfWeek={trainingDayOfWeek}
+        todayBackPain={todaysPain?.lowerBackPain}
+        footPainGateActive={(todaysPain?.footPain ?? 0) >= 3}
+      />
+      {oneOff && catchUpReport && catchUpReport.totalDeficitSets > 0 && (
+        <section id="missed-this-week" className="mt-5 min-w-0 scroll-mt-24 rounded-panel border border-rule bg-raised p-4 sm:p-5">
+          <h2 className="text-body font-semibold text-primary">Missed this week</h2>
+          <p className="mt-1 text-caption text-secondary">
+            Today’s special plan already accounts for catch-up work. These totals are for review only.
+          </p>
+          <ul className="mt-3 divide-y divide-rule">
+            {catchUpReport.missedDaySummaries.map(day => (
+              <li className="flex min-w-0 items-center justify-between gap-3 py-3 text-row" key={day.shortName}>
+                <span>{day.shortName}</span>
+                <span className="num text-secondary">{day.missedSets} missed sets</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

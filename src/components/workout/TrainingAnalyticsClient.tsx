@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { filterPrWall, formatWeeklySummary, PR_FILTERS, PR_SORTS, type PrFilter, type PrSort } from "@/lib/training-review";
 import Link from "next/link";
 import { useId, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -64,6 +66,8 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
     report.thisWeekSkippedExercises.length > 0 ? "this-week" : "multi-week"
   );
   const [prSearch, setPrSearch] = useState("");
+  const [prFilter, setPrFilter] = useState<PrFilter>("All");
+  const [prSort, setPrSort] = useState<PrSort>("Most recent");
   const [selectedMuscle, setSelectedMuscle] = useState<string>("All");
   const setupNotesRaw = useSyncExternalStore(subscribeWorkoutStorage, readSetupNotesSnapshot, () => "{}");
   const rawId = useId();
@@ -95,7 +99,7 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
 
   const filteredDirectory = useMemo(() => {
     const q = prSearch.trim().toLowerCase();
-    return report.exerciseDirectory.filter((item) => {
+    const matches = report.exerciseDirectory.filter((item) => {
       if (selectedMuscle !== "All" && item.muscleGroup !== selectedMuscle) return false;
       if (!q) return true;
       const setupNote = getExerciseSetupNoteFromRaw(setupNotesRaw, item.exerciseName).toLowerCase();
@@ -105,7 +109,18 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         setupNote.includes(q)
       );
     });
-  }, [report.exerciseDirectory, prSearch, selectedMuscle, setupNotesRaw]);
+    return filterPrWall(matches, prFilter, prSort, report.todayDate);
+  }, [report.exerciseDirectory, report.todayDate, prSearch, selectedMuscle, setupNotesRaw, prFilter, prSort]);
+
+  async function copySummary() {
+    if (!currentWeek) return;
+    try {
+      await navigator.clipboard.writeText(formatWeeklySummary(currentWeek, report.weeklyRecords));
+      toast.success("Weekly summary copied");
+    } catch {
+      toast.error("Clipboard unavailable. Allow clipboard access to copy the summary.");
+    }
+  }
 
   return (
     <>
@@ -114,6 +129,9 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
         lead={`Your last six weeks against a weekly target of ${report.plannedWeeklyWorkingSets} working sets and carry rounds.`}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button type="button" className="min-h-11" onClick={copySummary} disabled={!currentWeek}>
+              Copy weekly summary
+            </Button>
             <Button asChild variant="secondary" size="sm" className="min-h-11">
               <Link href="/workout">
                 <ArrowLeft className="size-4" />
@@ -204,26 +222,26 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by muscle group">
-              {directoryMuscleGroups.map((group) => {
-                const active = selectedMuscle === group;
-                return (
-                  <button
-                    key={group}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedMuscle(group)}
-                    className={cn(
-                      "min-h-11 rounded-control border px-3 py-1 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                      active
-                        ? "border-transparent bg-ink text-on-ink"
-                        : "border-rule bg-sunken/50 text-secondary hover:border-rule-strong hover:bg-row-hover hover:text-primary"
-                    )}
-                  >
-                    {group}
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap gap-1" role="group" aria-label="Filter PR Wall">
+                {PR_FILTERS.map(filter => (
+                  <button key={filter} type="button" aria-pressed={prFilter === filter}
+                    onClick={() => { setPrFilter(filter); setSelectedMuscle("All"); }}
+                    className="min-h-11 min-w-11 rounded-control px-2.5 text-caption text-secondary hover:bg-sunken aria-pressed:bg-ink aria-pressed:text-on-ink">
+                    {filter}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-2">
+                <select className="min-h-11 min-w-0 max-w-full rounded-control border border-rule bg-sunken px-2 text-caption"
+                  aria-label="Filter by muscle group" value={selectedMuscle} onChange={e => setSelectedMuscle(e.target.value)}>
+                  {directoryMuscleGroups.map(name => <option key={name} value={name}>{name === "All" ? "All muscles" : name}</option>)}
+                </select>
+                <select className="min-h-11 rounded-control border border-rule bg-sunken px-2 text-caption"
+                  aria-label="Sort PR Wall" value={prSort} onChange={e => setPrSort(e.target.value as PrSort)}>
+                  {PR_SORTS.map(sort => <option key={sort}>{sort}</option>)}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -239,10 +257,9 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
               {filteredDirectory.map((entry) => {
                 const pinnedNote = getExerciseSetupNoteFromRaw(setupNotesRaw, entry.exerciseName);
                 return (
-                  <button
+                  <Link
                     key={entry.exerciseName}
-                    type="button"
-                    onClick={() => dispatchOpenExerciseInsight({ exerciseName: entry.exerciseName })}
+                    href={`/workout/exercise/${encodeURIComponent(entry.exerciseName)}`}
                     className="group flex min-w-0 flex-col justify-between rounded-panel border border-rule bg-raised p-4 text-left transition-colors hover:border-rule-strong hover:bg-row-hover/60 focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <div className="w-full min-w-0">
@@ -297,10 +314,10 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                         {entry.sessionsCount} {entry.sessionsCount === 1 ? "session" : "sessions"}
                       </span>
                       <span className="inline-flex items-center gap-1 font-medium text-accent">
-                        Insights <ArrowUpRight className="size-3.5" aria-hidden />
+                        Progression <ArrowUpRight className="size-3.5" aria-hidden />
                       </span>
                     </div>
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -550,21 +567,25 @@ export function TrainingAnalyticsClient({ report }: { report: TrainingAnalyticsR
                     {report.muscleGroups.map((group) => {
                       const barPct = Math.round((group.completedWorkingSets / maxMuscleSets) * 100);
                       return (
-                        <Row key={group.muscleGroup} columns={MUSCLE_COLS} className="px-3">
-                          <div className="min-w-0">
-                            <span className="block break-words font-medium text-primary">
-                              {group.muscleGroup}
-                            </span>
-                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-pill bg-sunken">
-                              <div
-                                className="h-full rounded-pill bg-accent/85"
-                                style={{ width: `${barPct}%` }}
-                              />
+                        <Link key={group.muscleGroup} className="block min-h-11 hover:bg-row-hover"
+                          href={`/workout/exercise/${encodeURIComponent(group.leadingExercise)}`}>
+                          <Row columns={MUSCLE_COLS} className="px-3">
+                            <div className="min-w-0">
+                              <span className="block break-words font-medium text-primary">
+                                {group.muscleGroup}
+                              </span>
+                              <span className="block truncate text-caption text-secondary">{group.leadingExercise} ↗</span>
+                              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-pill bg-sunken">
+                                <div
+                                  className="h-full rounded-pill bg-accent/85"
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
                             </div>
-                          </div>
-                          <Num tone="accent">{group.weeklyAverageSets}</Num>
-                          <Num tone="secondary">{group.completedWorkingSets}</Num>
-                        </Row>
+                            <Num tone="accent">{group.weeklyAverageSets}</Num>
+                            <Num tone="secondary">{group.completedWorkingSets}</Num>
+                          </Row>
+                        </Link>
                       );
                     })}
                   </Rows>

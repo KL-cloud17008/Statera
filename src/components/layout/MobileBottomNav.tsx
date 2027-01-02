@@ -8,7 +8,7 @@ import { routeTone } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 
 const BOTTOM_TABS = [
-  { label: "Home", href: "/", icon: LayoutDashboard, match: (p: string) => p === "/" },
+  { label: "Home", href: "/", icon: LayoutDashboard, match: (p: string) => p === "/" || p === "/dashboard" },
   {
     label: "Workout",
     href: "/workout",
@@ -84,7 +84,7 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                     </span>
                   ) : null}
                 </span>
-                <span className="max-w-full truncate leading-none">{tab.label}</span>
+                <span className="max-w-full truncate leading-none">{isWorkoutWithLiveSession ? "Resume" : tab.label}</span>
               </Link>
             </li>
           );

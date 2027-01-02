@@ -54,6 +54,10 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
   const [savingDate, setSavingDate] = useState(false);
   const confirmCtrl = useConfirmAction();
   const operationInFlight = useRef(false);
+  const datePanel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (datePanel.current && window.location?.hash === "#edit-date") datePanel.current.open = true;
+  }, []);
   const editorRef = useRef<HTMLElement>(null);
   const revealRequested = useRef(false);
   useEffect(() => {
@@ -196,8 +200,8 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
           </p>
         </div>
       </div>
-      <details className="mt-1">
-        <summary className="text-caption font-medium text-secondary hover:text-primary">
+      <details id="edit-date" className="mt-1 scroll-mt-24" ref={datePanel}>
+        <summary className="min-h-11 cursor-pointer text-caption font-medium text-secondary hover:text-primary">
           {new Date(`${trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · Edit date
         </summary>
         <WorkoutHistoryDateEditor key={sessionId} sessionId={sessionId} trainingDate={trainingDate} maxDate={todayDate} disabled={saving || removing}
@@ -209,7 +213,7 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
       <p>{error}</p><Button type="button" variant="link" disabled={busy} onClick={() => router.refresh()}>Reload saved values</Button>
     </div> : null}
     <div className="workout-workspace !gap-6">
-      <section ref={editorRef} aria-label="Edit workout sets" className="exercise-editor min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
+      <section id="edit-sets" ref={editorRef} aria-label="Edit workout sets" className="exercise-editor scroll-mt-24 min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
         {target && currentExercise ? <>
           <ExerciseSelector id="history-exercise" exercises={movements} index={movements.indexOf(currentExercise)}
             sets={loggedSets} disabled={busy} onSelect={i => selectExercise(movements[i].exerciseName)} />

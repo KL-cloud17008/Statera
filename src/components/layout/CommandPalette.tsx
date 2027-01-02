@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { openTodaysWorkout } from "@/actions/workout";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -51,14 +53,18 @@ type CommandItem = {
 };
 
 export function CommandPalette({
+  movements,
   openSession = null,
   missedSetsThisWeek = 0,
 }: {
+  movements: string[];
   openSession?: OpenSessionIndicator;
   missedSetsThisWeek?: number;
 }) {
   const router = useRouter();
   const { resolvedTheme, toggleTheme } = useTheme();
+  const [help, setHelp] = useState(false);
+  const starting = useRef(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -67,8 +73,15 @@ export function CommandPalette({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "?" && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey &&
+          !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]'))) {
+        event.preventDefault();
+        setHelp(current => !current);
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setHelp(false);
         setOpen((current) => !current);
         setQuery("");
         setActiveIndex(0);
@@ -125,13 +138,21 @@ export function CommandPalette({
         });
       }
     }
+    for (const name of movements) {
+      if (!byName.has(name)) byName.set(name, { name, cues: null, subtitle: "Logged movement" });
+    }
     return [...byName.values()];
-  }, []);
+  }, [movements]);
 
   const commands = useMemo<CommandItem[]>(() => {
     const go = (href: string) => {
       setOpen(false);
-      router.push(href);
+      if (href.endsWith("#quick-add") && location.pathname === href.split("#")[0]) {
+        window.history.replaceState(null, "", href);
+        requestAnimationFrame(() => window.dispatchEvent(new Event("ledger:quick-add")));
+      } else {
+        router.push(href);
+      }
     };
 
     const actionItems: CommandItem[] = [
@@ -142,7 +163,26 @@ export function CommandPalette({
         subtitle: openSession ? `${openSession.savedSets} sets saved` : "Today's training protocol",
         keywords: "start resume workout session gym lift today",
         icon: Play,
-        onSelect: () => go("/workout"),
+        onSelect: async () => {
+          if (openSession) return go("/workout");
+          if (starting.current) return;
+          starting.current = true;
+          setOpen(false);
+          const id = toast.loading("Opening today’s training…");
+          try {
+            const result = await openTodaysWorkout();
+            if (result.error || !result.href) toast.error(result.error ?? "Could not open training");
+            else {
+              router.push(result.href);
+              router.refresh();
+            }
+          } catch {
+            toast.error("Could not open training. Check your connection and retry.");
+          } finally {
+            starting.current = false;
+            toast.dismiss(id);
+          }
+        },
       },
       ...(missedSetsThisWeek > 0
         ? [
@@ -169,7 +209,7 @@ export function CommandPalette({
       {
         id: "action-steps",
         group: "Actions",
-        label: "Log daily steps",
+        label: "Log today's steps",
         subtitle: "Jump to step count entry",
         keywords: "log steps walking count samsung health",
         icon: Footprints,
@@ -178,7 +218,7 @@ export function CommandPalette({
       {
         id: "action-weight",
         group: "Actions",
-        label: "Log a weigh-in",
+        label: "Log today's weight",
         subtitle: "Record bodyweight in lb with kg/stone conversion",
         keywords: "log weight weigh-in scale pounds kg",
         icon: Scale,
@@ -232,7 +272,7 @@ export function CommandPalette({
       { id: "nav-mobility", group: "Navigation", label: "Mobility & Home Core", subtitle: "Primers, later recovery, back care & home core", keywords: "mobility primer stretch recovery home core", icon: PersonStanding, onSelect: () => go("/mobility") },
       { id: "nav-flex", group: "Navigation", label: "Flexibility & Balance", subtitle: "Reference standards & progression", keywords: "flexibility balance ankle reference", icon: PersonStanding, onSelect: () => go("/flexibility-balance") },
       { id: "nav-steps", group: "Navigation", label: "Steps", subtitle: "Daily step ledger, streak & monthly heatmap", keywords: "steps walking streak heatmap", icon: Footprints, onSelect: () => go("/steps") },
-      { id: "nav-weight", group: "Navigation", label: "Weight", subtitle: "Weigh-in trend, pace & history", keywords: "weight bodyfat trend chart", icon: Scale, onSelect: () => go("/weight") },
+      { id: "nav-weight", group: "Navigation", label: "Weight", subtitle: "Weigh-ins, goal & history", keywords: "weight bodyfat trend chart", icon: Scale, onSelect: () => go("/weight") },
       { id: "nav-settings", group: "Navigation", label: "Settings", subtitle: "Profile, targets, units & backups", keywords: "settings profile timezone units", icon: Settings, onSelect: () => go("/settings") },
     ];
 
@@ -240,13 +280,10 @@ export function CommandPalette({
       id: `ex-${ex.name}`,
       group: "Exercises",
       label: ex.name,
-      subtitle: `Form guide & history · ${ex.subtitle}`,
-      keywords: `exercise form guide history ${ex.name.toLowerCase()}`,
+      subtitle: `PR & progression · ${ex.subtitle}`,
+      keywords: `pr exercise progression form guide history ${ex.name.toLowerCase()}`,
       icon: ListChecks,
-      onSelect: () => {
-        setOpen(false);
-        setInsightTarget({ exerciseName: ex.name, cues: ex.cues });
-      },
+      onSelect: () => go(`/workout/exercise/${encodeURIComponent(ex.name)}`),
     }));
 
     return [...actionItems, ...navItems, ...exerciseItems];
@@ -271,8 +308,37 @@ export function CommandPalette({
 
   const clampedIndex = filtered.length ? Math.min(activeIndex, filtered.length - 1) : 0;
 
+  useEffect(() => {
+    if (open) document.getElementById("command-" + clampedIndex)?.scrollIntoView({ block: "nearest" });
+  }, [clampedIndex, open, query]);
+
   return (
     <>
+      <Dialog open={help} onOpenChange={setHelp}>
+        <DialogContent className="max-w-md rounded-panel border border-rule bg-raised">
+          <DialogHeader>
+            <DialogTitle>Keyboard shortcuts</DialogTitle>
+            <DialogDescription>Use the workout keys during a live session, outside text fields.</DialogDescription>
+          </DialogHeader>
+          <dl className="divide-y divide-rule text-row">
+            {[
+              ["Ctrl / ⌘ + K", "Quick actions and movement search"],
+              ["↑ ↓ · Enter", "Select and run a command"],
+              ["? · Esc", "Show shortcuts · Close"],
+              ["[  ]", "Previous or next exercise"],
+              ["P", "Match last session"],
+              ["R", "Start prescribed rest"],
+              ["E", "Edit last set"],
+              ["H", "Exercise insights"],
+            ].map(([key, label]) => (
+              <div key={key} className="flex min-w-0 items-center justify-between gap-3 py-2">
+                <dt className="text-secondary">{label}</dt>
+                <dd><kbd className="whitespace-nowrap rounded-control bg-sunken px-2 py-1 text-caption">{key}</kbd></dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
@@ -334,6 +400,7 @@ export function CommandPalette({
                       return (
                         <button
                           key={item.id}
+                          id={"command-" + idx}
                           type="button"
                           role="option"
                           aria-selected={active}
@@ -365,7 +432,7 @@ export function CommandPalette({
 
           <div className="flex items-center justify-between border-t border-rule bg-sunken/60 px-4 py-2 text-[11px] text-tertiary">
             <span>↑↓ navigate · Enter open</span>
-            <span>Ctrl+K / ⌘K anywhere</span>
+            <span>Ctrl+K / ⌘K · ? shortcuts</span>
           </div>
         </DialogContent>
       </Dialog>

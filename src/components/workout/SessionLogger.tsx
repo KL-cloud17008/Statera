@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Clock,
   CloudUpload,
-  FastForward,
   History,
   Keyboard,
   Loader2,
@@ -476,14 +475,6 @@ export function SessionLogger({
   const lastLogged = loggedSets.at(-1);
   const editedExercise = editing && loggableExercises.find((ex) => ex.exerciseName === editing.exerciseName);
   const controlsBusy = saving || syncing || pending !== null;
-  const showNextUnfinishedShortcut = Boolean(
-    nextUnfinishedShortcut &&
-      (Boolean(currentLogged) ||
-        (currentExercise && deferredExercises.includes(currentExercise.exerciseName)) ||
-        (target &&
-          (nextUnfinishedShortcut.exerciseName !== target.exerciseName ||
-            nextUnfinishedShortcut.setNumber !== target.setNumber)))
-  );
   const previousSet = target
     ? (() => {
         for (const alias of previousPerformanceAliases(target.exerciseName)) {
@@ -646,7 +637,7 @@ export function SessionLogger({
       if (event.key.toLowerCase() === "e" && lastLogged && !event.altKey && !event.repeat) {
         event.preventDefault();
         openCorrection(lastLogged);
-      } else if (event.key === "?") {
+      } else if (event.key === "?" && offlineMode) {
         event.preventDefault();
         setShowShortcuts((curr) => !curr);
       } else if (event.key === "[" && currentIndex > 0) {
@@ -674,7 +665,7 @@ export function SessionLogger({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, loggableExercises, currentExercise, currentIsFlow, sessionId, currentSuggestion, editing, lastLogged, target]);
+  }, [currentIndex, loggableExercises, currentExercise, currentIsFlow, sessionId, currentSuggestion, editing, lastLogged, target, offlineMode]);
 
   function persistLocalFlexibility(next: LocalSessionFlexibilityState) {
     writeWorkoutStorage(flexKey, JSON.stringify(next));
@@ -923,8 +914,16 @@ export function SessionLogger({
   }
 
   function handleJumpToNextUnfinished() {
-    if (!nextUnfinishedShortcut) return;
-    setSelected(nextUnfinishedShortcut);
+    if (!nextUnfinishedShortcut || controlsBusy) return;
+    const next = selectNextUnfinishedTarget({
+      targets: effectiveTargets, isSaved, currentExerciseName: currentExercise?.exerciseName ?? null,
+      deferredExercises, skipCurrentExercise: true,
+    }) ?? nextUnfinishedShortcut;
+    if (next.exerciseName === target?.exerciseName && next.setNumber === target?.setNumber) {
+      revealEntry(editorRef.current);
+      return;
+    }
+    setSelected(next);
     revealRequested.current = true;
   }
 
@@ -1180,6 +1179,12 @@ export function SessionLogger({
             </span>
             <span className="num text-secondary whitespace-normal">{pacingLabel}</span>
           </div>
+          {nextUnfinishedShortcut && (
+            <button type="button" onClick={handleJumpToNextUnfinished} disabled={controlsBusy}
+              className="hidden min-h-11 rounded-pill bg-accent-subtle px-3 text-caption font-medium text-accent xl:inline-flex xl:items-center">
+              Next incomplete
+            </button>
+          )}
           <details className="rest-control">
             <summary className="rounded-control border border-rule bg-sunken/60 px-2.5 transition-colors hover:bg-sunken">
               <Timer size={16} aria-hidden />
@@ -1483,16 +1488,6 @@ export function SessionLogger({
                     <span className="hidden sm:inline">Pin setup note</span>
                   </button>
                 ) : null}
-            {showNextUnfinishedShortcut ? (
-              <button
-                type="button"
-                onClick={handleJumpToNextUnfinished}
-                className="inline-flex min-h-touch items-center justify-center gap-1 rounded-control border border-rule bg-raised px-2 py-0.5 text-xs font-semibold text-accent hover:bg-accent-subtle/80 focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                <FastForward className="size-3" aria-hidden />
-                Next unfinished
-              </button>
-            ) : null}
                 <ExerciseFormGuide key={currentExercise.id} name={currentExercise.exerciseName} cues={currentExercise.cues} />
                   {currentIsOptional &&
                   !currentExercise.skippedReason &&
@@ -1725,20 +1720,23 @@ export function SessionLogger({
                 {Math.floor(mobileRestRemaining / 60)}:{String(mobileRestRemaining % 60).padStart(2, "0")}
               </span>
             </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="min-h-11 px-2.5 text-caption"
-                onClick={() => {
-                  const nextDeadline = (activeRestState.deadline ?? Date.now()) + 15_000;
-                  writeWorkoutStorage(restKey, JSON.stringify({ duration: activeRestState.duration, deadline: nextDeadline }));
-                  setRestNow(Date.now());
-                }}
-              >
-                +15s
-              </Button>
+            <div className="flex items-center gap-1">
+              {[-15, 15, 30].map(seconds => (
+                <Button
+                  key={seconds}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="num min-h-11 min-w-11 px-2 text-caption"
+                  onClick={() => {
+                    const nextDeadline = Math.max(Date.now() + 1000, (activeRestState.deadline ?? Date.now()) + seconds * 1000);
+                    writeWorkoutStorage(restKey, JSON.stringify({ duration: activeRestState.duration, deadline: nextDeadline }));
+                    setRestNow(Date.now());
+                  }}
+                >
+                  {seconds > 0 ? "+" : "−"}{Math.abs(seconds)}s
+                </Button>
+              ))}
               <Button
                 type="button"
                 variant="ghost"
@@ -1782,7 +1780,14 @@ export function SessionLogger({
           </div>
 
           <div className="min-w-0 flex-1 text-center text-caption">
-            {lastLogged ? (
+            {nextUnfinishedShortcut ? (
+              <button type="button" disabled={controlsBusy} onClick={handleJumpToNextUnfinished}
+                aria-label="Next incomplete"
+                className="flex min-h-11 w-full flex-col items-center justify-center rounded-pill bg-accent-subtle text-accent">
+                <span className="text-xs font-semibold">Next incomplete</span>
+                <span className="num text-xs">{effectiveSavedCount}/{effectiveTargets.length} {entryLabel}</span>
+              </button>
+            ) : lastLogged ? (
               <button type="button" aria-haspopup="dialog" disabled={controlsBusy}
                 onClick={() => openCorrection(lastLogged)}
                 className="flex min-h-12 w-full flex-col items-center justify-center rounded-control text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">

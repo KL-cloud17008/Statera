@@ -11,6 +11,8 @@ export type DashboardSupplementItem = {
   id: string;
   name: string;
   amount: string | null;
+  time: string | null;
+  notes: string | null;
   revision: string;
 };
 
@@ -21,6 +23,7 @@ export type DashboardSupplementPreset = {
 
 export type DashboardLedgerBrief = {
   todayDate: string;
+  recordedByDate: Record<string, string>;
   plannedWorkingSets: number;
   completedWorkingSets: number;
   plannedFlows: number;
@@ -37,6 +40,7 @@ export type DashboardLedgerBrief = {
     energy: number;
     soreness: number;
     sleepHours: number | null;
+    notes: string | null;
     revision: string;
   } | null;
   todaySupplements: DashboardSupplementItem[];
@@ -93,6 +97,7 @@ export async function getDashboardLedgerBrief(
           trainingDate: { gte: startOfWeek, lte: currentTrainingDate },
         },
         include: { sets: true },
+        orderBy: { createdAt: "asc" },
       }),
       prisma.dailyLog.findMany({
         where: {
@@ -147,6 +152,8 @@ export async function getDashboardLedgerBrief(
       id: s.id,
       name: s.name,
       amount: s.amount,
+      time: s.time,
+      notes: s.notes,
       revision: s.updatedAt.toISOString(),
     }));
 
@@ -200,6 +207,7 @@ export async function getDashboardLedgerBrief(
 
   return {
     todayDate: todayStr,
+    recordedByDate: Object.fromEntries(weekSessions.map(session => [session.trainingDate.toISOString().slice(0, 10), session.id])),
     plannedWorkingSets,
     completedWorkingSets,
     plannedFlows,
@@ -219,6 +227,7 @@ export async function getDashboardLedgerBrief(
           energy: todayRecoveryRow.energy,
           soreness: todayRecoveryRow.soreness,
           sleepHours: todayRecoveryRow.sleepHours,
+          notes: todayRecoveryRow.notes,
           revision: todayRecoveryRow.updatedAt.toISOString(),
         }
       : null,

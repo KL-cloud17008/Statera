@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
 import { createStepPairingCode, disconnectStepSync, getStepSyncStatus } from "@/actions/step-sync";
+import { CopySyncButton } from "./CopySyncButton";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Row, Rows, Section } from "@/components/ui/ledger";
@@ -256,6 +257,11 @@ export function StepSyncSetup({ initialStatus }: { initialStatus: Status }) {
 
           {disconnect.dialog}
 
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <CopySyncButton label="Copy pairing link" />
+            <CopySyncButton label="Copy APK link" path={ANDROID_DOWNLOAD} />
+          </div>
+
           {pairing ? (
             <div
               className="mt-5 rounded-control border border-accent-line bg-accent-subtle/60 p-4"
@@ -270,6 +276,7 @@ export function StepSyncSetup({ initialStatus }: { initialStatus: Status }) {
               >
                 {pairing.code}
               </output>
+              <CopySyncButton label="Copy pairing code" code={pairing.code} />
               <p className="mt-2 text-caption text-secondary">
                 One use · expires{" "}
                 {new Date(pairing.expiresAt).toLocaleTimeString([], {

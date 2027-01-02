@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { DrillTimer } from "./DrillTimer";
 import { useState } from "react";
 import { Check, ChevronDown, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -73,12 +75,26 @@ export function MobilityChecklist({
 }) {
   const allExercises = blocks.flatMap((block) => block.exercises);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [remainingOnly, setRemainingOnly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const totalCount = allExercises.length;
   const checkedCount = checked.size;
   const allDone = checkedCount === totalCount && totalCount > 0;
   const progress = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+  function markRemaining() {
+    const added = blocks.flatMap(block => block.exercises.map((exercise, index) =>
+      `${block.id}-${exercise.id}-${index}`)).filter(key => !checked.has(key));
+    setChecked(new Set([...checked, ...added]));
+    toast.success(`${added.length} drills checked off`, {
+      action: { label: "Undo", onClick: () => setChecked(current => {
+        const next = new Set(current);
+        added.forEach(key => next.delete(key));
+        return next;
+      }) },
+    });
+  }
 
   function toggle(key: string) {
     setChecked((current) => {
@@ -107,10 +123,10 @@ export function MobilityChecklist({
   return (
     <div className="min-w-0 space-y-5">
       {/* Checklist completion bar — matches /weight goal progress visual grammar */}
-      <div className="rounded-panel border border-rule bg-raised p-4 sm:p-5">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 rounded-panel border border-rule bg-raised p-3 md:static sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h3 className="text-row font-semibold tracking-normal text-primary">{title}</h3>
+            <h3 className="sr-only md:not-sr-only text-row font-semibold tracking-normal text-primary">{title}</h3>
             <span className="num text-caption text-secondary whitespace-normal">
               {allDone
                 ? `All ${totalCount} drills checked off`
@@ -149,6 +165,16 @@ export function MobilityChecklist({
         </div>
       </div>
 
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+        <button type="button" aria-pressed={remainingOnly} onClick={() => setRemainingOnly(!remainingOnly)}
+          className="min-h-11 rounded-pill border border-rule bg-raised px-3 text-caption aria-pressed:bg-ink aria-pressed:text-on-ink">
+          Remaining only
+        </button>
+        <button type="button" onClick={markRemaining} disabled={allDone}
+          className="min-h-11 rounded-control px-2 text-caption font-medium text-accent hover:bg-accent-subtle disabled:text-tertiary">
+          {allDone ? "Checklist complete" : "Mark all remaining complete"}
+        </button>
+      </div>
       {/* Blocks */}
       <div className="space-y-6">
         {blocks.map((block, blockIndex) => {
@@ -159,6 +185,7 @@ export function MobilityChecklist({
           const blockComplete =
             block.exercises.length > 0 && blockDoneCount === block.exercises.length;
 
+          if (remainingOnly && blockComplete) return null;
           return (
             <section
               key={block.title}
@@ -213,6 +240,7 @@ export function MobilityChecklist({
                   const key = `${block.id}-${exercise.id}-${exerciseIndex}`;
                   const detailsId = `mobility-details-${key}`;
                   const isDone = checked.has(key);
+                  if (remainingOnly && isDone) return null;
                   const isExpanded = expanded.has(key);
                   const sideBadge = extractSideBadge(exercise.dose);
                   const targetBadge = extractTargetBadge(exercise.category);
@@ -312,6 +340,7 @@ export function MobilityChecklist({
                         </div>
                       </div>
 
+                      {!isDone && <DrillTimer dose={exercise.dose} onDone={() => toggle(key)} />}
                       {/* Expandable movement details */}
                       {hasDetails ? (
                         <div className="mt-4 border-t border-rule pt-3">

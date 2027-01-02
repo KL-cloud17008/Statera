@@ -74,6 +74,36 @@ function sortEntriesChronological(entries: SerializedWeightEntry[]) {
   );
 }
 
+// Use actual readings, retaining gaps between dates and the order of same-day entries.
+export function buildWeighInSeries(entries: SerializedWeightEntry[]) {
+  const sorted = sortEntriesChronological(entries);
+  const perDay = new Map<string, number>();
+  for (const entry of sorted) perDay.set(entry.date, (perDay.get(entry.date) ?? 0) + 1);
+  let dayStart = 0;
+  return sorted.map((entry, index) => {
+    const previous = sorted[index - 1];
+    if (previous?.date !== entry.date) dayStart = index;
+    const fraction = (index - dayStart) / (perDay.get(entry.date) ?? 1);
+    return {
+      date: entry.date,
+      time: Date.parse(entry.date) + fraction * 86_400_000,
+      status: entry.status,
+      bodyFatPercent: entry.bodyFatPercent,
+      weight: entry.weight,
+      delta: previous ? round1(entry.weight - previous.weight) : null,
+    };
+  });
+}
+
+export function firstTrackingEntry(entries: SerializedWeightEntry[]) {
+  const sorted = sortEntriesChronological(entries);
+  return sorted.find((entry) => entry.status === "BASELINE") ?? sorted[0] ?? null;
+}
+
+export function startTrackingDate(entries: SerializedWeightEntry[]) {
+  return firstTrackingEntry(entries)?.date ?? null;
+}
+
 function sortEntriesDescending(entries: SerializedWeightEntry[]) {
   return [...entries].sort(
     (a, b) =>
@@ -332,7 +362,7 @@ export function computeWeightStats(
     };
   }
 
-  const sortedDesc = [...entries].sort((a, b) => b.date.localeCompare(a.date));
+  const sortedDesc = sortEntriesDescending(entries);
   const currentWeight = sortedDesc[0].weight;
   const lastEntryDate = sortedDesc[0].date;
   const byDay = groupWeightEntriesByDay(entries);

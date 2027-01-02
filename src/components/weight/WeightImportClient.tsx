@@ -41,15 +41,18 @@ export function WeightImportClient() {
   const [state, setState] = useState<ImportState>({ step: "idle" });
   const [visibleCount, setVisibleCount] = useState(30);
 
+  const [error, setError] = useState("");
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError("");
+    e.target.value = "";
 
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target?.result as string;
       if (!text) {
-        toast.error("Could not read file");
+        setError("Could not read file");
         return;
       }
 
@@ -64,7 +67,7 @@ export function WeightImportClient() {
       const bfCol = headerLower.findIndex((h) => h.includes("body fat"));
 
       if (dateCol === -1 || weightCol === -1) {
-        toast.error("CSV must have Date and Weight columns");
+        setError("CSV must have Date and Weight columns");
         return;
       }
 
@@ -114,13 +117,14 @@ export function WeightImportClient() {
         fileName: file.name,
       });
     };
-    reader.onerror = () => toast.error("Could not read this file. Choose it again or try another CSV.");
+    reader.onerror = () => setError("Could not read this file. Choose it again or try another CSV.");
     reader.readAsText(file);
   }
 
   async function handleImport() {
     if (state.step !== "preview") return;
 
+    setError("");
     const previewState = state;
     setState({ step: "importing" });
     try {
@@ -129,7 +133,7 @@ export function WeightImportClient() {
       const result = await importWeightCSV(formData);
 
       if (result.error) {
-        toast.error(result.error);
+        setError(result.error);
         setState(previewState);
         return;
       }
@@ -141,7 +145,7 @@ export function WeightImportClient() {
       });
       toast.success(`Imported ${result.imported} entries`);
     } catch {
-      toast.error("Import failed");
+      setError("Import failed");
       setState(previewState);
     }
   }
@@ -166,8 +170,9 @@ export function WeightImportClient() {
         className="mb-6"
       />
 
+      {error && <p role="alert" className="mb-3 rounded-control bg-critical-surface p-3 text-row text-critical">{error}</p>}
       {state.step === "idle" && (
-        <Section>
+        <Section className="min-w-0 rounded-panel border border-rule bg-raised p-4 [overflow-wrap:anywhere] sm:p-6">
           <div className="mb-4 border-b border-rule pb-4">
             <h2 className="text-body font-medium text-primary">Choose CSV file</h2>
           </div>
@@ -175,7 +180,7 @@ export function WeightImportClient() {
             <p className="text-row text-secondary">
               Expected columns: Date (M/D/YYYY), Weight in lb, and optional Status and Body Fat %.
             </p>
-            <div className="rounded-panel border border-dashed border-control-border p-10 text-center">
+            <div className="rounded-panel border border-dashed border-control-border bg-sunken p-5 sm:p-10 text-center">
               <FileText className="mx-auto size-8 text-faint" />
               <p className="mt-4 text-row text-secondary">Choose a CSV from your device. Review the dates and pounds before importing.</p>
               <input ref={fileInputRef} type="file" accept=".csv" onChange={handleFileChange} className="hidden" />
@@ -189,7 +194,7 @@ export function WeightImportClient() {
       )}
 
       {state.step === "preview" && (
-        <Section>
+        <Section className="min-w-0 rounded-panel border border-rule bg-raised p-4 [overflow-wrap:anywhere] sm:p-6">
           <div className="mb-4 border-b border-rule pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-body font-medium text-primary">Preview: {state.fileName}</h2>
@@ -230,6 +235,7 @@ export function WeightImportClient() {
               <Button
                 variant="secondary"
                 onClick={() => {
+                  setError("");
                   setState({ step: "idle" });
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
@@ -245,7 +251,7 @@ export function WeightImportClient() {
       )}
 
       {state.step === "importing" && (
-        <Section>
+        <Section className="min-w-0 rounded-panel border border-rule bg-raised p-4 [overflow-wrap:anywhere] sm:p-6">
           <div className="space-y-4 py-12 text-center">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
             <p role="status" className="text-row text-secondary">Importing entries… Keep this page open until the result is confirmed.</p>
@@ -254,11 +260,11 @@ export function WeightImportClient() {
       )}
 
       {state.step === "done" && (
-        <Section>
+        <Section className="min-w-0 rounded-panel border border-rule bg-raised p-4 [overflow-wrap:anywhere] sm:p-6">
           <div className="space-y-4 py-12 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-primary" />
             <div>
-              <p className="text-body font-medium text-primary">Import complete</p>
+              <p role="status" className="text-body font-medium text-primary">Import complete</p>
               <p className="text-row text-secondary">Successfully imported {state.imported} entries.</p>
             </div>
             {state.errors.length > 0 ? (

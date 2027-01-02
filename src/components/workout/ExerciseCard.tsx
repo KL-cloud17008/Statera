@@ -101,7 +101,7 @@ export function ExerciseCard({
       <button
         type="button"
         disabled={disabled}
-        className="movement-select"
+        className="movement-select min-h-12"
         onClick={() => onSelect(draftSetNumbers[0] ?? firstMissing)}
         aria-current={isActive ? "step" : undefined}
       >
@@ -121,7 +121,7 @@ export function ExerciseCard({
             {progressionHit && !skipped ? " · PR / +Load" : ""}
             {deferred && !complete && !skipped ? " · Do later" : ""}
             {queuedSetNumbers.length ? ` · ${queuedSetNumbers.length} queued` : ""}
-            {draftSetNumbers.length ? " · Draft" : ""}
+            {draftSetNumbers.length ? " · Draft" : partial && !isActive ? ` · Next set ${firstMissing}` : ""}
           </span>
           {setupNote ? <span><Pin size={12} aria-hidden /> {setupNote}</span> : null}
         </span>

@@ -49,10 +49,15 @@ async function loadMissedSetsThisWeek(): Promise<number> {
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [authUser, openSession, missedSetsThisWeek] = await Promise.all([
+  const [authUser, openSession, missedSetsThisWeek, movements] = await Promise.all([
     getCurrentAuthUser(),
     loadOpenSessionIndicator(),
     loadMissedSetsThisWeek(),
+    getOrCreateCurrentUser().then(user => user ? prisma.sessionSet.groupBy({
+      where: { workoutSession: { userId: user.id } },
+      by: ["exerciseName"],
+      orderBy: { exerciseName: "asc" },
+    }) : []),
   ]);
 
   return (
@@ -62,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <DesktopSidebar openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
       <MobileHeader openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
       <OfflineQueueIndicator />
-      <CommandPalette openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
+      <CommandPalette movements={movements.map(item => item.exerciseName)} openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
       <PersistentRestDock activeSession={openSession} />
 
       <main

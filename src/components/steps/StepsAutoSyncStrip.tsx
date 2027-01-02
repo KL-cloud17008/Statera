@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview | null }) {
   const router = useRouter();
-  const [, startRefresh] = useTransition();
+  const [refreshing, startRefresh] = useTransition();
   const lastRefreshRef = useRef(0);
   const [nowMs, setNowMs] = useState<number | null>(null);
 
@@ -52,6 +52,18 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
 
   if (!overview) return null;
 
+  const refreshButton = (
+    <Button type="button" className="min-h-11" variant="secondary" disabled={refreshing}
+      onClick={() => {
+        lastRefreshRef.current = Date.now();
+        setNowMs(lastRefreshRef.current);
+        startRefresh(() => router.refresh());
+      }}>
+      <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+      {refreshing ? "Checking…" : "Refresh sync status"}
+    </Button>
+  );
+
   if (!overview.paired) {
     return (
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4 text-caption">
@@ -62,6 +74,7 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
             <span className="text-tertiary"> · Connect for automatic step sync</span>
           </span>
         </div>
+        {refreshButton}
         <Button asChild variant="secondary" size="sm">
           <Link href="/steps/connect">Set up auto-sync</Link>
         </Button>
@@ -128,6 +141,7 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
           <span className="inline-flex items-center rounded-pill border border-rule bg-sunken px-2 py-0.5 text-[11px] font-medium text-secondary">
             {yesterdayCopy}
           </span>
+          {refreshButton}
         </div>
       </div>
 

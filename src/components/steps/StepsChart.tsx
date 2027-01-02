@@ -206,7 +206,7 @@ export function StepsChart({
                 aria-pressed={active}
                 onClick={() => setZoom(range)}
                 className={cn(
-                  "min-h-11 rounded-control px-2.5 text-caption font-medium tabular-nums transition-colors sm:px-3",
+                  "min-h-11 min-w-11 rounded-control px-2.5 text-caption font-medium tabular-nums transition-colors sm:px-3",
                   active
                     ? "bg-ink text-on-ink"
                     : "text-secondary hover:bg-row-hover hover:text-primary"

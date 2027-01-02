@@ -161,7 +161,10 @@
 .dock-rest { font-size: .8125rem; }
 .dock-controls button, .dock-rest button { min-height: 44px; height: 44px; }
 .live-session { padding-bottom: 16px; }
-.live-session:has(.dock-rest) { padding-bottom: 64px; }
+.live-session:has(.dock-rest) { padding-bottom: 128px; }
+.session-dock .dock-rest { border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 4px; }
+body:has([aria-label="Active rest timer"]) #main-content { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+body:has(input:focus, textarea:focus) [aria-label="Active rest timer"] { display: none; }
 .history-heading h2 { font-size: 1rem; font-weight: 500; color: var(--text-primary); }
 .history-heading summary { cursor: pointer; font-size: .8125rem; line-height: 44px; color: var(--text-secondary); }
 .history-counts { margin-bottom: 8px; min-height: 24px; font-size: .8125rem; }
@@ -188,8 +191,8 @@
   .session-stats > div:first-child > span:first-child { font-size: .8125rem; }
 }
 @media (max-width: 480px) {
-  .session-dock:has(.dock-rest) { display: flex; gap: 4px; justify-content: space-between; }
-  .session-dock:has(.dock-rest) .dock-controls > div { display: none; }
+  .dock-controls { gap: 6px; }
+  .dock-controls > button { padding-inline: 10px; }
   .session-dock .dock-rest { flex: 1; gap: 2px; }
   .dock-rest button { padding-inline: 6px; }
   .dock-rest > span > span:first-of-type { display: none; }

@@ -46,7 +46,7 @@ export function MobileHeader({
       className="app-mobile-top sticky top-0 z-30 border-b border-white/15 bg-raised md:hidden"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
-      <div className="flex h-14 items-center justify-between gap-2 px-4">
+      <div className="flex min-w-0 h-14 items-center justify-between gap-2 px-4">
         <Link
           href="/"
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -59,7 +59,7 @@ export function MobileHeader({
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           {showInlineResume && openSession ? (
             <Link
               href="/workout"

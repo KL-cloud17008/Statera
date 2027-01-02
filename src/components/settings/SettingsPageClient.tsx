@@ -33,6 +33,7 @@ import { exportWeightCSV } from "@/actions/weight";
 import { useTheme, type ThemePreference } from "@/components/layout/ThemeProvider";
 import { useAppSettings } from "@/components/settings/AppSettingsProvider";
 import { Badge } from "@/components/ui/badge";
+import { CopySyncButton } from "@/components/steps/CopySyncButton";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -162,6 +163,16 @@ export function SettingsPageClient({
   const [goalWeightValue, setGoalWeightValue] = useState(
     profile.goalWeight != null ? String(profile.goalWeight) : ""
   );
+  const [height, setHeight] = useState(profile.heightInches == null ? "" : String(inchesToCm(profile.heightInches)));
+  const [zone, setZone] = useState(profile.timezone);
+  const values = { startWeightValue, goalWeightValue, height, zone };
+  const [savedProfile, setSavedProfile] = useState(values);
+  const dirtyFields = [
+    startWeightValue !== savedProfile.startWeightValue && "start weight",
+    goalWeightValue !== savedProfile.goalWeightValue && "goal weight",
+    height !== savedProfile.height && "height",
+    zone !== savedProfile.zone && "timezone",
+  ].filter(Boolean);
   const [stepGoalValue, setStepGoalValue] = useState(String(settings.stepGoal));
   const [stepGoalStatus, setStepGoalStatus] = useState<InlineFeedback | null>(null);
   const [goalDateValue, setGoalDateValue] = useState(settings.weightGoalTargetDate ?? "");
@@ -190,6 +201,7 @@ export function SettingsPageClient({
         setProfileStatus({ type: "error", message: result.error });
         return;
       }
+      setSavedProfile(values);
       setProfileStatus({ type: "saved", message: "Profile and bodyweight targets saved." });
       toast.success("Profile saved");
     } catch {
@@ -609,10 +621,8 @@ export function SettingsPageClient({
                     max="244"
                     step="0.1"
                     placeholder="175"
-                    defaultValue={
-                      profile.heightInches != null ? inchesToCm(profile.heightInches) : ""
-                    }
-                    onChange={() => setProfileStatus(null)}
+                    value={height}
+                    onChange={event => { setHeight(event.target.value); setProfileStatus(null); }}
                     className="num h-12"
                   />
                 </Field>
@@ -622,8 +632,8 @@ export function SettingsPageClient({
                     id="timezone"
                     name="timezone"
                     type="text"
-                    defaultValue={profile.timezone}
-                    onChange={() => setProfileStatus(null)}
+                    value={zone}
+                    onChange={event => { setZone(event.target.value); setProfileStatus(null); }}
                     placeholder="America/New_York"
                     className="h-12"
                   />
@@ -640,6 +650,11 @@ export function SettingsPageClient({
                   {isSaving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                   {isSaving ? "Saving…" : "Save profile"}
                 </Button>
+                {dirtyFields.length > 0 && !isSaving && (
+                  <p role="status" className="min-w-0 text-caption font-medium text-accent">
+                    Unsaved changes · {dirtyFields.join(", ")}
+                  </p>
+                )}
                 {profileStatus ? (
                   <InlineStatusMessage
                     feedback={profileStatus}
@@ -690,6 +705,7 @@ export function SettingsPageClient({
                     Save
                   </Button>
                 </div>
+                {stepGoalValue !== String(settings.stepGoal) && <p role="status" className="text-caption text-accent">Unsaved step goal</p>}
                 {stepGoalStatus ? (
                   <InlineStatusMessage id="stepGoalStatus" feedback={stepGoalStatus} />
                 ) : (
@@ -727,6 +743,7 @@ export function SettingsPageClient({
                     Save
                   </Button>
                 </div>
+                {goalDateValue !== (settings.weightGoalTargetDate ?? "") && <p role="status" className="text-caption text-accent">Unsaved target date</p>}
                 {goalDateStatus ? (
                   <InlineStatusMessage id="goalDateStatus" feedback={goalDateStatus} />
                 ) : (
@@ -864,7 +881,7 @@ export function SettingsPageClient({
                       Current weight on Dashboard
                     </p>
                     <p className="mt-0.5 text-caption text-secondary">
-                      Kept hidden by default so bodyweight stays private on the Weight page.
+                      Bodyweight stays private on the Weight page.
                     </p>
                   </div>
                 </div>
@@ -923,6 +940,7 @@ export function SettingsPageClient({
                   <dd className="num mt-0.5 text-row font-medium text-primary whitespace-normal">
                     {lastSyncFormatted || "Awaiting first upload"}
                   </dd>
+                  <dd className="mt-1 text-caption text-secondary">{stepSyncStatus.timezone} · Paired since {stepSyncStatus.startedOn ?? "unknown"}</dd>
                 </div>
               </dl>
             ) : (
@@ -943,6 +961,8 @@ export function SettingsPageClient({
                   {stepSyncStatus?.paired ? "Manage pairing" : "Pair phone"}
                 </Link>
               </Button>
+              <CopySyncButton label="Copy pairing link" />
+              <CopySyncButton label="Copy APK link" path={ANDROID_DOWNLOAD} />
               <Button asChild variant="secondary" size="sm" className="min-h-11">
                 <Link href="/android">
                   Install guide

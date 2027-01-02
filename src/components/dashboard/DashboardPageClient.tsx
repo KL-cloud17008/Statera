@@ -323,7 +323,7 @@ export function DashboardPageClient({
               </div>
 
               {/* 3-Stat Protocol Strip */}
-              <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-rule pt-4 sm:grid-cols-3">
+              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-rule pt-4">
                 <div className="min-w-0">
                   <dt className="text-caption font-medium text-tertiary">
                     {showActiveProgress ? "Saved sets" : "Mandatory sets"}
@@ -349,13 +349,6 @@ export function DashboardPageClient({
                   </dd>
                 </div>
 
-                <div className="min-w-0">
-                  <dt className="text-caption font-medium text-tertiary">Session pace</dt>
-                  <dd className="num mt-1 text-xl font-semibold tracking-tight text-accent">
-                    ~{planStats.estimatedMinutes} min
-                  </dd>
-                  <dd className="mt-0.5 text-caption text-tertiary">Estimated gym time</dd>
-                </div>
               </dl>
 
               {showActiveProgress && savedSets != null ? (
@@ -512,12 +505,12 @@ export function DashboardPageClient({
                             : date < today
                               ? "Missed"
                               : "Planned";
-                  const href =
-                    dayState?.status === "view" && dayState.sessionId
-                      ? `/workout/history/${dayState.sessionId}`
-                      : dayState?.status === "resume" || (isToday && !isRest)
-                        ? "/workout"
-                        : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
+                  const recordedId = dayState?.status === "view" ? dayState.sessionId
+                    : ledgerBrief?.recordedByDate?.[date];
+                  const href = dayState?.status === "resume" ? "/workout"
+                    : recordedId ? `/workout/history/${recordedId}`
+                    : isToday && !isRest ? "/workout"
+                    : `/workout/plan#${DAY_NAMES[dayNum].toLowerCase()}`;
                   const hasFraction =
                     breakdown != null &&
                     typeof breakdown.plannedSets === "number" &&
@@ -596,10 +589,107 @@ export function DashboardPageClient({
           ) : null}
         </section>
 
-        {/* Right: 2-Column KPI Bento + Streamlined Quick Check-In & Supplements */}
+        {/* Today's matching mobility routine */}
         <div className="min-w-0 space-y-5 xl:col-span-5">
+          {mobilityCard}
+        </div>
+      </div>
+
+      {catchUpSlot ? <div className="mt-5">{catchUpSlot}</div> : null}
+
+      {/* Session details and daily check-ins */}
+      {exercises.length > 0 || ledgerBrief ? (
+        <div className="mt-8 grid items-start gap-6 xl:grid-cols-12">
+          {exercises.length > 0 ? (
+            <section
+              aria-label="Today's training exercises"
+              data-tone="training"
+              className={cn(
+                "min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6",
+                ledgerBrief ? "xl:col-span-7" : "xl:col-span-12"
+              )}
+            >
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <h2 className="text-body font-semibold text-primary">Exercises</h2>
+                  <span className="num rounded-pill border border-rule bg-sunken px-2.5 py-0.5 text-caption font-medium text-secondary">
+                    {exercises.length}
+                  </span>
+                </div>
+                <Link
+                  href="/workout"
+                  aria-label="View today's exercises"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-caption font-medium text-accent hover:underline"
+                >
+                  <span>Training</span>
+                  <ArrowRight size={15} aria-hidden />
+                </Link>
+              </header>
+
+              <ol className="mt-2 divide-y divide-rule">
+                {exercises.map((exercise, index) => {
+                  const isOptional = isOptionalPlanExercise(exercise);
+                  const isSaved = Boolean(
+                    savedTargets && savedFor(exercise) === getIntroductorySets(exercise)
+                  );
+                  return (
+                    <li
+                      key={exercise.exerciseName}
+                      data-kind={
+                        isOptional
+                          ? "optional"
+                          : exercise.exerciseType === "TIMED"
+                            ? "timed"
+                            : exercise.supersetGroup
+                              ? "paired"
+                              : "working"
+                      }
+                      className="flex min-w-0 items-center justify-between gap-3 py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {isSaved ? (
+                          <span className="is-saved inline-flex size-7 shrink-0 items-center justify-center rounded-pill bg-accent-subtle text-accent">
+                            <Check size={15} strokeWidth={2.5} aria-hidden />
+                            <span className="sr-only">Saved</span>
+                          </span>
+                        ) : (
+                          <span
+                            aria-hidden
+                            className="num inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-rule bg-sunken text-caption font-semibold text-tertiary"
+                          >
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
+                        )}
+
+                        <div className="min-w-0">
+                          <span className="block text-row font-medium leading-snug text-primary break-words">
+                            {exercise.exerciseName}
+                          </span>
+                          {isOptional || exercise.supersetGroup ? (
+                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption">
+                              {isOptional ? (
+                                <span className="font-medium text-accent">Optional</span>
+                              ) : null}
+                              {exercise.supersetGroup ? (
+                                <span className="text-tertiary">{exercise.supersetGroup}</span>
+                              ) : null}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <span className="num shrink-0 rounded-control border border-rule bg-sunken px-2.5 py-1 text-caption font-medium text-primary">
+                        {formatExerciseDose(exercise)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : null}
+
           {ledgerBrief ? (
-            <>
+            <div className={cn("order-first min-w-0 space-y-5 xl:order-none", exercises.length > 0 ? "xl:col-span-5" : "xl:col-span-12")}>
               <div
                 className="grid grid-cols-2 gap-3"
                 aria-label="Weekly training, mobility, steps, and recovery overview"
@@ -687,7 +777,7 @@ export function DashboardPageClient({
                         : "—"}
                     </p>
                     <p className="mt-1 text-caption text-tertiary">
-                      <Link href="/steps" className="inline-flex items-center gap-1 hover:text-primary hover:underline">
+                      <Link href="/steps" className="inline-flex min-h-11 items-center gap-1 hover:text-primary hover:underline">
                         <Footprints className="size-3 shrink-0" aria-hidden />
                         <span className="num">{ledgerBrief.recentStepDaysLogged} / 7</span> days
                       </Link>
@@ -825,109 +915,6 @@ export function DashboardPageClient({
                   </div>
                 ) : null}
               </section>
-            </>
-          ) : (
-            mobilityCard
-          )}
-        </div>
-      </div>
-
-      {catchUpSlot ? <div className="mt-5">{catchUpSlot}</div> : null}
-
-      {/* Secondary Asymmetric Editorial Row: Today's Exercise Lineup + Today's Mobility */}
-      {exercises.length > 0 || ledgerBrief ? (
-        <div className="mt-8 grid items-start gap-6 xl:grid-cols-12">
-          {exercises.length > 0 ? (
-            <section
-              aria-label="Today's training exercises"
-              data-tone="training"
-              className={cn(
-                "min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6",
-                ledgerBrief ? "xl:col-span-7" : "xl:col-span-12"
-              )}
-            >
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <h2 className="text-body font-semibold text-primary">Exercises</h2>
-                  <span className="num rounded-pill border border-rule bg-sunken px-2.5 py-0.5 text-caption font-medium text-secondary">
-                    {exercises.length}
-                  </span>
-                </div>
-                <Link
-                  href="/workout"
-                  aria-label="View today's exercises"
-                  className="inline-flex min-h-11 items-center gap-1.5 text-caption font-medium text-accent hover:underline"
-                >
-                  <span>Training</span>
-                  <ArrowRight size={15} aria-hidden />
-                </Link>
-              </header>
-
-              <ol className="mt-2 divide-y divide-rule">
-                {exercises.map((exercise, index) => {
-                  const isOptional = isOptionalPlanExercise(exercise);
-                  const isSaved = Boolean(
-                    savedTargets && savedFor(exercise) === getIntroductorySets(exercise)
-                  );
-                  return (
-                    <li
-                      key={exercise.exerciseName}
-                      data-kind={
-                        isOptional
-                          ? "optional"
-                          : exercise.exerciseType === "TIMED"
-                            ? "timed"
-                            : exercise.supersetGroup
-                              ? "paired"
-                              : "working"
-                      }
-                      className="flex min-w-0 items-center justify-between gap-3 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {isSaved ? (
-                          <span className="is-saved inline-flex size-7 shrink-0 items-center justify-center rounded-pill bg-accent-subtle text-accent">
-                            <Check size={15} strokeWidth={2.5} aria-hidden />
-                            <span className="sr-only">Saved</span>
-                          </span>
-                        ) : (
-                          <span
-                            aria-hidden
-                            className="num inline-flex size-7 shrink-0 items-center justify-center rounded-control border border-rule bg-sunken text-caption font-semibold text-tertiary"
-                          >
-                            {String(index + 1).padStart(2, "0")}
-                          </span>
-                        )}
-
-                        <div className="min-w-0">
-                          <span className="block text-row font-medium leading-snug text-primary break-words">
-                            {exercise.exerciseName}
-                          </span>
-                          {isOptional || exercise.supersetGroup ? (
-                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption">
-                              {isOptional ? (
-                                <span className="font-medium text-accent">Optional</span>
-                              ) : null}
-                              {exercise.supersetGroup ? (
-                                <span className="text-tertiary">{exercise.supersetGroup}</span>
-                              ) : null}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <span className="num shrink-0 rounded-control border border-rule bg-sunken px-2.5 py-1 text-caption font-medium text-primary">
-                        {formatExerciseDose(exercise)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          ) : null}
-
-          {ledgerBrief ? (
-            <div className={cn("min-w-0", exercises.length > 0 ? "xl:col-span-5" : "xl:col-span-12")}>
-              {mobilityCard}
             </div>
           ) : null}
         </div>

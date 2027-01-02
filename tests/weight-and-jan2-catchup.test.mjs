@@ -441,3 +441,93 @@ test("Sunday is a Complete Rest Day with zero lifting sets and zero optional sau
     /sauna is optional|optional sauna|15[–-]20 min(?:ute)? sauna|sauna only/i
   );
 });
+
+test("tracking start prefers the earliest baseline, then the first entry, without sorting the input", () => {
+  const entries = [
+    makeWeightEntry({ date: "2026-12-01", status: "BASELINE", weight: 210 }),
+    makeWeightEntry({ date: "2026-11-15", weight: 211 }),
+    makeWeightEntry({ date: "2026-11-20", status: "BASELINE", weight: 209 }),
+  ];
+  assert.equal(weight.startTrackingDate(entries), "2026-11-20");
+  assert.equal(weight.firstTrackingEntry(entries).weight, 209);
+  assert.equal(weight.startTrackingDate(entries.map(e => ({ ...e, status: "NORMAL" }))), "2026-11-15");
+  assert.equal(weight.startTrackingDate([]), null);
+  assert.equal(entries[0].weight, 210);
+});
+
+const { parseDrillDuration } = load("src/lib/drill-timer.ts");
+const { filterPrWall, filterHistory, formatWeeklySummary } = load("src/lib/training-review.ts");
+
+test("drill timers parse hold duration independently of sets, ranges, and sided instructions", () => {
+  assert.deepEqual(parseDrillDuration("2 rounds x 10–30 seconds per side"), { seconds: 10, bilateral: true });
+  assert.deepEqual(parseDrillDuration("45 sec/foot"), { seconds: 45, bilateral: true });
+  assert.deepEqual(parseDrillDuration("1.5 minutes"), { seconds: 90, bilateral: false });
+  assert.deepEqual(parseDrillDuration("2 sets of 6 reps"), { seconds: 30, bilateral: false });
+  assert.deepEqual(parseDrillDuration("15s each stance"), { seconds: 15, bilateral: true });
+});
+
+const records = [
+  { exerciseName: "Squat", muscleGroup: "Quads", topWeightKg: 90, bestE1rmKg: 100, lastLoggedDate: "2026-12-03" },
+  { exerciseName: "Biceps Curl", muscleGroup: "Arms & Forearms", topWeightKg: 30, bestE1rmKg: 40, lastLoggedDate: "2027-01-02" },
+  { exerciseName: "Chest Press", muscleGroup: "Chest", topWeightKg: 80, bestE1rmKg: 110, lastLoggedDate: "2026-12-04" },
+  { exerciseName: "Pallof Press", muscleGroup: "Core", topWeightKg: 0, bestE1rmKg: null, lastLoggedDate: null },
+];
+const wall = (filter, sort = "Most recent") => filterPrWall(records, filter, sort, "2027-01-02").map(r => r.exerciseName);
+
+test("PR Wall filters handle unlogged lifts, upper/lower groups, compounds and the 30-day boundary", () => {
+  assert.deepEqual(wall("Recent 30d"), ["Biceps Curl", "Chest Press"]);
+  assert.deepEqual(wall("Upper"), ["Biceps Curl", "Chest Press"]);
+  assert.deepEqual(wall("Lower"), ["Squat"]);
+  assert.deepEqual(wall("Compounds"), ["Chest Press", "Squat"]);
+});
+
+test("PR Wall sorts by actual load or best estimated max and leaves the directory unchanged", () => {
+  assert.deepEqual(wall("All", "Heaviest"), ["Squat", "Chest Press", "Biceps Curl", "Pallof Press"]);
+  assert.deepEqual(wall("All", "Est. 1RM"), ["Chest Press", "Squat", "Biceps Curl", "Pallof Press"]);
+  assert.equal(records[0].exerciseName, "Squat");
+});
+
+test("history searches session and movement names, intersects filters and keeps custom sessions distinct", () => {
+  const sessions = [
+    { label: "Push", exercises: ["Chest Press"], completionStatus: "complete", prCount: 1 },
+    { label: "Tuesday", exercises: ["Cable row"], completionStatus: "partial", missedSets: 1 },
+    { label: "Custom", exercises: ["Cable row"], completionStatus: "custom", prCount: 0 },
+  ];
+  assert.deepEqual(filterHistory(sessions, " PUSH ", "complete"), [sessions[0]]);
+  assert.deepEqual(filterHistory(sessions, "row", "partial"), [sessions[1]]);
+  assert.deepEqual(filterHistory(sessions, "cable", "prs"), []);
+  assert.deepEqual(filterHistory(sessions, "press", "prs"), [sessions[0]]);
+  assert.deepEqual(filterHistory(sessions, "", "all"), sessions);
+});
+
+test("weekly recap includes compliance, sets, and load records and handles empty targets", () => {
+  const week = { weekStart: "2026-12-28", completedSessions: 1, completedWorkingSets: 15, plannedWorkingSets: 20 };
+  assert.equal(formatWeeklySummary(week, ["Row · 45 kg"]),
+    "Training · Week of 2026-12-28\n1 completed session · 15/20 working sets · 75% of plan\nLoad PRs (1)\n- Row · 45 kg");
+  assert.match(formatWeeklySummary({ ...week, plannedWorkingSets: 0 }, []), /No set target\nNo new load PRs$/);
+});
+
+test("weekly records include a midweek PR and muscle drill-down uses the most trained movement", () => {
+  const { buildTrainingAnalytics } = load("src/lib/training-analytics.ts");
+  const sessions = [30, 45, 40].map((weightUsed, index) => ({
+    id: String(index), trainingDate: ["2026-12-23", "2026-12-29", "2027-01-01"][index],
+    completed: true, notes: JSON.stringify({ label: "Pull", source: "plan", loadUnit: "kg" }),
+    sets: [{ setNumber: 1, exerciseName: "Cable Row", weightUsed, repsCompleted: 8 }],
+  }));
+  const report = buildTrainingAnalytics({ sessions, todayDate: "2027-01-02" });
+  assert.deepEqual(report.weeklyRecords, ["Cable Row · 45 kg"]);
+  assert.equal(report.muscleGroups[0].leadingExercise, "Cable Row");
+});
+
+test("the weigh-in chart retains separate same-day readings, chronological changes and calendar gaps", () => {
+  const series = weight.buildWeighInSeries([
+    makeWeightEntry({ id: "pm", date: "2027-01-01", createdAt: "2027-01-01T19:00:00Z", weight: 181 }),
+    makeWeightEntry({ id: "am", date: "2027-01-01", createdAt: "2027-01-01T07:00:00Z", weight: 180, status: "FASTING" }),
+    makeWeightEntry({ date: "2027-01-04", weight: 179.8, bodyFatPercent: 22 }),
+  ]);
+  assert.deepEqual(series.map(p => [p.weight, p.delta]), [[180, null], [181, 1], [179.8, -1.2]]);
+  assert.equal(series[0].status, "FASTING");
+  assert.equal(series[2].bodyFatPercent, 22);
+  assert.ok(series[1].time > series[0].time && series[1].time < Date.parse("2027-01-02"));
+  assert.equal(series[2].time - series[0].time, 3 * 86400000);
+});

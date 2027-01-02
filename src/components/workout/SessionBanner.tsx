@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Clock3 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
@@ -20,6 +22,15 @@ export function SessionBanner({
   label, title, detail, minutes, mandatorySets, optionalSets, movementCount,
   active, completed, savedSets, children,
 }: SessionBannerProps) {
+  const [finish, setFinish] = useState("");
+  useEffect(() => {
+    if (active || completed) return;
+    const update = () => setFinish(new Date(Date.now() + minutes * 60_000)
+      .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, [minutes, active, completed]);
   const [name, ...description] = title.split(" — ");
   const dayLabel = /^(Saturday|Sunday)$/.test(name);
   const heading = dayLabel ? description.join(" — ").split(": ")[0] : name;
@@ -37,7 +48,7 @@ export function SessionBanner({
           {label}
         </p>
         <span className="session-duration num rounded-pill bg-white/12 px-2.5 py-0.5 text-caption">
-          <Clock3 size={14} aria-hidden />~{minutes} min
+          <Clock3 size={14} aria-hidden />~{minutes} min{finish && !completed && !active ? ` · finishes ~${finish}` : ""}
         </span>
       </div>
       <div className="min-w-0 space-y-1">

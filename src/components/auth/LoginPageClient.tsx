@@ -15,6 +15,7 @@ export function LoginPageClient() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isSignUp, setIsSignUp] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [isPending, setIsPending] = useState(false);
 
   async function handleSubmit(formData: FormData) {
@@ -40,6 +41,7 @@ export function LoginPageClient() {
 
   function switchMode(nextIsSignUp: boolean) {
     if (isPending || nextIsSignUp === isSignUp) return;
+    setVisible(false);
     setIsSignUp(nextIsSignUp);
     setError(null);
     setSuccess(null);
@@ -143,11 +145,18 @@ export function LoginPageClient() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <Label htmlFor="password">Password</Label>
+                <button type="button" aria-pressed={visible} disabled={isPending}
+                  className="min-h-11 min-w-11 rounded-control px-2 text-caption font-medium text-accent hover:bg-sunken"
+                  onClick={() => setVisible(!visible)}>
+                  {visible ? "Hide password" : "Show password"}
+                </button>
+              </div>
               <Input
                 id="password"
                 name="password"
-                type="password"
+                type={visible ? "text" : "password"}
                 placeholder="Password"
                 required
                 minLength={6}

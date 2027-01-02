@@ -13,7 +13,7 @@ import { JOURNAL_NOTES_LIMIT, SUPPLEMENT_AMOUNT_LIMIT, SUPPLEMENT_NAME_LIMIT, ty
 const selectClass = "h-12 w-full rounded-control border border-control-border bg-raised px-3 text-body text-primary";
 
 function Rating({ name, label, min = 1, max, value }: { name: string; label: string; min?: number; max: number; value?: number }) {
-  return <label className="grid gap-2 text-caption text-secondary">
+  return <label className="grid min-w-0 gap-2 text-caption text-secondary">
     {label}
     <select name={name} required defaultValue={value ?? ""} className={selectClass}>
       <option value="" disabled>Choose</option>
@@ -23,7 +23,7 @@ function Rating({ name, label, min = 1, max, value }: { name: string; label: str
 }
 
 function Notes({ value }: { value?: string | null }) {
-  return <label className="grid gap-2 text-caption text-secondary">Notes <Textarea name="notes" rows={2} maxLength={JOURNAL_NOTES_LIMIT} defaultValue={value ?? ""} placeholder="Optional" /></label>;
+  return <label className="grid min-w-0 gap-2 text-caption text-secondary">Notes <Textarea name="notes" rows={2} maxLength={JOURNAL_NOTES_LIMIT} defaultValue={value ?? ""} placeholder="Optional" /></label>;
 }
 
 function JournalForm({ revision, fields, save, remove, label, children, onSaved, createEntry = false }: {
@@ -111,7 +111,7 @@ function JournalForm({ revision, fields, save, remove, label, children, onSaved,
 }
 
 export function WorkoutCheckIn({ sessionId, entry }: { sessionId: string; entry: JournalEntry<WorkoutCheckInValues> | null }) {
-  return <Section title="Workout check-in" id="check-in" className="mt-6 scroll-mt-24">
+  return <Section title="Workout check-in" id="check-in" className="mt-6 min-w-0 scroll-mt-24 rounded-panel border border-rule bg-raised p-4 sm:p-5">
     <JournalForm key={entry?.revision} revision={entry?.revision} fields={{ sessionId }} save={saveWorkoutCheckIn} label="Save workout check-in">
       <div className="max-w-60"><Rating name="effort" label="Overall effort · 1 easy, 10 maximal" max={10} value={entry?.effort} /></div>
       <Notes value={entry?.notes} />
@@ -121,10 +121,10 @@ export function WorkoutCheckIn({ sessionId, entry }: { sessionId: string; entry:
 
 function SupplementFields({ entry }: { entry?: SupplementEntry }) {
   return <>
-    <label className="grid gap-2 text-caption text-secondary">Supplement name <Input name="name" required maxLength={SUPPLEMENT_NAME_LIMIT} defaultValue={entry?.name ?? ""} className="min-h-12" /></label>
+    <label className="grid min-w-0 gap-2 text-caption text-secondary">Supplement name <Input name="name" required maxLength={SUPPLEMENT_NAME_LIMIT} defaultValue={entry?.name ?? ""} className="min-h-12" /></label>
     <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <label className="grid gap-2 text-caption text-secondary">Amount taken <Input name="amount" maxLength={SUPPLEMENT_AMOUNT_LIMIT} defaultValue={entry?.amount ?? ""} placeholder="Optional" className="min-h-12" /></label>
-      <label className="grid gap-2 text-caption text-secondary">Time taken <Input name="time" type="time" defaultValue={entry?.time ?? ""} className="min-h-12" /></label>
+      <label className="grid min-w-0 gap-2 text-caption text-secondary">Amount taken <Input name="amount" maxLength={SUPPLEMENT_AMOUNT_LIMIT} defaultValue={entry?.amount ?? ""} placeholder="Optional" className="min-h-12" /></label>
+      <label className="grid min-w-0 gap-2 text-caption text-secondary">Time taken <Input name="time" type="time" defaultValue={entry?.time ?? ""} className="min-h-12" /></label>
     </div>
     <Notes value={entry?.notes} />
   </>;
@@ -141,18 +141,18 @@ export function TrainingJournal({ date, recovery, supplements }: { date: string;
     });
   }
 
-  return <div className="grid items-start gap-x-8 lg:grid-cols-2">
-    <Section title="Recovery check-in" id="recovery" className="mt-6 scroll-mt-24">
+  return <div className="grid min-w-0 items-start gap-x-6 lg:grid-cols-2">
+    <Section title="Recovery check-in" id="recovery" className="mt-6 min-w-0 scroll-mt-24 rounded-panel border border-rule bg-raised p-4 sm:p-5">
       <JournalForm key={recovery?.revision ?? date} revision={recovery?.revision} fields={{ date }} save={saveRecoveryCheckIn} label="Save recovery check-in">
         <div className="grid grid-cols-2 gap-4">
           <Rating name="energy" label="Energy · 1 low, 5 high" max={5} value={recovery?.energy} />
           <Rating name="soreness" label="Soreness · 0 none, 10 high" min={0} max={10} value={recovery?.soreness} />
         </div>
-        <label className="grid gap-2 text-caption text-secondary">Sleep · hours <Input name="sleepHours" type="number" min={0} max={24} step="any" inputMode="decimal" defaultValue={recovery?.sleepHours ?? ""} placeholder="Optional" className="min-h-12" /></label>
+        <label className="grid min-w-0 gap-2 text-caption text-secondary">Sleep · hours <Input name="sleepHours" type="number" min={0} max={24} step="any" inputMode="decimal" defaultValue={recovery?.sleepHours ?? ""} placeholder="Optional" className="min-h-12" /></label>
         <Notes value={recovery?.notes} />
       </JournalForm>
     </Section>
-    <Section title="Supplements" id="supplements" className="mt-6 scroll-mt-24">
+    <Section title="Supplements" id="supplements" className="mt-6 min-w-0 scroll-mt-24 rounded-panel border border-rule bg-raised p-4 sm:p-5">
       <JournalForm key={date} fields={{ date }} save={saveSupplement} label="Log supplement" createEntry onSaved={updateSupplement}><SupplementFields /></JournalForm>
       {entries.length ? <ul aria-label="Logged supplements" className="mt-5 divide-y divide-rule border-y border-rule">
         {entries.map(entry => <li key={entry.id} className="py-2">

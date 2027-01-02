@@ -37,6 +37,17 @@ export default async function WorkoutHistoryPage() {
       });
     }
 
+    const lifts = new Map<string, { name: string; load: number; dose: string; pr: boolean }>();
+    for (const set of session.sets) {
+      const name = set.exerciseName;
+      const load = set.weightUsed ?? 0;
+      const dose = set.repsCompleted != null ? `${set.repsCompleted} reps`
+        : set.duration != null ? `${set.duration}s` : "";
+      if (load > (lifts.get(name)?.load ?? -1)) {
+        lifts.set(name, { name, load, pr: sessionPrs.has(name),
+          dose: [load ? `${load} ${loadUnit}` : "", dose].filter(Boolean).join(" × ") });
+      }
+    }
     const completion = classifySessionCompletion(session);
 
     return {
@@ -55,6 +66,7 @@ export default async function WorkoutHistoryPage() {
           ? Math.round((session.endTime.getTime() - session.startTime.getTime()) / 60000)
           : null,
       prCount: sessionPrs.size,
+      lifts: [...lifts.values()].sort((a, b) => b.load - a.load),
       exercises: Array.from(new Set(session.sets.map((set) => set.exerciseName))).sort(),
     };
   }).reverse();

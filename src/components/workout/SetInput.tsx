@@ -399,6 +399,7 @@ export function SetInput({
           </span>
           {previous && !logged && !draft ? (
             <Button type="button" variant="link" className="min-h-12 shrink-0 px-1 text-caption" disabled={pending || disabled}
+              aria-label="Match last session" title="Fill load and reps from the last session"
               onClick={() => copyPerformance(previous)}>Use previous</Button>
           ) : deltaBadge ? (
             <span
@@ -433,6 +434,12 @@ export function SetInput({
         </label>
       ) : null}
 
+      {prefill && !logged && !draft ? (
+        <Button type="button" className="mb-2 min-h-11 w-full text-caption" variant="secondary"
+          disabled={pending || disabled} aria-label="Copy previous set" onClick={() => copyPerformance(prefill, true)}>
+          <Copy className="size-3.5" aria-hidden />Repeat last set
+        </Button>
+      ) : null}
       <fieldset disabled={pending || disabled || queued} className="entry-fields set-grid">
         <legend className="sr-only">{entryName}</legend>
         <span>{isFlow ? "Flow" : "Set"}</span>
@@ -622,11 +629,6 @@ export function SetInput({
       ) : null}
 
       <div className="entry-options">
-        {prefill && !logged && !draft ? (
-          <Button type="button" variant="link" disabled={pending || disabled} onClick={() => copyPerformance(prefill, true)}>
-            <Copy className="size-3.5" aria-hidden />Repeat last set
-          </Button>
-        ) : null}
         {suggestion && setNumber === 1 && !logged && !draft ? (
           <details>
             <summary>{suggestion.headline}</summary>
@@ -767,5 +769,5 @@ function savedValues(entry: SavedEntry, timed: boolean): SavedEntry {
 }
 
 function formatPerformance(entry: PrevSet, timed: boolean) {
-  return `${entry.weightUsed ?? "—"} kg × ${timed ? `${entry.duration ?? "—"}s` : (entry.repsCompleted ?? "—")}`;
+  return `${entry.weightUsed == null ? "—" : Number(entry.weightUsed.toFixed(2))} kg × ${timed ? `${entry.duration ?? "—"}s` : (entry.repsCompleted ?? "—")}`;
 }

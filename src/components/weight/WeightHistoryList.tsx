@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteWeightEntry } from "@/actions/weight";
@@ -49,6 +49,16 @@ export function WeightHistoryList({
   const [activeFilter, setActiveFilter] = useState<WeightHistoryFilter>("all");
   const [visibleCount, setVisibleCount] = useState(30);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const editScroll = useRef<number | null>(null);
+  function toggleEdit(id: string | null) {
+    editScroll.current = window.scrollY;
+    setEditingId(id);
+  }
+  useLayoutEffect(() => {
+    if (editScroll.current == null) return;
+    window.scrollTo({ top: editScroll.current, behavior: "instant" });
+    editScroll.current = null;
+  }, [editingId]);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -178,7 +188,7 @@ export function WeightHistoryList({
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-clip rounded-panel border border-rule bg-raised">
+        <div className="[overflow-anchor:none] overflow-x-clip rounded-panel border border-rule bg-raised">
           <Rows
             columns={ENTRY_COLUMNS_MOBILE}
             mdColumns={ENTRY_COLUMNS}
@@ -199,7 +209,14 @@ export function WeightHistoryList({
                 <span className="text-row font-semibold text-primary">
                   {group.monthLabel}
                 </span>
-                <span className="num text-caption text-secondary">
+                <button type="button" className="min-h-11 rounded-control px-2 text-caption font-medium text-accent md:hidden"
+                  onClick={() => {
+                    document.getElementById("quick-add")?.scrollIntoView();
+                    document.getElementById("weight-quick-input")?.focus({ preventScroll: true });
+                  }}>
+                  Log weigh-in ↑
+                </button>
+                <span className="num hidden text-caption text-secondary md:inline">
                   {group.count} {group.count === 1 ? "weigh-in" : "weigh-ins"} · avg{" "}
                   {formatBodyweight(group.averageWeight)}
                 </span>
@@ -210,7 +227,7 @@ export function WeightHistoryList({
                     <div key={entry.id} className="px-3 py-2">
                       <WeightEntryForm
                         editEntry={entry}
-                        onDone={() => setEditingId(null)}
+                        onDone={() => toggleEdit(null)}
                         timezone={timezone}
                       />
                     </div>
@@ -297,7 +314,7 @@ export function WeightHistoryList({
                         variant="ghost"
                         size="icon-sm"
                         className="size-11"
-                        onClick={() => setEditingId(entry.id)}
+                        onClick={() => toggleEdit(entry.id)}
                         aria-label={`Edit weight entry for ${entry.date}`}
                       >
                         <Pencil className="size-3.5" />

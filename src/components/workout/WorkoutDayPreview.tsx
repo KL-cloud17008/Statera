@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ClipboardList, History, ListChecks } from "lucide-react";
 import { Notice, PageTitle } from "@/components/ui/ledger";
@@ -35,6 +36,7 @@ export function WorkoutDayPreview({
   stacked?: boolean;
   backPainGateActive?: boolean;
 }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
   const exercises = plan.exercises.filter(isLoggableTrainingExercise);
   const mandatorySets = exercises
     .filter((exercise) => !isContinuousTrainingExercise(exercise.exerciseName) && !isOptionalPlanExercise(exercise))
@@ -96,7 +98,7 @@ export function WorkoutDayPreview({
               sessionId={plan.completedSessionId}
               prominent
             />
-            <Link href="/mobility#session" className="session-companion">Warm-up <ArrowUpRight size={16} aria-hidden /></Link>
+            <Link href="/mobility#session" className="session-companion">Mobility primer <ArrowUpRight size={16} aria-hidden /></Link>
           </SessionBanner>
           {showReadiness && backPainGateActive ? <Notice>{LOWER_B_BACK_PAIN_READINESS_NOTE}</Notice> : null}
           {/Lower [AB]/.test(plan.sessionName) ? <Notice>{LOWER_BODY_WARMUP}</Notice> : null}
@@ -118,7 +120,11 @@ export function WorkoutDayPreview({
         >
           <header className="!mt-0 mb-2 border-b border-rule pb-2.5">
             <h2 className="!text-body !font-semibold">Exercises</h2>
-            <span className="text-caption text-tertiary">Tap for form cues</span>
+            <button type="button" className="min-h-11 rounded-control px-2 text-caption font-medium text-accent hover:bg-sunken"
+              aria-expanded={expanded.length === exercises.length}
+              onClick={() => setExpanded(expanded.length === exercises.length ? [] : exercises.map(e => e.id))}>
+              {expanded.length === exercises.length ? "Collapse all cues" : "Expand all cues"}
+            </button>
           </header>
           <ol className="space-y-1">
             {exercises.map((exercise, index) => {
@@ -126,8 +132,12 @@ export function WorkoutDayPreview({
               const gated = backPainGateActive && isBackPainGatedExercise(exercise.exerciseName);
               return (
                 <li key={exercise.id} data-kind={isOptionalPlanExercise(exercise) ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
-                  <details>
-                    <summary className="rounded-control transition-colors hover:bg-row-hover">
+                  <details open={expanded.includes(exercise.id)}>
+                    <summary onClick={event => {
+                      event.preventDefault();
+                      setExpanded(current => current.includes(exercise.id)
+                        ? current.filter(id => id !== exercise.id) : [...current, exercise.id]);
+                    }} className="rounded-control transition-colors hover:bg-row-hover">
                       <span className="exercise-index">{String(index + 1).padStart(2, "0")}</span>
                       <span className="min-w-0 rounded-control">
                         <span className="exercise-name">{exercise.exerciseName}</span>

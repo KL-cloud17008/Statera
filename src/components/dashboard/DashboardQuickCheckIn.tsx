@@ -1,11 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { logPainCheckIn, type SerializedPainCheckIn } from "@/actions/pain";
-import { deleteSupplement, saveRecoveryCheckIn, saveSupplement } from "@/actions/training-journal";
+import { logPainCheckIn, undoQuickPain, type SerializedPainCheckIn } from "@/actions/pain";
+import { deleteSupplement, saveRecoveryCheckIn, saveSupplement, undoNewRecovery } from "@/actions/training-journal";
 import type { DashboardSupplementItem, DashboardSupplementPreset } from "@/lib/dashboard-brief";
 import { cn } from "@/lib/utils";
 
@@ -35,14 +34,32 @@ export function DashboardQuickCheckIn({
     energy: number;
     soreness: number;
     sleepHours: number | null;
+    notes: string | null;
     revision: string;
   } | null;
   todaySupplements: DashboardSupplementItem[];
   supplementPresets: DashboardSupplementPreset[];
 }) {
-  const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+
+  function confirmSave(message: string, undo: () => Promise<{ error?: string }>) {
+    toast.success(message, {
+      duration: 6500,
+      action: {
+        label: "Undo",
+        onClick: () => startTransition(async () => {
+          try {
+            const result = await undo();
+            if (result.error) toast.error(result.error);
+            else toast.success("Check-in restored");
+          } catch {
+            toast.error("Could not undo. Check your connection.");
+          }
+        }),
+      },
+    });
+  }
 
   function handleQuickPain(score: number) {
     if (busyKey) return;
@@ -57,8 +74,8 @@ export function DashboardQuickCheckIn({
           toast.error(res.error);
           return;
         }
-        toast.success(`Logged ${score}/10 sole & lower-back check-in`);
-        router.refresh();
+        if (res.revision) confirmSave(`Logged ${score}/10 sole & lower-back check-in`,
+          () => undoQuickPain(todayDate, res.revision!, todayPain));
       } catch {
         toast.error("Could not save check-in. Retry in a moment.");
       } finally {
@@ -77,15 +94,20 @@ export function DashboardQuickCheckIn({
         form.set("energy", String(energy));
         form.set("soreness", String(todayRecovery?.soreness ?? 2));
         form.set("sleepHours", String(sleepHours));
-        form.set("notes", "");
+        form.set("notes", todayRecovery?.notes ?? "");
         form.set("revision", todayRecovery?.revision ?? "");
         const res = await saveRecoveryCheckIn(form);
         if (res.error) {
           toast.error(res.error);
           return;
         }
-        toast.success(`Logged ${sleepHours}h sleep · Energy ${energy}/5`);
-        router.refresh();
+        if (res.revision) confirmSave(`Logged ${sleepHours}h sleep · Energy ${energy}/5`, () => {
+          if (!todayRecovery) return undoNewRecovery(todayDate, res.revision!);
+          form.set("energy", String(todayRecovery.energy));
+          form.set("sleepHours", String(todayRecovery.sleepHours ?? ""));
+          form.set("revision", res.revision!);
+          return saveRecoveryCheckIn(form);
+        });
       } catch {
         toast.error("Could not save recovery check-in.");
       } finally {
@@ -113,7 +135,15 @@ export function DashboardQuickCheckIn({
             toast.error(res.error);
             return;
           }
-          toast.success(`Unchecked ${preset.name}`);
+          confirmSave(`Unchecked ${preset.name}`, () => {
+            form.set("date", todayDate);
+            form.set("name", existing.name);
+            form.set("amount", existing.amount ?? "");
+            form.set("time", existing.time ?? "");
+            form.set("notes", existing.notes ?? "");
+            form.set("revision", "");
+            return saveSupplement(form);
+          });
         } else {
           const form = new FormData();
           form.set("id", crypto.randomUUID());
@@ -128,9 +158,11 @@ export function DashboardQuickCheckIn({
             toast.error(res.error);
             return;
           }
-          toast.success(`Checked off ${preset.name}${preset.amount ? ` (${preset.amount})` : ""}`);
+          if (res.revision) confirmSave(`Checked off ${preset.name}`, () => {
+            form.set("revision", res.revision!);
+            return deleteSupplement(form);
+          });
         }
-        router.refresh();
       } catch {
         toast.error("Could not update supplement log.");
       } finally {
@@ -151,16 +183,17 @@ export function DashboardQuickCheckIn({
           aria-label="Daily supplement quick toggles"
         >
           {supplementPresets.map((preset) => {
-            const checked = todaySupplements.some(
+            const saved = todaySupplements.some(
               (item) => item.name.trim().toLowerCase() === preset.name.trim().toLowerCase()
             );
             const isBusy = busyKey === `supp-${preset.name.toLowerCase()}`;
+            const checked = isBusy ? !saved : saved;
             return (
               <button
                 key={preset.name}
                 type="button"
                 aria-pressed={checked}
-                disabled={busyKey !== null}
+                disabled={pending || busyKey !== null}
                 onClick={() => handleToggleSupplement(preset)}
                 className={cn(
                   "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
@@ -194,6 +227,7 @@ export function DashboardQuickCheckIn({
           >
             {PAIN_PRESETS.map((preset) => {
               const active =
+                busyKey?.startsWith("pain-") ? busyKey === `pain-${preset.value}` :
                 todayPain != null &&
                 todayPain.footPain === preset.value &&
                 todayPain.lowerBackPain === preset.value;
@@ -203,7 +237,7 @@ export function DashboardQuickCheckIn({
                   key={preset.value}
                   type="button"
                   aria-pressed={active}
-                  disabled={busyKey !== null}
+                  disabled={pending || busyKey !== null}
                   onClick={() => handleQuickPain(preset.value)}
                   className={cn(
                     "num inline-flex min-h-11 items-center justify-center gap-1 rounded-control border px-3 py-1.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
@@ -233,6 +267,7 @@ export function DashboardQuickCheckIn({
           >
             {RECOVERY_PRESETS.map((preset) => {
               const active =
+                busyKey?.startsWith("rec-") ? busyKey === `rec-${preset.sleepHours}-${preset.energy}` :
                 todayRecovery != null &&
                 todayRecovery.energy === preset.energy &&
                 todayRecovery.sleepHours === preset.sleepHours;
@@ -242,7 +277,7 @@ export function DashboardQuickCheckIn({
                   key={preset.label}
                   type="button"
                   aria-pressed={active}
-                  disabled={busyKey !== null}
+                  disabled={pending || busyKey !== null}
                   onClick={() => handleQuickRecovery(preset.sleepHours, preset.energy)}
                   className={cn(
                     "num inline-flex min-h-11 items-center justify-center gap-1 rounded-control border px-3 py-1.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",

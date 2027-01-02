@@ -37,10 +37,10 @@ export default async function WorkoutSuggestionsPage() {
   });
   return <>
     <PageTitle title="Workout suggestions" action={<Button asChild variant="secondary"><Link href="/workout">Back to Training</Link></Button>} />
-    <Section title={suggestion.title} className="mt-6">
+    <Section title={suggestion.title} className="mt-6 min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6">
       <p className="max-w-xl text-body text-secondary">{suggestion.details}</p>
-      {recovery ? <p className="mt-3 text-caption text-secondary">Today’s check-in · Energy {recovery.energy}/5 · Soreness {recovery.soreness}/10{recovery.sleepHours == null ? "" : ` · ${recovery.sleepHours} h sleep`}</p> : null}
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      {recovery ? <p className="num mt-3 whitespace-normal rounded-control border border-rule bg-sunken p-3 text-caption text-secondary">Today’s check-in · Energy {recovery.energy}/5 · Soreness {recovery.soreness}/10{recovery.sleepHours == null ? "" : ` · ${recovery.sleepHours} h sleep`}</p> : null}
+      <div className="mt-5 flex min-w-0 flex-wrap items-center gap-3 border-t border-rule pt-4">
         <Button asChild className="min-h-12"><Link href={suggestion.href}>{suggestion.action}</Link></Button>
         {journal?.available ? <Button asChild variant="secondary" className="min-h-12"><Link href="/workout/journal#recovery">{recovery ? "Review check-in" : "Log recovery"}</Link></Button> : null}
       </div>

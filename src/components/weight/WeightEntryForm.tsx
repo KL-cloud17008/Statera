@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { QuickDates } from "@/components/ui/QuickDates";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addWeightEntry, updateWeightEntry } from "@/actions/weight";
@@ -23,7 +24,6 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: WeightStatus; label: string }> = [
 
 const MIN_WEIGHT = 50;
 const MAX_WEIGHT = 999;
-const STEP_LB = 0.2;
 
 function clampWeight(value: number): number {
   const clamped = Math.min(MAX_WEIGHT, Math.max(MIN_WEIGHT, value));
@@ -60,6 +60,13 @@ export function WeightEntryForm({
   const [weightValue, setWeightValue] = useState(displayedWeight);
   const bodyweightConversion = formatBodyweightConversion(weightValue);
   const weightInputId = editEntry ? `${fieldId}-value` : "weight-quick-input";
+
+  const [date, setDate] = useState(editEntry?.date ?? today);
+  function chooseDate(value: string) {
+    setDate(value);
+    setSaved(null);
+    setError(null);
+  }
 
   function handleStep(delta: number) {
     const parsed = Number.parseFloat(weightValue);
@@ -115,6 +122,7 @@ export function WeightEntryForm({
         if (!editEntry) {
           formRef.current?.reset();
           setStatus("NORMAL");
+          setDate(today);
           setShowMore(false);
           setWeightValue("");
         }
@@ -167,16 +175,7 @@ export function WeightEntryForm({
                   </button>
                 ) : null}
               </div>
-              <div className="flex items-stretch gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleStep(-STEP_LB)}
-                  disabled={isPending || !canStep}
-                  aria-label="Decrease weight by 0.2 lb"
-                  className="num inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-control border border-rule bg-sunken px-2.5 text-row font-medium text-primary transition-colors hover:border-rule-strong hover:bg-row-hover disabled:pointer-events-none disabled:opacity-45"
-                >
-                  −0.2
-                </button>
+              <div>
                 <Input
                   id={weightInputId}
                   name="weight"
@@ -194,15 +193,16 @@ export function WeightEntryForm({
                   required
                   className="num h-12 min-w-0 flex-1 text-center text-lg font-medium"
                 />
-                <button
-                  type="button"
-                  onClick={() => handleStep(STEP_LB)}
-                  disabled={isPending || !canStep}
-                  aria-label="Increase weight by 0.2 lb"
-                  className="num inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-control border border-rule bg-sunken px-2.5 text-row font-medium text-primary transition-colors hover:border-rule-strong hover:bg-row-hover disabled:pointer-events-none disabled:opacity-45"
-                >
-                  +0.2
-                </button>
+                <div className="mt-1.5 grid grid-cols-4 gap-1">
+                  {[-0.5, -0.2, 0.2, 0.5].map(step => (
+                    <button key={step} type="button" onClick={() => handleStep(step)}
+                      disabled={!canStep}
+                      aria-label={`${step < 0 ? "Decrease" : "Increase"} weight by ${Math.abs(step)} lb`}
+                      className="num min-h-11 min-w-0 rounded-control border border-rule bg-sunken text-row font-medium hover:border-accent disabled:opacity-45">
+                      {step < 0 ? "−" : "+"}{Math.abs(step)}
+                    </button>
+                  ))}
+                </div>
               </div>
               <p className="min-h-5 text-caption text-tertiary" aria-live="polite">
                 {bodyweightConversion || "\u00A0"}
@@ -210,13 +210,17 @@ export function WeightEntryForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={`${fieldId}-date`}>Date</Label>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                <Label htmlFor={`${fieldId}-date`}>Date</Label>
+                <QuickDates quickInput={editEntry ? undefined : weightInputId} date={date} today={today} onChange={chooseDate} />
+              </div>
               <Input
                 id={`${fieldId}-date`}
                 name="date"
                 type="date"
                 max={today}
-                defaultValue={editEntry?.date ?? today}
+                value={date}
+                onChange={event => chooseDate(event.target.value)}
                 required
                 className="h-12"
               />

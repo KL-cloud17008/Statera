@@ -121,7 +121,7 @@ export function StepsHeatmap({
     monthDate.getMonth() === Number(today.slice(5, 7)) - 1;
 
   return (
-    <div className="rounded-panel border border-rule bg-raised p-4 sm:p-5">
+    <div className="rounded-panel border border-rule bg-raised px-2 py-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-body font-semibold text-primary">
@@ -179,14 +179,14 @@ export function StepsHeatmap({
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 pb-2 text-center text-caption font-medium text-tertiary sm:gap-1.5">
+      <div className="grid grid-cols-7 gap-0.5 pb-2 text-center text-caption font-medium text-tertiary sm:gap-1.5">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((weekday) => (
           <span key={weekday}>{weekday}</span>
         ))}
       </div>
 
       <div
-        className="grid grid-cols-7 gap-1 sm:gap-1.5"
+        className="grid grid-cols-7 gap-0.5 sm:gap-1.5"
         aria-label="Monthly step goal heatmap"
       >
         {Array.from({ length: startWeekday }).map((_, index) => (
@@ -334,6 +334,11 @@ export function StepsHeatmap({
           )}
         </div>
 
+        {validSelection && !hoveredDate && (
+          <Button type="button" variant="secondary" disabled={disabled} onClick={() => onSelectDate(selectedDate)}>
+            Edit this day
+          </Button>
+        )}
         <div className="flex items-center gap-1.5">
           {activeSteps != null && goal > 0 && activeSteps >= goal ? (
             <Badge variant="accent" className="px-1.5 py-0 text-[11px]">
