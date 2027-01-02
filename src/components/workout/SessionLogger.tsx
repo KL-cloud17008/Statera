@@ -49,7 +49,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Notice, Section } from "@/components/ui/ledger";
+import { Notice } from "@/components/ui/ledger";
 import { Progress } from "@/components/ui/progress";
 import { useConfirmAction } from "@/lib/confirm-action";
 import {
@@ -1172,18 +1172,22 @@ export function SessionLogger({
         </details>
       ) : null}
 
-      <div className="live-progress">
+      <div className="live-progress min-w-0 rounded-panel border border-rule bg-raised px-3.5 py-2.5 sm:px-5 sm:py-3">
         <div className="session-stats">
-          <div>
-            <span>{effectiveConfirmedCount}/{effectiveTargets.length} {entryLabel} synced{optionalSavedCount ? ` · +${optionalSavedCount} optional` : ""}</span>
-            <span className="text-secondary">{pacingLabel}</span>
+          <div className="min-w-0">
+            <span className="num font-semibold text-primary whitespace-normal">
+              {effectiveConfirmedCount}/{effectiveTargets.length} {entryLabel} synced{optionalSavedCount ? ` · +${optionalSavedCount} optional` : ""}
+            </span>
+            <span className="num text-secondary whitespace-normal">{pacingLabel}</span>
           </div>
           <details className="rest-control">
-            <summary>
+            <summary className="rounded-control border border-rule bg-sunken/60 px-2.5 transition-colors hover:bg-sunken">
               <Timer size={16} aria-hidden />
-              {mobileRestRemaining > 0
-                ? `Rest ${Math.floor(mobileRestRemaining / 60)}:${String(mobileRestRemaining % 60).padStart(2, "0")}`
-                : "Rest timer"}
+              <span className="num">
+                {mobileRestRemaining > 0
+                  ? `Rest ${Math.floor(mobileRestRemaining / 60)}:${String(mobileRestRemaining % 60).padStart(2, "0")}`
+                  : "Rest timer"}
+              </span>
             </summary>
             <RestTimer sessionId={sessionId} defaultSeconds={currentExercise && !currentIsFlow ? getProgrammedRestSeconds(loggableExercises, currentExercise) : undefined} />
           </details>
@@ -1289,11 +1293,11 @@ export function SessionLogger({
         ) : null}
       </div>
 
-      <div className="workout-workspace">
+      <div className="workout-workspace mt-4 !gap-6">
         <section
           ref={editorRef}
           id="current-set"
-          className="exercise-editor"
+          className="exercise-editor min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5"
         >
           {target && currentExercise ? (
             <>
@@ -1329,13 +1333,13 @@ export function SessionLogger({
                           setEditingSetupFor(null);
                         }
                       }}
-                      className="h-9 min-w-[12rem] flex-1 bg-raised text-caption"
+                      className="min-h-11 min-w-[12rem] flex-1 bg-raised text-caption"
                     />
                     <Button
                       type="button"
                       size="sm"
                       variant="primary"
-                      className="h-9 px-2.5 text-caption"
+                      className="min-h-11 px-3 text-caption"
                       onClick={() => {
                         setExerciseSetupNote(currentExercise.exerciseName, setupNoteDraft);
                         setEditingSetupFor(null);
@@ -1349,7 +1353,7 @@ export function SessionLogger({
                       size="sm"
                       variant="ghost"
                       aria-label="Cancel setup note edit"
-                      className="h-9 px-2 text-caption"
+                      className="min-h-11 px-2.5 text-caption"
                       onClick={() => setEditingSetupFor(null)}
                     >
                       <X className="size-3.5" />
@@ -1452,7 +1456,7 @@ export function SessionLogger({
                       type="button"
                       variant={online ? "primary" : "secondary"}
                       size="sm"
-                      className="min-h-10 shrink-0"
+                      className="min-h-11 shrink-0"
                       disabled={!online || syncing || saving || pending !== null}
                       onClick={() => void syncQueuedSets()}
                     >
@@ -1551,7 +1555,7 @@ export function SessionLogger({
                         onChange={(event) => {
                           if (event.target.value) void handleSwapExercise(event.target.value);
                         }}
-                        className="h-10 rounded-control border border-control-border bg-raised px-2.5 text-caption text-primary"
+                        className="min-h-11 rounded-control border border-control-border bg-raised px-2.5 text-caption text-primary"
                       >
                         <option value="">Keep {currentExercise.exerciseName}</option>
                         {swapOptions.map((option) => (
@@ -1578,7 +1582,7 @@ export function SessionLogger({
                           onChange={(event) => {
                             if (event.target.value) handleToggleSkip(event.target.value as SkipReasonCode);
                           }}
-                          className="h-9 rounded-control border border-control-border bg-raised px-2 text-caption text-primary"
+                          className="min-h-11 rounded-control border border-control-border bg-raised px-2.5 text-caption text-primary"
                         >
                           <option value="">Skip movement…</option>
                           {(Object.entries(SKIP_REASON_LABELS) as Array<[SkipReasonCode, string]>).map(([code, label]) => (
@@ -1599,10 +1603,17 @@ export function SessionLogger({
           )}
         </section>
 
-        <section aria-label="Session exercises" id="session-exercises" className="exercise-list">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-primary">Session exercises</h2>
-            <a className="inline-flex min-h-11 items-center text-row font-medium text-accent hover:underline xl:hidden" href="#current-set">Back to set ↑</a>
+        <section
+          aria-label="Session exercises"
+          id="session-exercises"
+          className="exercise-list min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2 border-b border-rule pb-2.5">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-body font-semibold tracking-tight text-primary">Session exercises</h2>
+              <span className="num text-caption text-tertiary">{loggableExercises.length} movements</span>
+            </div>
+            <a className="inline-flex min-h-11 items-center text-caption font-medium text-accent hover:underline xl:hidden" href="#current-set">Back to set ↑</a>
           </div>
           {loggableExercises.map((exercise, index) => {
             const exLogged = loggedSets.filter((set) => set.exerciseName === exercise.exerciseName);
@@ -1638,7 +1649,7 @@ export function SessionLogger({
         </section>
       </div>
 
-      <Section>
+      <div className="mt-6 min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
         {complete && !unsavedKeys.length ? (
           <p className="mb-4 flex items-center gap-2 text-body font-medium text-accent">
             <CheckCircle2 className="size-5" />
@@ -1678,26 +1689,31 @@ export function SessionLogger({
         ) : draftKeys.length ? (
           <p className="mt-3 text-caption text-secondary">Save your draft sets before finishing. They remain available when you return.</p>
         ) : null}
-      </Section>
+      </div>
 
-      <Section>
+      <div className="mt-4 min-w-0 rounded-panel border border-rule bg-raised px-4 py-1 sm:px-5">
         <details>
           <summary className="flex min-h-12 cursor-pointer items-center text-body font-medium focus-visible:outline-2 focus-visible:outline-accent">
             Session preparation
           </summary>
-          {exercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName)) ? (
-            <Notice tone="accent" className="my-4">
-              {LOWER_B_BACK_PAIN_READINESS_NOTE}
-            </Notice>
-          ) : null}
-          <SessionPrepStrip note="Use controlled ramp-up sets before your working sets." />
+          <div className="border-t border-rule pt-3 pb-4">
+            {exercises.some((exercise) => isBackPainGatedExercise(exercise.exerciseName)) ? (
+              <Notice tone="accent" className="mb-4">
+                {LOWER_B_BACK_PAIN_READINESS_NOTE}
+              </Notice>
+            ) : null}
+            <SessionPrepStrip note="Use controlled ramp-up sets before your working sets." />
+          </div>
         </details>
-      </Section>
+      </div>
 
       <aside
         aria-label="Mobile session action bar"
         data-rest={mobileRestRemaining > 0 && activeRestState ? "running" : undefined}
-        className={cn("session-dock fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised xl:hidden", !offlineMode && "md:left-rail")}
+        className={cn(
+          "session-dock fixed inset-x-0 bottom-0 z-30 border-t border-rule-strong bg-overlay shadow-overlay xl:hidden",
+          !offlineMode && "md:left-rail"
+        )}
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         {mobileRestRemaining > 0 && activeRestState ? (

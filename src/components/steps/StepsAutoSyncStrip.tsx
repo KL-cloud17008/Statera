@@ -3,11 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
 import { toast } from "sonner";
 import { revertStepDateToAutoSync } from "@/actions/step-sync";
 import { Button } from "@/components/ui/button";
 import { formatRelativeSyncTime, type StepSyncOverview } from "@/lib/step-sync/status";
+import { cn } from "@/lib/utils";
 
 export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview | null }) {
   const router = useRouter();
@@ -46,11 +54,12 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
 
   if (!overview.paired) {
     return (
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-1 border-y border-rule bg-row-hover px-2 py-2 text-caption">
-        <div className="flex items-center gap-2.5 text-secondary">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4 text-caption">
+        <div className="flex min-w-0 items-center gap-2 text-secondary">
           <Smartphone className="size-4 shrink-0 text-tertiary" aria-hidden />
-          <span>
-            Connect <strong className="font-medium text-primary">Samsung Health via Health Connect</strong> for automatic step updates.
+          <span className="min-w-0">
+            <strong className="font-medium text-primary">Samsung Health via Health Connect</strong>
+            <span className="text-tertiary"> · Connect for automatic step sync</span>
           </span>
         </div>
         <Button asChild variant="secondary" size="sm">
@@ -80,38 +89,64 @@ export function StepsAutoSyncStrip({ overview }: { overview?: StepSyncOverview |
           : "Yesterday: Pending";
 
   return (
-    <div className="mb-4 space-y-3" data-tone="movement">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-rule py-3 text-caption">
-        <div className="grid min-w-0 gap-1">
-          <span className="inline-flex items-center gap-2 font-medium text-primary">
+    <div className="mt-5 space-y-3 border-t border-rule pt-4" data-tone="movement">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-caption">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-medium text-primary">
             {overview.isStale ? (
-              <AlertCircle className="size-4 shrink-0 text-ember" aria-hidden />
+              <AlertCircle
+                className="size-4 shrink-0 text-amber-700 dark:text-amber-300"
+                aria-hidden
+              />
             ) : (
-              <CheckCircle2 className="size-4 shrink-0 text-accent" aria-hidden />
+              <CheckCircle2
+                className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
+                aria-hidden
+              />
             )}
             {overview.sourceLabel}
           </span>
-          <span className="break-words text-secondary tabular-nums">
-            {overview.deviceLabel ? `${overview.deviceLabel} · ` : ""}{relativeLabel}
+          <span className="text-tertiary tabular-nums">
+            · {overview.deviceLabel ? `${overview.deviceLabel} · ` : ""}
+            {relativeLabel}
           </span>
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium text-secondary">
-          <span className={overview.todayStatus === "auto" ? "text-accent" : undefined}>{todayCopy}</span>
-          <span>{yesterdayCopy}</span>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              "inline-flex items-center rounded-pill border px-2 py-0.5 text-[11px] font-medium",
+              overview.todayStatus === "auto"
+                ? "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200"
+                : overview.todayStatus === "manual"
+                  ? "border-accent-line bg-accent-subtle text-accent"
+                  : "border-rule bg-sunken text-secondary"
+            )}
+          >
+            {todayCopy}
+          </span>
+          <span className="inline-flex items-center rounded-pill border border-rule bg-sunken px-2 py-0.5 text-[11px] font-medium text-secondary">
+            {yesterdayCopy}
+          </span>
         </div>
       </div>
 
       {overview.isStale ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-ember-line bg-ember-surface px-4 py-3 text-caption text-primary"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-amber-600/30 bg-amber-500/10 px-3.5 py-2.5 text-caption text-primary dark:border-amber-400/30 dark:bg-amber-400/10"
         >
-          <div className="flex min-w-0 items-start gap-2.5">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-ember" aria-hidden />
+          <div className="flex min-w-0 items-start gap-2">
+            <AlertCircle
+              className="mt-0.5 size-4 shrink-0 text-amber-800 dark:text-amber-300"
+              aria-hidden
+            />
             <p className="text-secondary">
-              <strong className="font-medium text-primary">More than 24 hours since the last background upload.</strong>{" "}
-              Check Samsung Health sync, Health Connect background access, and set Athanor’s battery to{" "}
-              <strong className="font-medium text-primary">Unrestricted</strong>.
+              <strong className="font-medium text-primary">
+                More than 24 hours since the last background upload.
+              </strong>{" "}
+              Check Samsung Health sync, Health Connect background access, and set Athanor’s battery
+              to <strong className="font-medium text-primary">Unrestricted</strong>.
             </p>
           </div>
           <Button asChild variant="secondary" size="sm">
@@ -135,9 +170,21 @@ export function StepDateManualGuard({
 
   if (!overview?.paired) return null;
   if (overview.startedOn && selectedDate < overview.startedOn) return null;
-  if (overview.provenanceByDate[selectedDate] !== "manual") return null;
 
+  const isManual = overview.provenanceByDate[selectedDate] === "manual";
   const syncedFloor = overview.syncFloorByDate[selectedDate] ?? null;
+
+  if (!isManual) {
+    return (
+      <div className="mt-4 flex items-start gap-2 rounded-control border border-rule bg-sunken/50 px-3 py-2.5 text-caption text-secondary">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-tertiary" aria-hidden />
+        <p>
+          <strong className="font-medium text-primary">Manual entry — protected from auto-sync.</strong>{" "}
+          Saving a total here locks {selectedDate} against automatic Health Connect overwrites.
+        </p>
+      </div>
+    );
+  }
 
   function handleRevert() {
     startTransition(async () => {
@@ -162,13 +209,19 @@ export function StepDateManualGuard({
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-rule bg-sunken/70 px-3.5 py-2.5 text-caption">
-      <div className="flex min-w-0 items-center gap-2 text-secondary">
-        <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden />
-        <span>
-          <strong className="font-medium text-primary">Manual entry — protected from auto-sync overwrite</strong>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-accent-line bg-accent-subtle/60 px-3.5 py-2.5 text-caption">
+      <div className="flex min-w-0 items-start gap-2 text-secondary">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+        <span className="min-w-0">
+          <strong className="font-medium text-primary">
+            Manual entry — protected from auto-sync
+          </strong>
           {syncedFloor != null ? (
-            <span className="text-tertiary"> · Phone last reported {syncedFloor.toLocaleString()} steps</span>
+            <span className="block text-tertiary sm:inline">
+              {" "}
+              · Phone last reported{" "}
+              <span className="num text-secondary">{syncedFloor.toLocaleString()}</span> steps
+            </span>
           ) : null}
         </span>
       </div>
@@ -176,10 +229,15 @@ export function StepDateManualGuard({
         type="button"
         variant="secondary"
         size="sm"
+        className="min-h-11 shrink-0"
         disabled={isPending}
         onClick={handleRevert}
       >
-        {isPending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}
+        {isPending ? (
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+        ) : (
+          <RefreshCw className="size-3.5" aria-hidden />
+        )}
         Revert to auto-sync
       </Button>
     </div>

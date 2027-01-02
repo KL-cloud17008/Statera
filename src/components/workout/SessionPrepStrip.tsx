@@ -10,16 +10,19 @@ import { SESSION_PREP_ITEMS } from "@/lib/training-session";
  */
 export function SessionPrepStrip({ note }: { note: string }) {
   return (
-    <>
-      <p className="text-body text-secondary">{note}</p>
-      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-4">
+    <div className="min-w-0">
+      <p className="text-row text-secondary">{note}</p>
+      <div className="mt-3.5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
         {SESSION_PREP_ITEMS.map((item) => (
-          <div key={item.label} className="border-t border-rule pt-3">
+          <div
+            key={item.label}
+            className="min-w-0 rounded-control border border-rule bg-sunken/50 p-3"
+          >
             <p className="text-row font-medium text-primary">{item.label}</p>
-            <p className="mt-1 text-caption text-tertiary">{item.detail}</p>
+            <p className="mt-1 text-caption leading-snug text-tertiary">{item.detail}</p>
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -185,22 +185,31 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
         }
       }}><ArrowLeft className="size-4" aria-hidden />History</Link></Button>
     } />
-    <div className="history-heading">
-      <h2>{sessionName}</h2>
-      <details><summary>{new Date(`${trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · Edit date</summary>
-      <WorkoutHistoryDateEditor key={sessionId} sessionId={sessionId} trainingDate={trainingDate} maxDate={todayDate} disabled={saving || removing}
-        onPendingChange={(pending) => { operationInFlight.current = pending; setSavingDate(pending); }} />
+    <div className="history-heading mb-4 min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="!text-body-lg !font-semibold !text-primary">{sessionName}</h2>
+        <div className="history-counts !mb-0">
+          <p className="text-caption text-secondary">
+            <span className="num font-semibold text-primary">{loggedSets.length}</span>{" "}
+            {loggedSets.length === 1 ? "set" : "sets"} saved
+            {draftKeys.length ? ` · ${draftKeys.length} unsaved draft${draftKeys.length === 1 ? "" : "s"}` : ""}
+          </p>
+        </div>
+      </div>
+      <details className="mt-1">
+        <summary className="text-caption font-medium text-secondary hover:text-primary">
+          {new Date(`${trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · Edit date
+        </summary>
+        <WorkoutHistoryDateEditor key={sessionId} sessionId={sessionId} trainingDate={trainingDate} maxDate={todayDate} disabled={saving || removing}
+          onPendingChange={(pending) => { operationInFlight.current = pending; setSavingDate(pending); }} />
       </details>
+      {notice ? <p role="status" className="mt-2 text-caption font-medium text-accent">{notice}</p> : <p role="status" className="sr-only" />}
     </div>
-    <div className="history-counts">
-      <p className="text-secondary"><span className="font-medium text-primary tabular-nums">{loggedSets.length}</span> {loggedSets.length === 1 ? "set" : "sets"} saved{draftKeys.length ? ` · ${draftKeys.length} unsaved draft${draftKeys.length === 1 ? "" : "s"}` : ""}</p>
-      <p role="status" className="text-accent">{notice}</p>
-    </div>
-    {error ? <div role="alert" className="mb-4 border-l-2 border-critical-line bg-critical-surface p-3 text-caption text-critical">
+    {error ? <div role="alert" className="mb-4 rounded-panel border border-critical-line bg-critical-surface p-3.5 text-caption text-critical">
       <p>{error}</p><Button type="button" variant="link" disabled={busy} onClick={() => router.refresh()}>Reload saved values</Button>
     </div> : null}
-    <div className="workout-workspace">
-      <section ref={editorRef} aria-label="Edit workout sets" className="exercise-editor">
+    <div className="workout-workspace !gap-6">
+      <section ref={editorRef} aria-label="Edit workout sets" className="exercise-editor min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
         {target && currentExercise ? <>
           <ExerciseSelector id="history-exercise" exercises={movements} index={movements.indexOf(currentExercise)}
             sets={loggedSets} disabled={busy} onSelect={i => selectExercise(movements[i].exerciseName)} />
@@ -243,19 +252,22 @@ export function WorkoutHistoryEditor({ sessionId, sessionName, trainingDate, tod
           </div>
         </> : <p className="text-body text-secondary">Add an exercise to enter what you did.</p>}
       </section>
-      <aside className="exercise-list">
-        <h2 className="border-b border-rule-strong pb-3 text-body font-medium">Exercises</h2>
-        <div className="ledger-rows">
+      <aside className="exercise-list min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5">
+        <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-rule pb-2.5">
+          <h2 className="text-body font-semibold text-primary">Exercises</h2>
+          <span className="num text-caption text-tertiary">{movements.length} movements</span>
+        </div>
+        <div className="space-y-1">
           {movements.map((exercise) => {
             const count = loggedSets.filter((set) => set.exerciseName === exercise.exerciseName).length;
             return <button key={exercise.exerciseName} type="button" disabled={busy} aria-pressed={exercise.exerciseName === target?.exerciseName} onClick={() => selectExercise(exercise.exerciseName)} className={cn(
-              "history-exercise flex min-h-11 w-full items-center justify-between gap-3 border-l-2 py-2 pr-2 pl-3 text-left text-caption hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60",
+              "history-exercise !mb-0 flex min-h-11 w-full items-center justify-between gap-3 rounded-control border-l-2 py-2 pr-3 pl-3 text-left text-caption transition-colors hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60",
               exercise.exerciseName === target?.exerciseName ? "border-accent bg-accent-subtle" : "border-transparent"
-            )}><span className="min-w-0 font-medium text-primary">{exercise.exerciseName}</span><span className="shrink-0 tabular-nums text-secondary">{isContinuousTrainingExercise(exercise.exerciseName) ? (count ? "Logged" : "Unlogged") : `${count}/${exercise.sets}`}</span></button>;
+            )}><span className="min-w-0 font-medium text-primary">{exercise.exerciseName}</span><span className="num shrink-0 text-secondary">{isContinuousTrainingExercise(exercise.exerciseName) ? (count ? "Logged" : "Unlogged") : `${count}/${exercise.sets}`}</span></button>;
           })}
         </div>
-        <form onSubmit={addExercise} className="mt-5 grid gap-3 border-t border-rule-strong pt-4">
-          <label htmlFor="extra-exercise" className="text-caption font-medium text-primary">Did something else?</label>
+        <form onSubmit={addExercise} className="mt-5 grid gap-3 border-t border-rule pt-4">
+          <label htmlFor="extra-exercise" className="text-caption font-semibold text-primary">Did something else?</label>
           <Input id="extra-exercise" aria-label="Additional exercise name" value={exerciseName} onChange={(event) => setExerciseName(event.target.value)} disabled={busy} maxLength={240} required placeholder="Exercise name" className="min-h-12" />
           <Button type="submit" variant="secondary" disabled={busy || !exerciseName.trim()} className="min-h-12"><Plus className="size-4" aria-hidden />Add exercise</Button>
           <p className="text-caption text-tertiary">Adds to this workout when you save its first set.</p>

@@ -156,14 +156,14 @@ export function MissedThisWeekCard({
       id={id || undefined}
       aria-label={calmRestDay ? "Optional weekly catch-up summary" : "Missed this week"}
       className={cn(
-        "scroll-mt-20 overflow-hidden rounded-panel border bg-raised",
-        calmRestDay ? "border-rule" : "border-amber-500/30"
+        "min-w-0 scroll-mt-20 overflow-hidden rounded-panel border bg-raised",
+        calmRestDay ? "border-rule" : "border-amber-500/35 dark:border-amber-400/35"
       )}
     >
       <div
         className={cn(
-          "p-4 sm:p-5",
-          !calmRestDay && "bg-amber-500/8 dark:bg-amber-500/10"
+          "p-5 sm:p-6",
+          !calmRestDay && "bg-amber-500/6 dark:bg-amber-500/10"
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -179,14 +179,18 @@ export function MissedThisWeekCard({
               <AlertCircle className="size-3.5 shrink-0" aria-hidden />
               {calmRestDay ? "Optional catch-up · Mon–Sat" : "Missed this week"}
             </p>
-            <h2 className="mt-1 text-body-lg font-semibold tracking-tight text-primary">
+            <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-primary">
               {headline}
             </h2>
             {calmRestDay ? (
-              <p className="mt-1 text-caption text-secondary">
+              <p className="mt-1.5 text-caption leading-relaxed text-secondary">
                 Sunday is a complete rest day (sleep &amp; stay home — no lifting, no sauna). Nothing here is required; review or save for later without changing your weekly plan.
               </p>
-            ) : null}
+            ) : (
+              <p className="mt-1 text-caption text-secondary">
+                Launch a focused catch-up session or copy the checklist without altering your Mon–Sat schedule.
+              </p>
+            )}
           </div>
 
           {report.missedDaySummaries.length > 0 ? (
@@ -203,7 +207,7 @@ export function MissedThisWeekCard({
                   ) : null}
                   <span
                     className={cn(
-                      "inline-flex items-center rounded-pill border px-2.5 py-0.5 text-caption font-medium tabular-nums",
+                      "num inline-flex items-center rounded-pill border px-2.5 py-0.5 text-caption font-medium",
                       calmRestDay
                         ? "border-rule bg-sunken text-secondary"
                         : "border-amber-600/35 bg-amber-500/12 text-amber-900 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-200"
@@ -217,7 +221,7 @@ export function MissedThisWeekCard({
           ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-rule pt-4">
           <Button
             type="button"
             variant={calmRestDay ? "secondary" : "primary"}
@@ -255,7 +259,7 @@ export function MissedThisWeekCard({
             onClick={() => setExpanded((prev) => !prev)}
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-rule bg-raised px-3 py-2 text-caption font-medium text-primary transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span>
+            <span className="tabular-nums">
               {expanded
                 ? "Hide exercises"
                 : `${totalItems} ${totalItems === 1 ? "exercise" : "exercises"}`}

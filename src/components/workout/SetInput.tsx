@@ -392,25 +392,36 @@ export function SetInput({
       aria-busy={pending}
     >
       {showPrevious && (previous || prefill) ? (
-        <div className="entry-previous">
-          <span>
+        <div className="entry-previous mb-1.5 rounded-control border border-rule bg-sunken/50 px-3">
+          <span className="num min-w-0 truncate">
             {previous ? <>Previous: {formatPerformance(previous, timed)}{previous.actualRPE != null ? ` · RPE ${previous.actualRPE}` : ""}</> :
               prefill ? `Last: ${formatPerformance(prefill, timed)}` : null}
           </span>
           {previous && !logged && !draft ? (
-            <Button type="button" variant="link" className="min-h-12 text-caption" disabled={pending || disabled}
+            <Button type="button" variant="link" className="min-h-12 shrink-0 px-1 text-caption" disabled={pending || disabled}
               onClick={() => copyPerformance(previous)}>Use previous</Button>
-          ) : deltaBadge ? <span>{deltaBadge.label}</span> : null}
+          ) : deltaBadge ? (
+            <span
+              className={cn(
+                "num shrink-0 rounded-pill border px-2 py-0.5 text-[11px] font-medium",
+                deltaBadge.tone === "positive"
+                  ? "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200"
+                  : "border-rule bg-raised text-secondary"
+              )}
+            >
+              {deltaBadge.label}
+            </span>
+          ) : null}
         </div>
       ) : null}
       {hasVariationPicker && variationConfig ? (
-        <label className="entry-variation">
-          <span>{variationConfig.label}</span>
+        <label className="entry-variation mb-1.5 rounded-control border border-rule bg-sunken/40 px-3 py-1.5">
+          <span className="text-caption font-medium text-secondary">{variationConfig.label}</span>
           <select
             value={variation}
             onChange={(event) => updateNotes(event.target.value, note)}
             disabled={pending || disabled || queued}
-            className="h-12 min-w-0 rounded-control border border-control-border bg-raised px-3 text-row text-primary"
+            className="h-11 min-w-0 rounded-control border border-control-border bg-raised px-3 text-row text-primary"
           >
             <option value="">Choose variation</option>
             {variations.map((option) => (
@@ -509,11 +520,16 @@ export function SetInput({
       </fieldset>
 
       {!isFinisher ? (
-        <div className="entry-tools">
-          <div role="group" aria-label={`${entryName} weight steppers`}>
+        <div className="entry-tools mt-1.5">
+          <div
+            role="group"
+            aria-label={`${entryName} weight steppers`}
+            className="overflow-hidden rounded-control border border-rule bg-sunken"
+          >
             {[-weightStep, weightStep].map(step => (
               <button key={step} type="button" disabled={pending || disabled || queued}
                 aria-label={`${step < 0 ? "Decrease" : "Increase"} ${entryName} weight`}
+                className="num transition-colors"
                 onClick={() => updateFields({ ...fields, weight: stepNumericFieldValue(fields.weight, step, {
                   min: 0, max: 1500, fallbackBase: prefill?.weightUsed ?? previous?.weightUsed ?? 0,
                 }) })}>
@@ -521,10 +537,15 @@ export function SetInput({
               </button>
             ))}
           </div>
-          <div role="group" aria-label={`${entryName} ${measurement} steppers`}>
+          <div
+            role="group"
+            aria-label={`${entryName} ${measurement} steppers`}
+            className="overflow-hidden rounded-control border border-rule bg-sunken"
+          >
             {[-repStep, repStep].map(step => (
               <button key={step} type="button" disabled={pending || disabled || queued}
                 aria-label={`${step < 0 ? "Decrease" : "Increase"} ${entryName} ${measurement}`}
+                className="num transition-colors"
                 onClick={() => updateFields({ ...fields, [measurement]: stepNumericFieldValue(fields[measurement] ?? "", step, {
                   min: timed ? 5 : 0, max: timed ? 7200 : 1000, integer: true,
                   fallbackBase: timed ? (prefill?.duration ?? previous?.duration ?? 60) : (prefill?.repsCompleted ?? previous?.repsCompleted ?? 0),
@@ -533,7 +554,13 @@ export function SetInput({
               </button>
             ))}
           </div>
-          <button type="button" disabled={pending || disabled} aria-expanded={showNotes} onClick={() => setShowNotes(!showNotes)}>
+          <button
+            type="button"
+            disabled={pending || disabled}
+            aria-expanded={showNotes}
+            className="rounded-control border border-rule transition-colors"
+            onClick={() => setShowNotes(!showNotes)}
+          >
             {showNotes ? "Hide note" : note ? "Note •" : "Add note"}
           </button>
         </div>

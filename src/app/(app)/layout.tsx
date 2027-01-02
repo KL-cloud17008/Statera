@@ -56,7 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh overflow-x-clip">
       <OfflineWorkoutAccount accountId={authUser?.id ?? null} />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <DesktopSidebar openSession={openSession} missedSetsThisWeek={missedSetsThisWeek} />
@@ -68,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main
         id="main-content"
         tabIndex={-1}
-        className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-rail"
+        className="min-w-0 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-rail"
       >
         <PresentationFrame>{children}</PresentationFrame>
       </main>

@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { logSteps, updateStepsEntry } from "@/actions/steps";
+import { useAppSettings } from "@/components/settings/AppSettingsProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getTodayDateString } from "@/lib/dates";
+import { formatDistance } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 type StepsEntry = {
   id: string;
@@ -36,11 +39,14 @@ export function StepsEntryForm({
   focusRequest?: number;
   onPendingChange?: (pending: boolean) => void;
 }) {
+  const { settings } = useAppSettings();
   const formRef = useRef<HTMLFormElement>(null);
   const stepsRef = useRef<HTMLInputElement>(null);
   const savingRef = useRef(false);
   const [isPending, setIsPending] = useState(false);
-  const [feedback, setFeedback] = useState<{ date: string; error?: string; saved?: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ date: string; error?: string; saved?: string } | null>(
+    null
+  );
   const today = getTodayDateString(timezone);
   const [localDate, setLocalDate] = useState(editEntry?.date ?? initialDate ?? today);
   const date = selectedDate ?? localDate;
@@ -50,6 +56,12 @@ export function StepsEntryForm({
   const steps = editEntry ? editSteps : drafts[date] ?? String(existing?.steps ?? "");
   const error = feedback?.date === date ? feedback.error : null;
   const saved = feedback?.date === date ? feedback.saved : null;
+
+  const parsedSteps = steps.trim() !== "" ? Number(steps) : NaN;
+  const distancePreview =
+    Number.isFinite(parsedSteps) && parsedSteps >= 0
+      ? `≈ ${formatDistance(parsedSteps, settings.distanceUnit)}`
+      : "";
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -80,7 +92,11 @@ export function StepsEntryForm({
       toast.success(message);
       onDone?.();
     } catch {
-      setFeedback({ date: submittedDate, error: "Save could not be confirmed. Your entry is still here; check your connection and retry." });
+      setFeedback({
+        date: submittedDate,
+        error:
+          "Save could not be confirmed. Your entry is still here; check your connection and retry.",
+      });
     } finally {
       setIsPending(false);
       savingRef.current = false;
@@ -88,68 +104,126 @@ export function StepsEntryForm({
     }
   }
 
-  /* No card. When editing inline the form replaces a ledger row, so it sits
-     on the canvas and is marked by an accent edge rather than a panel. */
   return (
-    <div className={editEntry ? "border-l-2 border-accent pl-3" : ""}>
-      <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void handleSubmit(new FormData(event.currentTarget)); }} aria-busy={isPending}>
-        <fieldset disabled={isPending} className="measurement-fields grid min-w-0 gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
-          <div className="space-y-2">
-            <Label htmlFor={editEntry ? `edit-date-${editEntry.id}` : "steps-date"}>Date</Label>
-            <Input
-              id={editEntry ? `edit-date-${editEntry.id}` : "steps-date"}
-              name="date"
-              type="date"
-              value={date}
-              max={today}
-              onChange={(event) => {
-                setLocalDate(event.target.value);
-                onDateChange?.(event.target.value);
-                setFeedback(null);
-              }}
-              required
-              className="h-12"
-            />
+    <div
+      className={
+        editEntry
+          ? "rounded-control border-l-2 border-accent bg-sunken/40 px-3.5 py-3"
+          : undefined
+      }
+    >
+      <form
+        ref={formRef}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit(new FormData(event.currentTarget));
+        }}
+        className="space-y-4"
+        aria-busy={isPending}
+      >
+        <fieldset disabled={isPending} className="min-w-0 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={editEntry ? `edit-date-${editEntry.id}` : "steps-date"}>Date</Label>
+              <Input
+                id={editEntry ? `edit-date-${editEntry.id}` : "steps-date"}
+                name="date"
+                type="date"
+                value={date}
+                max={today}
+                onChange={(event) => {
+                  setLocalDate(event.target.value);
+                  onDateChange?.(event.target.value);
+                  setFeedback(null);
+                }}
+                required
+                className="h-12"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <Label htmlFor={editEntry ? `edit-steps-${editEntry.id}` : "steps-value"}>
+                  Steps
+                </Label>
+                {distancePreview ? (
+                  <span className="num text-caption text-tertiary" aria-live="polite">
+                    {distancePreview}
+                  </span>
+                ) : null}
+              </div>
+              <Input
+                id={editEntry ? `edit-steps-${editEntry.id}` : "steps-value"}
+                ref={stepsRef}
+                name="steps"
+                type="number"
+                inputMode="numeric"
+                step="1"
+                min="0"
+                max="200000"
+                placeholder={String(settings.stepGoal)}
+                enterKeyHint="done"
+                value={steps}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (editEntry) setEditSteps(value);
+                  else setDrafts((current) => ({ ...current, [date]: value }));
+                  setFeedback(null);
+                }}
+                required
+                className="num h-12 text-base font-medium"
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor={editEntry ? `edit-steps-${editEntry.id}` : "steps-value"}>Steps</Label>
-            <Input
-              id={editEntry ? `edit-steps-${editEntry.id}` : "steps-value"}
-              ref={stepsRef}
-              name="steps"
-              type="number"
-              inputMode="numeric"
-              step="1"
-              min="0"
-              max="200000"
-              placeholder="12000"
-              enterKeyHint="done"
-              value={steps}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (editEntry) setEditSteps(value);
-                else setDrafts(current => ({ ...current, [date]: value }));
-                setFeedback(null);
-              }}
-              required
-              className="h-12"
-            />
-          </div>
-          <div className="flex gap-2 md:justify-end">
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="submit"
+              variant="primary"
+              className={cn("h-12", editEntry ? "w-full sm:w-auto" : "w-full")}
+              disabled={isPending}
+            >
+              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isPending
+                ? "Saving…"
+                : editEntry
+                  ? "Save changes"
+                  : existing
+                    ? "Update steps"
+                    : "Save steps"}
+            </Button>
             {editEntry ? (
-              <Button type="button" variant="secondary" onClick={onDone}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onDone}
+                className="min-h-11 text-secondary"
+              >
                 Cancel
               </Button>
             ) : null}
-            <Button type="submit" variant="primary" className="w-full min-w-32 md:w-auto" disabled={isPending}>
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-              {isPending ? "Saving…" : editEntry ? "Save changes" : existing ? "Update steps" : "Save steps"}
-            </Button>
           </div>
         </fieldset>
-        {!editEntry && existing && !saved ? <p className="mt-3 text-caption text-secondary">Replaces the saved total of {(existing.steps ?? 0).toLocaleString()} steps for this date.</p> : null}
-        {error ? <p role="alert" className="mt-3 text-sm text-critical">{error}</p> : null}
-        {saved ? <p role="status" className="mt-3 text-sm text-accent">{saved}</p> : null}
+
+        {!editEntry && existing && !saved ? (
+          <p className="text-caption text-secondary">
+            Replaces the saved total of{" "}
+            <span className="num font-medium text-primary">
+              {(existing.steps ?? 0).toLocaleString()}
+            </span>{" "}
+            steps for {date}.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-critical">
+            {error}
+          </p>
+        ) : null}
+        {saved ? (
+          <p role="status" className="text-sm text-accent">
+            {saved}
+          </p>
+        ) : null}
       </form>
     </div>
   );

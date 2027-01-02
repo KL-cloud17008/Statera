@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Progress } from "@/components/ui/progress";
+import { Check, ChevronDown, Clock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   FOOT_FLARE_RECOVERY_INTRO,
   FOOT_FLARE_RECOVERY_NOT_WORKOUT,
@@ -47,6 +46,24 @@ function compactDose(dose: string) {
   return compact.length > 0 && compact.length <= 24 ? compact : dose;
 }
 
+function extractSideBadge(dose: string): string | null {
+  const lower = dose.toLowerCase();
+  if (/(?:each|per)\s+direction/.test(lower)) return "Both directions";
+  if (/(?:each|per)\s+ankle/.test(lower)) return "Each ankle";
+  if (/(?:each|per)\s+foot/.test(lower)) return "Each foot";
+  if (/(?:each|per)\s+leg/.test(lower)) return "Each leg";
+  if (/(?:each|per)\s+(?:arm|hand)/.test(lower)) return "Each arm";
+  if (/(?:each|per)\s+stance/.test(lower)) return "Each stance";
+  if (/(?:each|per)\s+side/.test(lower)) return "Each side";
+  return null;
+}
+
+function extractTargetBadge(category?: string): string | null {
+  if (!category) return null;
+  const primary = category.split("/")[0]?.trim();
+  return primary && primary.length <= 28 ? primary : category.trim();
+}
+
 export function MobilityChecklist({
   blocks,
   title,
@@ -88,36 +105,101 @@ export function MobilityChecklist({
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3>{title}</h3>
-        <span className="num text-right text-caption text-secondary">
-          {allDone ? (
-            <span className="inline-flex items-center gap-1.5 text-accent">
-              <Check className="size-3.5" />
-              Complete
+    <div className="min-w-0 space-y-5">
+      {/* Checklist completion bar — matches /weight goal progress visual grammar */}
+      <div className="rounded-panel border border-rule bg-raised p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h3 className="text-row font-semibold tracking-normal text-primary">{title}</h3>
+            <span className="num text-caption text-secondary whitespace-normal">
+              {allDone
+                ? `All ${totalCount} drills checked off`
+                : `${checkedCount} of ${totalCount} drills complete`}
             </span>
-          ) : (
-            `${checkedCount}/${totalCount} · ${progress}%`
-          )}
-        </span>
+          </div>
+
+          <span
+            className={cn(
+              "num inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-caption font-medium",
+              allDone
+                ? "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200"
+                : "border-accent-line bg-accent-subtle text-accent"
+            )}
+          >
+            {allDone ? <Check className="size-3.5" aria-hidden /> : null}
+            {progress}%
+          </span>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label={`${title} completion`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+          className="mt-2.5 h-2 overflow-hidden rounded-pill bg-sunken"
+        >
+          <div
+            className={cn(
+              "h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none",
+              allDone ? "bg-emerald-600 dark:bg-emerald-400" : "bg-accent"
+            )}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
       </div>
-      <Progress value={progress} aria-label={`${title} completion`} className="mt-2" />
 
-      <div className="mt-6 space-y-6">
-        {blocks.map((block, blockIndex) => (
-          <section key={block.title} className="grid gap-4 border-t border-rule pt-5 first:border-t-0 first:pt-0 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6">
-            <div className="lg:sticky lg:top-24 lg:self-start">
-              <p className="text-label text-tertiary">Block {blockIndex + 1}</p>
-              <p className="mt-1 text-row font-medium text-primary">{block.title}</p>
-              <p className="num num-left mt-0.5 text-caption text-tertiary">{block.duration}</p>
-              <p className="mt-2 text-caption text-tertiary">{block.purpose}</p>
-            </div>
+      {/* Blocks */}
+      <div className="space-y-6">
+        {blocks.map((block, blockIndex) => {
+          const blockKeys = block.exercises.map(
+            (exercise, exerciseIndex) => `${block.id}-${exercise.id}-${exerciseIndex}`
+          );
+          const blockDoneCount = blockKeys.filter((k) => checked.has(k)).length;
+          const blockComplete =
+            block.exercises.length > 0 && blockDoneCount === block.exercises.length;
 
-            <div className="space-y-4">
+          return (
+            <section
+              key={block.title}
+              aria-label={block.title}
+              className="min-w-0 space-y-4"
+            >
+              {/* Block header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-pill border border-rule bg-sunken px-2 py-0.5 text-label text-tertiary">
+                      Block {blockIndex + 1}
+                    </span>
+                    <span className="num inline-flex items-center gap-1 rounded-pill border border-rule bg-sunken px-2 py-0.5 text-label text-secondary">
+                      <Clock className="size-3 text-tertiary" aria-hidden />
+                      {block.duration}
+                    </span>
+                    <span
+                      className={cn(
+                        "num inline-flex items-center rounded-pill border px-2 py-0.5 text-label",
+                        blockComplete
+                          ? "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200"
+                          : "border-rule bg-raised text-tertiary"
+                      )}
+                    >
+                      {blockDoneCount}/{block.exercises.length} done
+                    </span>
+                  </div>
+                  <p className="mt-2 text-body font-semibold text-primary">
+                    {block.title}
+                  </p>
+                  <p className="mt-1 max-w-3xl text-caption leading-relaxed text-secondary">
+                    {block.purpose}
+                  </p>
+                </div>
+              </div>
+
               {block.recoveryIntro ? (
                 <RecoveryIntro variant={block.recoveryIntroVariant ?? "standard"} />
               ) : null}
+
               {block.previousDayReason || getBlockAdaptationNote(block) ? (
                 <BlockContext
                   previousDayReason={block.previousDayReason}
@@ -125,12 +207,15 @@ export function MobilityChecklist({
                 />
               ) : null}
 
-              <div className="ledger-rows">
+              {/* Balanced 2-column desktop drill card grid stacking cleanly on 375px */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {block.exercises.map((exercise, exerciseIndex) => {
                   const key = `${block.id}-${exercise.id}-${exerciseIndex}`;
                   const detailsId = `mobility-details-${key}`;
                   const isDone = checked.has(key);
                   const isExpanded = expanded.has(key);
+                  const sideBadge = extractSideBadge(exercise.dose);
+                  const targetBadge = extractTargetBadge(exercise.category);
                   const hasDetails = Boolean(
                     exercise.category ||
                       exercise.goal ||
@@ -147,72 +232,118 @@ export function MobilityChecklist({
                   );
 
                   return (
-                    <div
+                    <article
                       key={key}
-                      className={cn("w-full py-3 text-left", isDone && "opacity-90")}
+                      className={cn(
+                        "flex min-w-0 flex-col justify-between rounded-panel border p-4 sm:p-5 transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
+                        isDone
+                          ? "border-emerald-600/30 bg-emerald-500/[0.06] dark:border-emerald-400/30 dark:bg-emerald-400/[0.08]"
+                          : "border-rule bg-raised hover:border-rule-strong"
+                      )}
                     >
-                      <div className="flex items-start gap-3">
-                        <Checkbox
-                          checked={isDone}
-                          onCheckedChange={() => toggle(key)}
-                          className="mt-1 shrink-0"
-                          aria-label={exercise.name}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
-                            <button
-                              type="button"
-                              onClick={() => toggle(key)}
-                              aria-pressed={isDone}
-                              className="min-h-11 w-full min-w-0 rounded-control text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-1"
-                            >
-                              <p className={cn("text-row font-medium", isDone ? "text-tertiary line-through" : "text-primary")}>
-                                {exercise.name}
-                              </p>
-                              <p className="mt-0.5 text-caption text-tertiary">
-                                {exercise.cues}
-                              </p>
-                            </button>
+                      <div className="min-w-0">
+                        {/* Primary >=48px check-off tap target */}
+                        <button
+                          type="button"
+                          onClick={() => toggle(key)}
+                          aria-pressed={isDone}
+                          className="group flex min-h-12 w-full min-w-0 items-start gap-3 rounded-control text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-(--duration-fast)",
+                              isDone
+                                ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-400 dark:text-slate-950"
+                                : "border-control-border bg-sunken text-transparent group-hover:border-accent"
+                            )}
+                          >
+                            <Check className="size-3.5 stroke-[2.75]" />
+                          </span>
 
-                            <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:shrink-0 sm:flex-col sm:items-end sm:justify-start">
-                              <p
-                                title={exercise.dose}
-                                className="num text-right whitespace-nowrap rounded-pill border border-rule bg-sunken px-2 py-0.5 text-label text-secondary"
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center justify-between gap-2">
+                              <span
+                                className={cn(
+                                  "text-row font-semibold leading-snug break-words",
+                                  isDone
+                                    ? "text-secondary line-through decoration-emerald-600/50 dark:decoration-emerald-400/50"
+                                    : "text-primary"
+                                )}
                               >
-                                {compactDose(exercise.dose)}
-                              </p>
-                              {hasDetails ? (
-                                <button
-                                  type="button"
-                                  aria-expanded={isExpanded}
-                                  aria-controls={detailsId}
-                                  onClick={() => toggleExpanded(key)}
-                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-control-border bg-raised px-2.5 py-1 text-label text-secondary transition-colors duration-(--duration-fast) ease-(--ease-out) hover:bg-row-hover hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
-                                >
-                                  <span>How to do it</span>
-                                  <ChevronDown
-                                    className={cn(
-                                      "size-3.5 transition-transform duration-(--duration-fast) motion-reduce:transition-none",
-                                      isExpanded && "rotate-180"
-                                    )}
-                                  />
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
+                                {exercise.name}
+                              </span>
+                              <span
+                                className={cn(
+                                  "inline-flex shrink-0 items-center rounded-pill border px-2 py-0.5 text-[11px] font-medium",
+                                  isDone
+                                    ? "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200"
+                                    : "border-rule bg-sunken text-tertiary"
+                                )}
+                              >
+                                {isDone ? "Done" : "Remaining"}
+                              </span>
+                            </span>
 
-                          {hasDetails && isExpanded ? (
-                            <MovementDetails exercise={exercise} detailsId={detailsId} />
+                            <span className="mt-1.5 block text-caption leading-relaxed text-secondary">
+                              {exercise.cues}
+                            </span>
+                          </span>
+                        </button>
+
+                        {/* Crisp duration / side / target badges */}
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 pl-9">
+                          <span
+                            title={exercise.dose}
+                            className="num inline-flex items-center rounded-pill border border-rule bg-sunken px-2.5 py-0.5 text-label text-primary whitespace-normal"
+                          >
+                            {compactDose(exercise.dose)}
+                          </span>
+                          {sideBadge ? (
+                            <Badge variant="outline" className="rounded-pill px-2 py-0.5 text-label">
+                              {sideBadge}
+                            </Badge>
+                          ) : null}
+                          {targetBadge ? (
+                            <Badge variant="secondary" className="rounded-pill px-2 py-0.5 text-label">
+                              {targetBadge}
+                            </Badge>
                           ) : null}
                         </div>
                       </div>
-                    </div>
+
+                      {/* Expandable movement details */}
+                      {hasDetails ? (
+                        <div className="mt-4 border-t border-rule pt-3">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-controls={detailsId}
+                            onClick={() => toggleExpanded(key)}
+                            className="inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-control border border-rule bg-sunken px-3 py-2 text-caption font-medium text-secondary transition-colors duration-(--duration-fast) ease-(--ease-out) hover:border-rule-strong hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+                          >
+                            <span>How to do it &amp; form guide</span>
+                            <ChevronDown
+                              aria-hidden
+                              className={cn(
+                                "size-4 shrink-0 transition-transform duration-(--duration-fast) motion-reduce:transition-none",
+                                isExpanded && "rotate-180"
+                              )}
+                            />
+                          </button>
+
+                          {isExpanded ? (
+                            <MovementDetails exercise={exercise} detailsId={detailsId} />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </article>
                   );
                 })}
               </div>
-            </div>
-          </section>
-        ))}
+            </section>
+          );
+        })}
       </div>
     </div>
   );
@@ -234,11 +365,11 @@ function RecoveryIntro({
       ];
 
   return (
-    <div className="border-y border-rule py-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,0.72fr)]">
-        <div>
+    <div className="rounded-panel border border-rule bg-raised p-4 sm:p-5">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,0.75fr)]">
+        <div className="min-w-0">
           <p className="text-label text-tertiary">Recovery intensity</p>
-          <p className="mt-1 text-row text-secondary">
+          <p className="mt-1.5 text-row text-secondary">
             {isFootFlare ? FOOT_FLARE_RECOVERY_INTRO : RECOVERY_INTRO}
           </p>
           {isFootFlare ? (
@@ -251,7 +382,7 @@ function RecoveryIntro({
           {rules.map((rule) => (
             <p
               key={rule}
-              className="rounded-control bg-sunken px-2.5 py-1.5 text-caption text-secondary"
+              className="rounded-control border border-rule bg-sunken px-3 py-1.5 text-caption text-secondary"
             >
               {rule}
             </p>
@@ -286,7 +417,7 @@ function BlockContext({
   adaptationNote?: string;
 }) {
   return (
-    <div className="grid gap-4 border-y border-rule py-4 md:grid-cols-2">
+    <div className="grid gap-3 rounded-panel border border-rule bg-sunken p-4 md:grid-cols-2">
       {previousDayReason ? (
         <DetailCopy label="Previous-day reset" value={previousDayReason} />
       ) : null}
@@ -309,26 +440,24 @@ function MovementDetails({
       id={detailsId}
       className="mt-3 rounded-control border border-rule bg-sunken p-4"
     >
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)]">
-        <div className="space-y-4">
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <DetailCopy label="Prescribed dose" value={exercise.dose} />
           {exercise.category ? <DetailCopy label="Category" value={exercise.category} /> : null}
-          <DetailCopy label="Goal" value={exercise.goal} />
-          {exercise.setup ? <DetailCopy label="Setup" value={exercise.setup} /> : null}
-          {exercise.breathingCue ? <DetailCopy label="Breathing cue" value={exercise.breathingCue} /> : null}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-            <DetailCopy label="Completion target" value={exercise.completionTarget} />
-            {exercise.painRule ? <DetailCopy label="Pain rule" value={exercise.painRule} /> : null}
-            <IntensityBox exercise={exercise} />
-          </div>
         </div>
-        <div className="space-y-4">
-          <NumberedSteps label="How to do it" items={exercise.howTo} />
-          <DetailList label="Pointers" items={exercise.beginnerPointers} />
-          <DetailList label="Common mistakes" items={exercise.commonMistakes} />
-          <DetailList label="Scale down" items={exercise.scaleDown} />
-          <DetailList label="Progression" items={exercise.progression} />
+        <DetailCopy label="Goal" value={exercise.goal} />
+        {exercise.setup ? <DetailCopy label="Setup" value={exercise.setup} /> : null}
+        {exercise.breathingCue ? <DetailCopy label="Breathing cue" value={exercise.breathingCue} /> : null}
+        <NumberedSteps label="How to do it" items={exercise.howTo} />
+        <DetailList label="Pointers" items={exercise.beginnerPointers} />
+        <DetailList label="Common mistakes" items={exercise.commonMistakes} />
+        <DetailList label="Scale down" items={exercise.scaleDown} />
+        <DetailList label="Progression" items={exercise.progression} />
+        <div className="grid gap-3 border-t border-rule pt-3 sm:grid-cols-2">
+          <DetailCopy label="Completion target" value={exercise.completionTarget} />
+          {exercise.painRule ? <DetailCopy label="Pain rule" value={exercise.painRule} /> : null}
         </div>
+        <IntensityBox exercise={exercise} />
       </div>
     </div>
   );
@@ -342,7 +471,7 @@ function IntensityBox({
   return (
     <div>
       <p className="text-label text-tertiary">Intensity</p>
-      <div className="mt-2 grid gap-2">
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {[
           exercise.intensity.effort,
           exercise.intensity.pain,
@@ -351,7 +480,7 @@ function IntensityBox({
         ].map((item) => (
           <p
             key={item}
-            className="rounded-control bg-raised px-2.5 py-1.5 text-caption text-secondary"
+            className="rounded-control border border-rule bg-raised px-2.5 py-1.5 text-caption text-secondary"
           >
             {item}
           </p>
@@ -369,9 +498,9 @@ function DetailCopy({
   value: string;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="text-label text-tertiary">{label}</p>
-      <p className="mt-1 text-row text-secondary">{value}</p>
+      <p className="mt-1 text-row text-secondary break-words">{value}</p>
     </div>
   );
 }
@@ -424,10 +553,10 @@ function NumberedSteps({
 
           return (
             <div key={`${row.stepNumber}-${row.item}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2 text-row text-secondary">
-              <span className="num text-right mt-0.5 flex size-5 items-center justify-center rounded-pill border border-rule bg-sunken text-label text-primary">
+              <span className="num mt-0.5 flex size-5 items-center justify-center rounded-pill border border-rule bg-raised text-label text-primary">
                 {row.stepNumber}
               </span>
-              <p>{row.item}</p>
+              <p className="min-w-0 break-words">{row.item}</p>
             </div>
           );
         })}
@@ -454,7 +583,7 @@ function DetailList({
         {items.map((item) => (
           <li key={item} className="grid grid-cols-[0.45rem_minmax(0,1fr)] gap-2 text-row text-secondary">
             <span className="mt-[0.65em] size-1 rounded-pill bg-accent" />
-            <span>{item}</span>
+            <span className="min-w-0 break-words">{item}</span>
           </li>
         ))}
       </ul>

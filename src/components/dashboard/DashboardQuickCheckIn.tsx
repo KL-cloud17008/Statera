@@ -140,12 +140,16 @@ export function DashboardQuickCheckIn({
   }
 
   return (
-    <div className="mt-5 space-y-3.5 border-t border-rule pt-4">
-      <div>
+    <div className="mt-4 space-y-4">
+      <div className="min-w-0">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">
           1-tap supplements · today
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Daily supplement quick toggles">
+        <div
+          className="mt-2 flex flex-wrap gap-2"
+          role="group"
+          aria-label="Daily supplement quick toggles"
+        >
           {supplementPresets.map((preset) => {
             const checked = todaySupplements.some(
               (item) => item.name.trim().toLowerCase() === preset.name.trim().toLowerCase()
@@ -159,31 +163,35 @@ export function DashboardQuickCheckIn({
                 disabled={busyKey !== null}
                 onClick={() => handleToggleSupplement(preset)}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
                   checked
-                    ? "border-accent bg-accent-subtle text-accent"
-                    : "border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
+                    ? "border-emerald-600/30 bg-emerald-500/12 text-emerald-800 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-200"
+                    : "border-rule bg-raised text-secondary hover:border-rule-strong hover:bg-sunken hover:text-primary"
                 )}
               >
                 {isBusy ? (
                   <Loader2 className="size-3.5 animate-spin" aria-hidden />
                 ) : checked ? (
-                  <Check className="size-3.5" aria-hidden />
+                  <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
                 ) : null}
                 <span>{preset.name}</span>
-                {preset.amount ? <span className="text-[11px] opacity-75">{preset.amount}</span> : null}
+                {preset.amount ? <span className="num text-[11px] opacity-75">{preset.amount}</span> : null}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+      <div className="space-y-3.5 border-t border-rule pt-3.5">
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">
             Quick comfort log (sole &amp; back)
           </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Quick comfort check-in">
+          <div
+            className="mt-2 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
+            role="group"
+            aria-label="Quick comfort check-in"
+          >
             {PAIN_PRESETS.map((preset) => {
               const active =
                 todayPain != null &&
@@ -198,27 +206,31 @@ export function DashboardQuickCheckIn({
                   disabled={busyKey !== null}
                   onClick={() => handleQuickPain(preset.value)}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-1 rounded-control border px-2.5 py-1 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
+                    "num inline-flex min-h-11 items-center justify-center gap-1 rounded-control border px-3 py-1.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
                     active
                       ? preset.value >= 3
-                        ? "border-ember-line bg-ember-surface font-medium text-ember"
-                        : "border-accent bg-accent-subtle font-medium text-accent"
-                      : "border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
+                        ? "border-amber-600/35 bg-amber-500/12 font-semibold text-amber-900 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-200"
+                        : "border-accent-line bg-accent-subtle font-semibold text-accent"
+                      : "border-rule bg-raised text-secondary hover:border-rule-strong hover:bg-sunken hover:text-primary"
                   )}
                 >
-                  {isBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
-                  {preset.label}
+                  {isBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                  <span>{preset.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-tertiary">
             Quick sleep &amp; energy
           </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Quick sleep and energy check-in">
+          <div
+            className="mt-2 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap"
+            role="group"
+            aria-label="Quick sleep and energy check-in"
+          >
             {RECOVERY_PRESETS.map((preset) => {
               const active =
                 todayRecovery != null &&
@@ -233,14 +245,14 @@ export function DashboardQuickCheckIn({
                   disabled={busyKey !== null}
                   onClick={() => handleQuickRecovery(preset.sleepHours, preset.energy)}
                   className={cn(
-                    "num inline-flex min-h-11 items-center gap-1 rounded-control border px-2.5 py-1 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
+                    "num inline-flex min-h-11 items-center justify-center gap-1 rounded-control border px-3 py-1.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 motion-reduce:transition-none",
                     active
-                      ? "border-accent bg-accent-subtle font-medium text-accent"
-                      : "border-rule bg-raised text-secondary hover:bg-sunken hover:text-primary"
+                      ? "border-accent-line bg-accent-subtle font-semibold text-accent"
+                      : "border-rule bg-raised text-secondary hover:border-rule-strong hover:bg-sunken hover:text-primary"
                   )}
                 >
-                  {isBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
-                  {preset.label}
+                  {isBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                  <span>{preset.label}</span>
                 </button>
               );
             })}

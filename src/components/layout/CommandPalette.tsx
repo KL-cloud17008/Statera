@@ -274,13 +274,16 @@ export function CommandPalette({
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} className="max-w-xl gap-0 overflow-hidden p-0">
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-xl gap-0 overflow-hidden rounded-panel border border-rule bg-raised p-0 shadow-overlay"
+        >
           <DialogHeader className="sr-only">
             <DialogTitle>Quick jump command palette</DialogTitle>
             <DialogDescription>Jump to any page, workout action, or exercise form guide and history.</DialogDescription>
           </DialogHeader>
 
-          <div className="flex items-center gap-2.5 border-b border-rule px-4 py-3">
+          <div className="flex items-center gap-2.5 border-b border-rule bg-sunken/40 px-4 py-3">
             <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
             <Input
               ref={inputRef}
@@ -305,7 +308,7 @@ export function CommandPalette({
               aria-label="Search commands, pages, and exercises"
               className="h-10 border-0 bg-transparent px-0 text-body shadow-none focus-visible:outline-none"
             />
-            <kbd className="hidden rounded-control border border-rule bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-tertiary sm:inline-block">
+            <kbd className="hidden rounded-control border border-rule bg-raised px-1.5 py-0.5 font-mono text-[11px] font-medium text-tertiary sm:inline-block">
               Esc
             </kbd>
           </div>
@@ -337,8 +340,10 @@ export function CommandPalette({
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={item.onSelect}
                           className={cn(
-                            "flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-2.5 py-2 text-left transition-colors",
-                            active ? "bg-accent-subtle text-primary" : "text-secondary hover:bg-sunken"
+                            "flex min-h-11 w-full items-center justify-between gap-3 rounded-control border px-2.5 py-2 text-left transition-colors motion-reduce:transition-none",
+                            active
+                              ? "border-accent-line/60 bg-accent-subtle text-primary"
+                              : "border-transparent text-secondary hover:bg-sunken"
                           )}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">

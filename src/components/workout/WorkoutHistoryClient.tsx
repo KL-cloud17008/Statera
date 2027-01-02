@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
+import { AlertCircle, Award, CheckCircle2, ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Figure, PageTitle, Section } from "@/components/ui/ledger";
+import { PageTitle, Section } from "@/components/ui/ledger";
 import { formatWorkoutVolume } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { buildWorkoutCalendar, type SessionCompletionStatus } from "@/lib/workout-stats";
@@ -26,8 +26,44 @@ type HistorySession = {
   exercises: string[];
 };
 
+type HistoryFilter = "all" | "complete" | "partial" | "prs";
+
+const FILTER_OPTIONS: ReadonlyArray<{ value: HistoryFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "complete", label: "Complete" },
+  { value: "partial", label: "Partial" },
+  { value: "prs", label: "With PRs" },
+];
+
+type MonthGroup = {
+  monthKey: string;
+  monthLabel: string;
+  sessions: HistorySession[];
+  totalVolume: number;
+};
+
+function groupSessionsByMonth(sessions: HistorySession[]): MonthGroup[] {
+  const map = new Map<string, HistorySession[]>();
+  for (const session of sessions) {
+    const monthKey = session.trainingDate.slice(0, 7);
+    const bucket = map.get(monthKey) ?? [];
+    bucket.push(session);
+    map.set(monthKey, bucket);
+  }
+  return Array.from(map.entries()).map(([monthKey, items]) => {
+    const [year, month] = monthKey.split("-").map(Number);
+    const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+    const totalVolume = items.reduce((sum, s) => sum + s.volume, 0);
+    return { monthKey, monthLabel, sessions: items, totalVolume };
+  });
+}
+
 export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] }) {
   const [monthDate, setMonthDate] = useState(() => new Date());
+  const [activeFilter, setActiveFilter] = useState<HistoryFilter>("all");
   const [visibleCount, setVisibleCount] = useState(20);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -53,12 +89,58 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
     );
   }, [monthDate, sessions]);
 
-  const filteredSessions = selectedDate ? sessionMap.get(selectedDate) ?? [] : sessions;
+  const filterCounts = useMemo<Record<HistoryFilter, number>>(
+    () => ({
+      all: sessions.length,
+      complete: sessions.filter((s) => s.completionStatus === "complete").length,
+      partial: sessions.filter((s) => s.completionStatus === "partial").length,
+      prs: sessions.filter((s) => s.prCount > 0).length,
+    }),
+    [sessions]
+  );
+
+  const filteredSessions = useMemo(() => {
+    const base = selectedDate ? sessionMap.get(selectedDate) ?? [] : sessions;
+    if (selectedDate || activeFilter === "all") return base;
+    if (activeFilter === "complete") return base.filter((s) => s.completionStatus === "complete");
+    if (activeFilter === "partial") return base.filter((s) => s.completionStatus === "partial");
+    return base.filter((s) => s.prCount > 0);
+  }, [sessions, selectedDate, sessionMap, activeFilter]);
+
   const visibleSessions = selectedDate ? filteredSessions : filteredSessions.slice(0, visibleCount);
+  const monthGroups = useMemo(() => groupSessionsByMonth(visibleSessions), [visibleSessions]);
+
+  const overviewStats = useMemo(() => {
+    const totalVolume = sessions.reduce((sum, s) => sum + s.volume, 0);
+    const totalPrs = sessions.reduce((sum, s) => sum + s.prCount, 0);
+    const completeCount = sessions.filter((s) => s.completionStatus === "complete").length;
+    const avgSets = sessions.length
+      ? Math.round(sessions.reduce((sum, s) => sum + s.setCount, 0) / sessions.length)
+      : 0;
+    return { totalVolume, totalPrs, completeCount, avgSets };
+  }, [sessions]);
+
+  function handleSelectFilter(nextFilter: HistoryFilter) {
+    setActiveFilter(nextFilter);
+    setSelectedDate(null);
+    setVisibleCount(20);
+  }
 
   return (
     <>
-      <PageTitle title="History" />
+      <PageTitle
+        title="History"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary" size="sm" className="min-h-11">
+              <Link href="/workout/analytics">Analytics</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm" className="min-h-11">
+              <Link href="/workout">Training</Link>
+            </Button>
+          </div>
+        }
+      />
 
       {sessions.length === 0 ? (
         <Section>
@@ -69,149 +151,320 @@ export function WorkoutHistoryClient({ sessions }: { sessions: HistorySession[] 
           />
         </Section>
       ) : (
-        <div className="history-layout">
-          <Section
-            className="history-month"
-            title={monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-            action={
-              <div className="flex gap-2">
-                <Button type="button" variant="secondary" size="icon-sm" className="size-11" onClick={() => { setSelectedDate(null); setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1)); }}>
-                  <ChevronLeft className="size-4" />
-                  <span className="sr-only">Previous month</span>
-                </Button>
-                <Button type="button" variant="secondary" size="icon-sm" className="size-11" onClick={() => { setSelectedDate(null); setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1)); }}>
-                  <ChevronRight className="size-4" />
-                  <span className="sr-only">Next month</span>
+        <div className="grid items-start gap-6 xl:grid-cols-12">
+          {/* Left: Sticky Calendar & Quick Summary Bento */}
+          <div className="min-w-0 space-y-4 xl:col-span-4 xl:sticky xl:top-6">
+            <section
+              aria-label="Training calendar"
+              className="min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-rule pb-3">
+                <h2 className="text-body font-semibold text-primary">
+                  {monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                </h2>
+                <div className="flex gap-1.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon-sm"
+                    className="size-11"
+                    onClick={() => {
+                      setSelectedDate(null);
+                      setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1));
+                    }}
+                  >
+                    <ChevronLeft className="size-4" />
+                    <span className="sr-only">Previous month</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon-sm"
+                    className="size-11"
+                    onClick={() => {
+                      setSelectedDate(null);
+                      setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1));
+                    }}
+                  >
+                    <ChevronRight className="size-4" />
+                    <span className="sr-only">Next month</span>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-7 gap-0.5 border-b border-rule pb-2 text-center text-caption font-medium text-tertiary">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                  <div key={day}>{day}</div>
+                ))}
+              </div>
+              <div className="mt-2 grid grid-cols-7 gap-0.5">
+                {Array.from({ length: calendar[0]?.weekday ?? 0 }).map((_, index) => (
+                  <div key={`pad-${index}`} className="min-h-touch" />
+                ))}
+                {calendar.map((day) => {
+                  const daySessions = sessionMap.get(day.date) ?? [];
+                  const isSelected = selectedDate === day.date;
+                  const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("en-US", {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                  });
+
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`${label}, ${daySessions.length} ${daySessions.length === 1 ? "session" : "sessions"}`}
+                      onClick={() => setSelectedDate(isSelected ? null : day.date)}
+                      className={cn(
+                        "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control border px-1 py-1.5",
+                        "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
+                        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                        isSelected
+                          ? "border-ink bg-ink text-on-ink"
+                          : daySessions.length > 0
+                            ? "border-transparent bg-sunken/50 hover:bg-row-hover"
+                            : "border-transparent hover:bg-row-hover"
+                      )}
+                    >
+                      <span className={cn("num text-row font-medium", isSelected ? "text-on-ink" : "text-primary")}>
+                        {day.day}
+                      </span>
+                      <span className="flex h-1.5 items-center gap-0.5">
+                        {daySessions.slice(0, 4).map((session) => (
+                          <span
+                            key={session.id}
+                            className={cn(
+                              "size-1.5 rounded-full",
+                              isSelected ? "bg-current" : "bg-accent"
+                            )}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 2-Column Summary Bento */}
+            <div className="grid grid-cols-2 gap-3">
+              <article className="min-w-0 rounded-panel border border-rule bg-raised p-3.5">
+                <p className="text-caption font-medium text-tertiary">Logged sessions</p>
+                <p className="num mt-1 text-lg font-semibold text-primary">{sessions.length}</p>
+                <p className="num mt-0.5 text-caption text-tertiary whitespace-normal">{overviewStats.completeCount} full protocol</p>
+              </article>
+              <article className="min-w-0 rounded-panel border border-rule bg-raised p-3.5">
+                <p className="text-caption font-medium text-tertiary">Total volume</p>
+                <p className="num mt-1 text-lg font-semibold text-primary whitespace-normal break-words">
+                  {formatWorkoutVolume(overviewStats.totalVolume)}
+                </p>
+                <p className="num mt-0.5 text-caption text-tertiary whitespace-normal">~{overviewStats.avgSets} sets / session</p>
+              </article>
+            </div>
+          </div>
+
+          {/* Right: Filter Bar + Month-Grouped Session Ledger */}
+          <div className="min-w-0 xl:col-span-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="group"
+                aria-label="Filter training history"
+                className="flex flex-wrap gap-1.5"
+              >
+                {FILTER_OPTIONS.map((option) => {
+                  const active = !selectedDate && activeFilter === option.value;
+                  const count = filterCounts[option.value];
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectFilter(option.value)}
+                      className={cn(
+                        "inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 text-caption font-medium tabular-nums transition-colors",
+                        active
+                          ? "border-transparent bg-ink text-on-ink"
+                          : "border-rule bg-raised text-secondary hover:border-rule-strong hover:bg-row-hover hover:text-primary"
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      <span
+                        className={cn(
+                          "text-[11px]",
+                          active ? "text-on-ink/80" : "text-tertiary"
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedDate ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-caption font-medium text-secondary">
+                    {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedDate(null)} className="min-h-11 text-caption">
+                    Clear date
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+
+            {filteredSessions.length === 0 ? (
+              <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-panel border border-dashed border-rule bg-sunken px-4 py-6 text-center">
+                <p className="text-row text-secondary">No completed sessions match this filter.</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => handleSelectFilter("all")}
+                >
+                  Show all sessions
                 </Button>
               </div>
-            }
-          >
-            <div className="grid grid-cols-7 gap-0.5 border-b border-rule-strong pb-2 text-center text-caption text-tertiary">
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                <div key={day}>{day}</div>
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-7 gap-0.5">
-              {Array.from({ length: calendar[0]?.weekday ?? 0 }).map((_, index) => (
-                <div key={`pad-${index}`} className="min-h-touch" />
-              ))}
-              {calendar.map((day) => {
-                const daySessions = sessionMap.get(day.date) ?? [];
-                const isSelected = selectedDate === day.date;
-                const label = new Date(`${day.date}T12:00:00`).toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                });
-
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    aria-pressed={isSelected}
-                    aria-label={`${label}, ${daySessions.length} ${daySessions.length === 1 ? "session" : "sessions"}`}
-                    onClick={() => setSelectedDate(isSelected ? null : day.date)}
-                    className={cn(
-                      "flex min-h-touch flex-col items-center justify-center gap-1 rounded-control border px-1 py-1.5",
-                      "transition-colors duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none",
-                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                      isSelected
-                        ? "border-ink bg-ink text-on-ink"
-                        : "border-transparent hover:bg-row-hover"
-                    )}
-                  >
-                    <span className={cn("num text-right text-row", isSelected ? "text-on-ink" : "text-primary")}>
-                      {day.day}
-                    </span>
-                    {/* Training days are marked by a dot rather than a fill, so
-                        the selected state stays distinguishable from activity. */}
-                    <span className="flex h-1.5 items-center gap-0.5">
-                      {daySessions.slice(0, 4).map((session) => (
-                        <span key={session.id} className="size-1.5 rounded-full bg-current" />
-                      ))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Section>
-
-          <Section
-            title={
-              selectedDate
-                ? `Sessions for ${new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-                : "All sessions"
-            }
-            action={
-              selectedDate ? (
-                <Button type="button" variant="link" onClick={() => setSelectedDate(null)} className="text-caption">
-                  Clear filter
-                </Button>
-              ) : null
-            }
-          >
-            {filteredSessions.length === 0 ? (
-              <p className="text-body text-tertiary">No completed sessions in this view yet.</p>
             ) : (
-              <div className="ledger-rows">
-                {visibleSessions.map((session) => (
-                  <div key={session.id} className="history-session">
-                    <div className="history-index">
-                      <span className="session-label">{session.label}</span>
-                      <time dateTime={session.trainingDate}>
-                        {new Date(`${session.trainingDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                      </time>
-                      <Button asChild variant="secondary" size="icon-sm">
-                        <Link href={`/workout/history/${session.id}`} aria-label={`Edit session · ${session.label} · ${session.trainingDate}`}>
-                          <Pencil className="size-4" aria-hidden />
-                        </Link>
-                      </Button>
-                    </div>
-                    <div className="history-completion-row">
-                      <span
-                        className="completion-badge"
-                        data-status={session.completionStatus}
-                      >
-                        {session.completionStatus === "complete" ? (
-                          <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
-                        ) : session.completionStatus === "partial" ? (
-                          <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                        ) : null}
-                        <span>{session.completionLabel}</span>
+              <div className="overflow-x-clip rounded-panel border border-rule bg-raised">
+                {monthGroups.map((group) => (
+                  <div key={group.monthKey}>
+                    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y border-rule bg-sunken px-4 py-2 first:border-t-0 md:top-0">
+                      <span className="text-row font-semibold text-primary">
+                        {group.monthLabel}
+                      </span>
+                      <span className="num text-caption text-secondary whitespace-normal">
+                        {group.sessions.length} {group.sessions.length === 1 ? "session" : "sessions"} ·{" "}
+                        {formatWorkoutVolume(group.totalVolume)}
                       </span>
                     </div>
-                    <dl className="grid grid-cols-4 gap-2">
-                      <Figure
-                        label="Sets"
-                        value={
-                          session.plannedSets != null
-                            ? `${session.loggedWorkingSets}/${session.plannedSets}`
-                            : session.setCount
-                        }
-                      />
-                      <Figure label="Volume" value={formatWorkoutVolume(session.volume)} />
-                      <Figure label="Duration" value={session.durationMinutes != null ? `${session.durationMinutes}m` : "--"} />
-                      <Figure label="PRs" value={session.prCount} tone={session.prCount > 0 ? "accent" : "primary"} />
-                    </dl>
 
-                    <details><summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary">Exercise history · {session.exercises.length} movements</summary>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      {session.exercises.map((exercise) => (
-                        <Link
-                          key={`${session.id}-${exercise}`}
-                          href={`/workout/exercise/${encodeURIComponent(exercise)}`}
-                          className="inline-flex min-h-11 items-center text-caption text-secondary underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    <div className="divide-y divide-rule">
+                      {group.sessions.map((session) => (
+                        <article
+                          key={session.id}
+                          className="min-w-0 p-4 transition-colors hover:bg-row-hover/60 sm:px-5"
                         >
-                          {exercise}
-                        </Link>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-body font-semibold leading-snug text-primary break-words">
+                                  {session.label}
+                                </h3>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                <time
+                                  dateTime={session.trainingDate}
+                                  className="num text-caption font-medium text-secondary"
+                                >
+                                  {new Date(`${session.trainingDate}T12:00:00`).toLocaleDateString("en-US", {
+                                    weekday: "short",
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </time>
+                                <span
+                                  className="completion-badge"
+                                  data-status={session.completionStatus}
+                                >
+                                  {session.completionStatus === "complete" ? (
+                                    <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
+                                  ) : session.completionStatus === "partial" ? (
+                                    <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+                                  ) : null}
+                                  <span>{session.completionLabel}</span>
+                                </span>
+                                {session.prCount > 0 ? (
+                                  <span className="num inline-flex items-center gap-1 rounded-pill border border-accent-line bg-accent-subtle px-2 py-0.5 text-[11px] font-medium text-accent">
+                                    <Award className="size-3" aria-hidden />
+                                    {session.prCount} {session.prCount === 1 ? "PR" : "PRs"}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <Button asChild variant="secondary" size="icon-sm" className="size-11 shrink-0">
+                              <Link
+                                href={`/workout/history/${session.id}`}
+                                aria-label={`Edit session · ${session.label} · ${session.trainingDate}`}
+                              >
+                                <Pencil className="size-4" aria-hidden />
+                              </Link>
+                            </Button>
+                          </div>
+
+                          <dl className="mt-3.5 grid grid-cols-2 gap-3 rounded-control border border-rule bg-sunken/40 px-3 py-2.5 sm:grid-cols-4">
+                            <div className="min-w-0">
+                              <dt className="text-[11px] font-medium text-tertiary">Sets</dt>
+                              <dd className="num mt-0.5 text-row font-semibold text-primary">
+                                {session.plannedSets != null
+                                  ? `${session.loggedWorkingSets}/${session.plannedSets}`
+                                  : session.setCount}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-[11px] font-medium text-tertiary">Volume</dt>
+                              <dd className="num mt-0.5 text-row font-semibold text-primary">
+                                {formatWorkoutVolume(session.volume)}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-[11px] font-medium text-tertiary">Duration</dt>
+                              <dd className="num mt-0.5 text-row font-semibold text-primary">
+                                {session.durationMinutes != null ? `${session.durationMinutes}m` : "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-[11px] font-medium text-tertiary">Movements</dt>
+                              <dd className="num mt-0.5 text-row font-semibold text-primary">
+                                {session.exercises.length}
+                              </dd>
+                            </div>
+                          </dl>
+
+                          <details className="mt-2">
+                            <summary className="flex min-h-11 cursor-pointer items-center text-caption font-medium text-secondary hover:text-primary">
+                              Exercise history · {session.exercises.length} movements
+                            </summary>
+                            <div className="flex flex-wrap gap-1.5 pt-1 pb-1">
+                              {session.exercises.map((exercise) => (
+                                <Link
+                                  key={`${session.id}-${exercise}`}
+                                  href={`/workout/exercise/${encodeURIComponent(exercise)}`}
+                                  className="inline-flex min-h-11 items-center rounded-control border border-rule bg-sunken/50 px-2.5 text-caption text-secondary transition-colors hover:border-rule-strong hover:bg-sunken hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                >
+                                  {exercise}
+                                </Link>
+                              ))}
+                            </div>
+                          </details>
+                        </article>
                       ))}
-                    </div></details>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
-            {!selectedDate && filteredSessions.length > visibleCount ? <Button type="button" variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => setVisibleCount(count => count + 20)}>Show 20 more sessions</Button> : null}
-          </Section>
+
+            {!selectedDate && filteredSessions.length > visibleCount ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4 min-h-11 w-full sm:w-auto"
+                onClick={() => setVisibleCount((count) => count + 20)}
+              >
+                Show 20 more sessions{" "}
+                <span className="num text-caption text-secondary">
+                  ({filteredSessions.length - visibleCount} remaining)
+                </span>
+              </Button>
+            ) : null}
+          </div>
         </div>
       )}
     </>

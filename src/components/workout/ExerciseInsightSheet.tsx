@@ -75,7 +75,7 @@ export function ExerciseInsightSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[min(34rem,94vw)] gap-0 overflow-y-auto p-0 sm:max-w-lg">
+      <SheetContent side="right" className="w-[min(34rem,94vw)] gap-0 overflow-y-auto bg-canvas p-0 sm:max-w-lg">
         <SheetHeader className="border-b border-rule bg-raised p-5 pr-14 text-left">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Movement dossier</p>
           <SheetTitle className="mt-1 text-lg font-semibold leading-snug text-primary">
@@ -86,9 +86,9 @@ export function ExerciseInsightSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-6 p-5">
+        <div className="space-y-5 p-5">
           {exerciseName ? (
-            <div className="rounded-control border border-rule bg-sunken/50 p-3">
+            <div className="rounded-panel border border-rule bg-raised p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-tertiary">
                   <Pin className="size-3 text-accent" aria-hidden />
@@ -101,7 +101,7 @@ export function ExerciseInsightSheet({
                       setSetupDraft(pinnedSetup);
                       setEditingSetup(true);
                     }}
-                    className="text-caption font-medium text-accent hover:underline"
+                    className="min-h-11 px-1 text-caption font-medium text-accent hover:underline"
                   >
                     {pinnedSetup ? "Edit" : "+ Pin setup"}
                   </button>
@@ -158,7 +158,7 @@ export function ExerciseInsightSheet({
           ) : null}
 
           {suggestion ? (
-            <div className="rounded-control border border-accent/35 bg-accent-subtle/60 p-3.5">
+            <div className="rounded-panel border border-accent/35 bg-accent-subtle/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-caption font-semibold text-accent">
                   <Sparkles className="size-3.5" aria-hidden />
@@ -184,15 +184,15 @@ export function ExerciseInsightSheet({
           ) : null}
 
           {guide || cues ? (
-            <section aria-label="Form guidance" className="space-y-3 border-b border-rule pb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section aria-label="Form guidance" className="space-y-3 rounded-panel border border-rule bg-raised p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-2.5">
                 <h3 className="text-caption font-semibold uppercase tracking-wider text-tertiary">Form &amp; setup</h3>
                 {guide?.video ? (
                   <a
                     href={guide.video.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-touch items-center gap-1 rounded-control border border-rule-strong bg-raised px-2.5 py-1 text-caption font-medium text-primary hover:bg-sunken focus-visible:outline-2 focus-visible:outline-accent"
+                    className="inline-flex min-h-touch items-center gap-1 rounded-control border border-rule-strong bg-sunken px-2.5 py-1 text-caption font-medium text-primary hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     {guide.video.label}
                     <ExternalLink className="size-3.5 text-tertiary" aria-hidden />
@@ -201,15 +201,15 @@ export function ExerciseInsightSheet({
               </div>
               {guide ? (
                 <dl className="grid gap-2.5 text-caption leading-relaxed">
-                  <div className="rounded-control bg-sunken/60 p-3">
+                  <div className="rounded-control border border-rule bg-sunken/40 p-3">
                     <dt className="font-semibold text-primary">Setup</dt>
                     <dd className="mt-0.5 text-secondary">{guide.setup}</dd>
                   </div>
-                  <div className="rounded-control bg-sunken/60 p-3">
+                  <div className="rounded-control border border-rule bg-sunken/40 p-3">
                     <dt className="font-semibold text-primary">Movement</dt>
                     <dd className="mt-0.5 text-secondary">{guide.movement}</dd>
                   </div>
-                  <div className="rounded-control bg-sunken/60 p-3">
+                  <div className="rounded-control border border-rule bg-sunken/40 p-3">
                     <dt className="font-semibold text-primary">Common mistake</dt>
                     <dd className="mt-0.5 text-secondary">{guide.commonMistake}</dd>
                   </div>
@@ -224,7 +224,7 @@ export function ExerciseInsightSheet({
             </section>
           ) : null}
 
-          <section aria-label="Recent logged performance" className="space-y-4">
+          <section aria-label="Recent logged performance" className="space-y-4 rounded-panel border border-rule bg-raised p-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wider text-tertiary">
                 <History className="size-3.5" aria-hidden />

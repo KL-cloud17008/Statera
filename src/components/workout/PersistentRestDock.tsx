@@ -113,12 +113,12 @@ export function PersistentRestDock({ activeSession = null }: { activeSession?: O
       aria-label="Active rest timer"
       data-tone="training"
       className={cn(
-        "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center justify-between gap-2 rounded-panel border border-rule-strong bg-raised px-3.5 py-2 shadow-overlay md:inset-x-auto md:right-6 md:bottom-6 md:gap-3"
+        "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center justify-between gap-2 rounded-panel border border-rule-strong bg-overlay px-3.5 py-2.5 shadow-overlay md:inset-x-auto md:right-6 md:bottom-6 md:gap-3"
       )}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Timer className={cn("size-4 shrink-0", remaining === 0 ? "text-accent" : "text-tertiary")} aria-hidden />
-        <div className="leading-tight">
+        <div className="min-w-0 leading-tight">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-tertiary">
             {remaining === 0 ? "Rest complete" : "Rest timer"}
           </span>
@@ -131,23 +131,23 @@ export function PersistentRestDock({ activeSession = null }: { activeSession?: O
       <div className="flex max-w-full flex-wrap items-center gap-1">
         {remaining > 0 ? (
           <>
-            <Button type="button" variant="ghost" size="sm" className="h-9 px-2 tabular-nums text-caption" onClick={() => adjust(-15)} aria-label="Subtract 15 seconds">
+            <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 tabular-nums text-caption" onClick={() => adjust(-15)} aria-label="Subtract 15 seconds">
               −15s
             </Button>
-            <Button type="button" variant="ghost" size="sm" className="h-9 px-2 tabular-nums text-caption" onClick={() => adjust(15)} aria-label="Add 15 seconds">
+            <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 tabular-nums text-caption" onClick={() => adjust(15)} aria-label="Add 15 seconds">
               +15s
             </Button>
           </>
         ) : null}
-        <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-caption" onClick={resetRest} aria-label="Reset rest timer" title="Reset rest timer">
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 text-caption" onClick={resetRest} aria-label="Reset rest timer" title="Reset rest timer">
           <RotateCcw className="size-3.5" />
         </Button>
-        <Button type="button" variant="secondary" size="sm" className="h-9 px-2.5 text-caption" onClick={skipRest} aria-label="Skip rest timer">
+        <Button type="button" variant="secondary" size="sm" className="min-h-11 px-2.5 text-caption" onClick={skipRest} aria-label="Skip rest timer">
           <SkipForward className="size-3.5" />
           {remaining === 0 ? "Dismiss" : "Skip"}
         </Button>
         {!onWorkoutPage ? (
-          <Button asChild variant="primary" size="sm" className="h-9 px-2.5 text-caption">
+          <Button asChild variant="primary" size="sm" className="min-h-11 px-3 text-caption">
             <Link href="/workout">
               {activeSession ? "Session" : "Training"}
               <ArrowRight className="size-3.5" />

@@ -49,10 +49,10 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="app-tabs fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-raised md:hidden"
+      className="app-tabs fixed inset-x-0 bottom-0 z-30 border-t border-rule-strong/75 bg-raised/95 backdrop-blur-md supports-[backdrop-filter]:bg-raised/90 md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="grid min-h-[3.75rem] grid-cols-5 items-stretch">
+      <ul className="grid min-h-[3.85rem] grid-cols-5 items-stretch">
         {BOTTOM_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = tab.match(pathname);
@@ -64,8 +64,8 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                 data-tone={routeTone(tab.href)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full min-h-12 flex-col items-center justify-center gap-1 px-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
-                  isActive ? "text-accent" : "text-tertiary hover:text-primary"
+                  "relative flex h-full min-h-12 flex-col items-center justify-center gap-1 rounded-control px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+                  isActive ? "font-semibold text-accent" : "font-medium text-tertiary hover:text-primary"
                 )}
               >
                 <span className="app-tab-icon relative inline-flex items-center justify-center">
@@ -75,7 +75,12 @@ export function MobileBottomNav({ openSession = null }: { openSession?: OpenSess
                       aria-label="Active workout session in progress"
                       className="resume-shortcut absolute right-0 top-0 flex size-2"
                     >
-                      <span className="relative inline-flex size-2 rounded-full bg-accent ring-2 ring-raised" />
+                      <span
+                        className={cn(
+                          "relative inline-flex size-2 rounded-full bg-emerald-500 ring-2",
+                          isActive ? "ring-ink" : "ring-raised"
+                        )}
+                      />
                     </span>
                   ) : null}
                 </span>

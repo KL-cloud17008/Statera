@@ -86,82 +86,115 @@ export function PainCheckInCard({
   }
 
   return (
-    <div className={cn("", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-label text-tertiary">Pain check-in</p>
-          <p className="mt-1 text-caption text-tertiary">
-            Feet / soles and lower back, 0-10. One tap logs today.
+    <section
+      aria-label="Daily pain check-in"
+      className={cn(
+        "min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6",
+        className
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-3.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-body font-semibold text-primary">Pain check-in</h2>
+            {loggedToday ? (
+              <span className="num inline-flex items-center rounded-pill border border-emerald-600/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200">
+                Logged today
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-pill border border-rule bg-sunken px-2 py-0.5 text-[11px] font-medium text-tertiary">
+                Not logged today
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-caption text-secondary">
+            Feet / soles and lower back, 0–10. One tap logs today.
           </p>
         </div>
-        {isPending ? <Loader2 className="size-4 animate-spin text-tertiary" aria-label="Saving" /> : null}
+        {isPending ? <Loader2 className="size-4 shrink-0 animate-spin text-tertiary" aria-label="Saving" /> : null}
       </div>
 
-      <p className="mt-3 text-label text-tertiary">
-        Feet / soles
-      </p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Foot pain 0 to 10">
-        {PAIN_VALUES.map((value) => (
-          <PainChip
-            key={value}
-            value={value}
-            selected={footValue === value}
-            disabled={isPending}
-            onSelect={handleFootTap}
-            ariaLabel={`Log foot pain ${value} of 10`}
-          />
-        ))}
-      </div>
+      <div className="mt-4 space-y-4">
+        <div className="rounded-control border border-rule bg-sunken/40 p-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-caption font-semibold text-primary">Feet / soles</p>
+            <span className={cn("num text-caption font-medium", footValue != null && footValue >= 3 ? "text-amber-900 dark:text-amber-300" : "text-tertiary")}>
+              {footValue != null ? `${footValue} / 10` : "Select 0–10"}
+            </span>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Foot pain 0 to 10">
+            {PAIN_VALUES.map((value) => (
+              <PainChip
+                key={value}
+                value={value}
+                selected={footValue === value}
+                disabled={isPending}
+                onSelect={handleFootTap}
+                ariaLabel={`Log foot pain ${value} of 10`}
+              />
+            ))}
+          </div>
 
-      {footValue != null ? (
-        <p
-          className={cn(
-            "mt-2 text-caption",
-            footValue >= 3 ? "text-ember" : "text-tertiary"
-          )}
-        >
-          {footGuidance(footValue)}
-        </p>
-      ) : null}
-
-      <p className="mt-4 text-label text-tertiary">
-        Lower back
-      </p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Lower-back pain 0 to 10">
-        {PAIN_VALUES.map((value) => (
-          <PainChip
-            key={value}
-            value={value}
-            selected={backValue === value}
-            disabled={isPending || footValue == null}
-            onSelect={handleBackTap}
-            ariaLabel={`Log lower-back pain ${value} of 10`}
-          />
-        ))}
-      </div>
-      {footValue == null ? (
-        <p className="mt-2 text-caption text-tertiary">Log feet first, then lower back.</p>
-      ) : null}
-
-      {backValue != null ? (
-        <>
-          <p
-            className={cn(
-              "mt-2 text-caption",
-              backValue >= 3 ? "text-ember" : "text-tertiary"
-            )}
-          >
-            {backGuidance(backValue)}
-          </p>
-          {backValue >= 3 ? (
-            <p className="mt-1.5 text-caption text-tertiary">{BACK_RED_FLAG}</p>
+          {footValue != null ? (
+            <p
+              className={cn(
+                "mt-2.5 text-caption leading-relaxed",
+                footValue >= 3
+                  ? "rounded-control border border-amber-600/30 bg-amber-500/10 px-2.5 py-2 font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
+                  : "text-secondary"
+              )}
+            >
+              {footGuidance(footValue)}
+            </p>
           ) : null}
-        </>
-      ) : null}
+        </div>
+
+        <div className="rounded-control border border-rule bg-sunken/40 p-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-caption font-semibold text-primary">Lower back</p>
+            <span className={cn("num text-caption font-medium", backValue != null && backValue >= 3 ? "text-amber-900 dark:text-amber-300" : "text-tertiary")}>
+              {backValue != null ? `${backValue} / 10` : footValue == null ? "Log feet first" : "Select 0–10"}
+            </span>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Lower-back pain 0 to 10">
+            {PAIN_VALUES.map((value) => (
+              <PainChip
+                key={value}
+                value={value}
+                selected={backValue === value}
+                disabled={isPending || footValue == null}
+                onSelect={handleBackTap}
+                ariaLabel={`Log lower-back pain ${value} of 10`}
+              />
+            ))}
+          </div>
+          {footValue == null ? (
+            <p className="mt-2 text-caption text-tertiary">Log feet first, then lower back.</p>
+          ) : null}
+
+          {backValue != null ? (
+            <div className="mt-2.5 space-y-1.5">
+              <p
+                className={cn(
+                  "text-caption leading-relaxed",
+                  backValue >= 3
+                    ? "rounded-control border border-amber-600/30 bg-amber-500/10 px-2.5 py-2 font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
+                    : "text-secondary"
+                )}
+              >
+                {backGuidance(backValue)}
+              </p>
+              {backValue >= 3 ? (
+                <p className="text-caption text-secondary">{BACK_RED_FLAG}</p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
 
       <p
         className={cn(
-          "mt-3 border-t border-rule pt-3 text-caption",
+          "mt-4 border-t border-rule pt-3 text-caption",
           latest && !loggedToday ? "font-medium text-primary" : "text-tertiary"
         )}
       >
@@ -171,7 +204,7 @@ export function PainCheckInCard({
             }${!loggedToday ? ". No check-in yet today." : ""}`
           : "No pain check-in logged yet."}
       </p>
-    </div>
+    </section>
   );
 }
 

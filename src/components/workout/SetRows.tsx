@@ -37,13 +37,18 @@ function SetRow({ exerciseName, sessionId, number, saved, timed, disabled, saved
   } as const)[status];
 
   return (
-    <button type="button" className="set-grid set-row" disabled={disabled}
+    <button
+      type="button"
+      className="set-grid set-row num transition-colors"
+      disabled={disabled}
       aria-haspopup={saved && savedOpensDialog ? "dialog" : undefined}
       aria-label={`${saved ? "Edit" : "Select"} ${exerciseName}, Set ${number}, ${label}, ${fields.weight || "—"} kg, ${(timed ? fields.duration : fields.reps) || "—"} ${timed ? "seconds" : "reps"}, RPE ${fields.rpe || "—"}`}
-      onClick={() => onSelect(number)} data-status={status}>
-      <span><span className="sr-only">Set </span>{number}</span>
-      <span>{fields.weight || "—"}</span>
-      <span>{(timed ? fields.duration : fields.reps) || "—"}</span>
+      onClick={() => onSelect(number)}
+      data-status={status}
+    >
+      <span className="font-medium"><span className="sr-only">Set </span>{number}</span>
+      <span className="font-medium">{fields.weight || "—"}</span>
+      <span className="font-medium">{(timed ? fields.duration : fields.reps) || "—"}</span>
       <span>{fields.rpe || "—"}</span>
       <span><Icon size={14} aria-hidden />{label}</span>
     </button>
@@ -58,7 +63,11 @@ export function SetRows({ active, count, sets, ...props }: SetRowProps & {
 }) {
   if (count <= 1) return null;
   return (
-    <div role="group" aria-label="Other sets" className="set-rows">
+    <div
+      role="group"
+      aria-label="Other sets"
+      className="set-rows mt-2 overflow-hidden rounded-control border border-rule bg-sunken/30 [&>button:first-child]:border-t-0"
+    >
       {Array.from({ length: count }, (_, index) => index + 1).map(number =>
         number === active ? null : (
           <SetRow key={number} {...props} number={number}

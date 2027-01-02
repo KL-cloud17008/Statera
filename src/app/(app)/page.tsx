@@ -64,9 +64,13 @@ export default async function DashboardPage() {
       missedSetsThisWeek={catchUpReport?.totalDeficitSets ?? 0}
       catchUpSlot={
         showSundayCatchUp && catchUpReport ? (
-          <details className="mt-3">
-            <summary className="flex min-h-12 cursor-pointer items-center text-caption text-secondary">Review missed sets (optional)</summary>
-            <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+          <details className="rounded-panel border border-rule bg-raised px-4 py-1 sm:px-5">
+            <summary className="flex min-h-12 cursor-pointer items-center text-row font-medium text-secondary hover:text-primary">
+              Review missed sets (optional)
+            </summary>
+            <div className="pb-4">
+              <WeeklyCatchUpBuilder report={catchUpReport} hasActiveSession={hasOpenSession} compact />
+            </div>
           </details>
         ) : null
       }

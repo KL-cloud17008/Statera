@@ -11,7 +11,7 @@ const SeenFrames = createContext<Set<string> | null>(null);
 export function PresentationFrame({ children }: { children: ReactNode }) {
   const [seen] = useState(() => new Set<string>());
   const pathname = usePathname();
-  return <SeenFrames.Provider value={seen}><div data-tone={routeTone(pathname)} className="presentation-frame ledger pt-4 pb-3 md:pt-6 md:pb-12">{children}</div></SeenFrames.Provider>;
+  return <SeenFrames.Provider value={seen}><div data-tone={routeTone(pathname)} className="presentation-frame ledger pt-4 pb-4 md:pt-7 md:pb-12">{children}</div></SeenFrames.Provider>;
 }
 
 /** Each caption registers after its own hydration, including streamed pages. */

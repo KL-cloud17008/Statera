@@ -17,6 +17,7 @@ import { buildPlanDayStats } from "@/lib/plan-preview";
 import { isContinuousTrainingExercise, isLoggableTrainingExercise } from "@/lib/training-session";
 import { getProtocolMuscleChips } from "@/lib/weekly-catch-up";
 import { getIntroductorySets, formatExerciseDose } from "@/lib/workout-prescription";
+import { cn } from "@/lib/utils";
 import type { PlanExercise } from "./ExerciseCard";
 
 type Plan = { id: string; sessionName: string; exercises: PlanExercise[]; completedSessionId?: string };
@@ -25,11 +26,13 @@ export function WorkoutDayPreview({
   plan,
   dayOfWeek,
   hideHeader,
+  stacked = false,
   backPainGateActive = false,
 }: {
   plan: Plan;
   dayOfWeek?: number;
   hideHeader?: boolean;
+  stacked?: boolean;
   backPainGateActive?: boolean;
 }) {
   const exercises = plan.exercises.filter(isLoggableTrainingExercise);
@@ -58,7 +61,7 @@ export function WorkoutDayPreview({
     })),
   });
   return (
-    <div className="workout-preview">
+    <div className="workout-preview min-w-0">
       {!hideHeader ? (
         <PageTitle
           title="Training"
@@ -70,8 +73,13 @@ export function WorkoutDayPreview({
           }
         />
       ) : null}
-      <div className="preview-layout">
-        <div className="preview-start">
+      <div
+        className={cn(
+          "grid items-start gap-6",
+          stacked ? "grid-cols-1" : "xl:grid-cols-12"
+        )}
+      >
+        <div className={cn("min-w-0 space-y-4", !stacked && "xl:col-span-5 xl:sticky xl:top-6")}>
           <SessionBanner
             completed={Boolean(plan.completedSessionId)}
             title={plan.sessionName}
@@ -90,30 +98,38 @@ export function WorkoutDayPreview({
             />
             <Link href="/mobility#session" className="session-companion">Warm-up <ArrowUpRight size={16} aria-hidden /></Link>
           </SessionBanner>
-          {showReadiness && backPainGateActive ? <Notice className="mt-4">{LOWER_B_BACK_PAIN_READINESS_NOTE}</Notice> : null}
-          {/Lower [AB]/.test(plan.sessionName) ? <Notice className="mt-4">{LOWER_BODY_WARMUP}</Notice> : null}
-          <details className="workout-prep">
+          {showReadiness && backPainGateActive ? <Notice>{LOWER_B_BACK_PAIN_READINESS_NOTE}</Notice> : null}
+          {/Lower [AB]/.test(plan.sessionName) ? <Notice>{LOWER_BODY_WARMUP}</Notice> : null}
+          <details className="workout-prep !mt-0 rounded-panel border border-rule bg-raised px-4 py-1 sm:px-5">
             <summary className="flex cursor-pointer items-center"><ListChecks size={18} aria-hidden /> Session preparation</summary>
-            {showReadiness && !backPainGateActive ? <Notice tone="accent" className="mb-4">{LOWER_B_BACK_PAIN_READINESS_NOTE}</Notice> : null}
-            <SessionPrepStrip note="Use controlled ramp-up sets before working sets. Stop short of failure." />
+            <div className="border-t border-rule pt-3 pb-4">
+              {showReadiness && !backPainGateActive ? <Notice tone="accent" className="mb-4">{LOWER_B_BACK_PAIN_READINESS_NOTE}</Notice> : null}
+              <SessionPrepStrip note="Use controlled ramp-up sets before working sets. Stop short of failure." />
+            </div>
           </details>
         </div>
 
-        <section className="exercise-lineup" aria-label="Today's session">
-          <header>
-            <h2>Exercises</h2>
-            <span>Tap for form cues</span>
+        <section
+          className={cn(
+            "exercise-lineup min-w-0 rounded-panel border border-rule bg-raised p-4 sm:p-5",
+            !stacked && "xl:col-span-7"
+          )}
+          aria-label="Today's session"
+        >
+          <header className="!mt-0 mb-2 border-b border-rule pb-2.5">
+            <h2 className="!text-body !font-semibold">Exercises</h2>
+            <span className="text-caption text-tertiary">Tap for form cues</span>
           </header>
-          <ol>
+          <ol className="space-y-1">
             {exercises.map((exercise, index) => {
               const optional = isOptionalPlanExercise(exercise);
               const gated = backPainGateActive && isBackPainGatedExercise(exercise.exerciseName);
               return (
                 <li key={exercise.id} data-kind={isOptionalPlanExercise(exercise) ? "optional" : exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
                   <details>
-                    <summary>
+                    <summary className="rounded-control transition-colors hover:bg-row-hover">
                       <span className="exercise-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="min-w-0">
+                      <span className="min-w-0 rounded-control">
                         <span className="exercise-name">{exercise.exerciseName}</span>
                         <span className="exercise-meta">
                           {optional ? <strong>Optional</strong> : null}
@@ -123,7 +139,7 @@ export function WorkoutDayPreview({
                         </span>
                         {gated ? <span className="block text-caption text-ember">Skip today · lower-back pain 3/10 or higher</span> : null}
                       </span>
-                      <span className="exercise-dose">{formatExerciseDose(exercise)}</span>
+                      <span className="exercise-dose num rounded-control">{formatExerciseDose(exercise)}</span>
                       <ChevronDown className="exercise-toggle" size={18} aria-hidden />
                     </summary>
                     <div className="exercise-instructions">

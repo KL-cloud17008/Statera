@@ -80,15 +80,40 @@ export function ExerciseCard({
     loggedSets.some(set => set.setNumber === number) || draftSetNumbers.includes(number)
   );
 
+  const partial = !complete && !skipped && loggedSets.length > 0;
+
   return (
-    <div className="movement-row" data-kind={isOptional ? "optional" : isFlow || exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}>
-      <button type="button" disabled={disabled} className="movement-select"
+    <div
+      className={cn(
+        "movement-row min-w-0 overflow-hidden rounded-control border transition-colors",
+        isActive
+          ? "border-ink bg-ink/5"
+          : complete
+            ? "border-emerald-600/25 bg-emerald-500/[0.04] dark:border-emerald-400/25 dark:bg-emerald-400/[0.06]"
+            : skipped
+              ? "border-rule bg-sunken/50 opacity-75"
+              : partial
+                ? "border-amber-600/30 bg-amber-500/[0.04] dark:border-amber-400/30 dark:bg-amber-400/[0.06]"
+                : "border-rule bg-raised hover:border-rule-strong"
+      )}
+      data-kind={isOptional ? "optional" : isFlow || exercise.exerciseType === "TIMED" ? "timed" : exercise.supersetGroup ? "paired" : "working"}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        className="movement-select"
         onClick={() => onSelect(draftSetNumbers[0] ?? firstMissing)}
-        aria-current={isActive ? "step" : undefined}>
-        <span className="movement-index">
+        aria-current={isActive ? "step" : undefined}
+      >
+        <span
+          className={cn(
+            "movement-index num pl-2",
+            complete && !isActive && "text-emerald-700 dark:text-emerald-300"
+          )}
+        >
           {complete ? <Check size={15} aria-hidden /> : String(index + 1).padStart(2, "0")}
         </span>
-        <span className="movement-title">
+        <span className="movement-title min-w-0">
           <span className={cn(skipped && "line-through")}>{exercise.exerciseName}</span>
           <span>{status}
             {isOptional ? " · Optional" : ""}
@@ -100,13 +125,19 @@ export function ExerciseCard({
           </span>
           {setupNote ? <span><Pin size={12} aria-hidden /> {setupNote}</span> : null}
         </span>
-        <span className="movement-count">
+        <span
+          className={cn(
+            "movement-count num",
+            complete && !isActive && "text-emerald-700 dark:text-emerald-300",
+            partial && !isActive && "text-amber-900 dark:text-amber-200"
+          )}
+        >
           {loggedSets.length}/{count}<span className="sr-only"> sets logged</span>
           <ChevronRight size={14} aria-hidden />
         </span>
       </button>
       {!isActive && entries.length > 0 ? (
-        <details className="movement-sets">
+        <details className="movement-sets border-t border-rule !ml-0 bg-sunken/40 px-3">
           <summary>Review sets ({entries.length})</summary>
           <div aria-label={`${exercise.exerciseName} sets`} role="group">
             {entries.map(number => {
@@ -114,7 +145,7 @@ export function ExerciseCard({
               const state = queuedSetNumbers.includes(number) ? "Queued" : draftSetNumbers.includes(number) ? "Draft" : "";
               return (
                 <button key={number} type="button" disabled={disabled} onClick={() => onSelect(number)}
-                  aria-haspopup={saved ? "dialog" : undefined}>
+                  aria-haspopup={saved ? "dialog" : undefined} className="num whitespace-normal text-left">
                   <Pencil size={14} aria-hidden />
                   {saved ? formatLoggedSet({ ...saved, exerciseName: exercise.exerciseName }) : `Set ${number}`}
                   {state ? ` · ${state}` : ""}

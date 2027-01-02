@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Figure, Num, PageTitle, Row, Rows, Section } from "@/components/ui/ledger";
+import { useAppSettings } from "@/components/settings/AppSettingsProvider";
 import { StepDateManualGuard, StepsAutoSyncStrip } from "@/components/steps/StepsAutoSyncStrip";
 import { StepsChart } from "@/components/steps/StepsChart";
 import { StepsEntryForm } from "@/components/steps/StepsEntryForm";
 import { StepsHeatmap } from "@/components/steps/StepsHeatmap";
 import { StepsHistoryList } from "@/components/steps/StepsHistoryList";
-import { useAppSettings } from "@/components/settings/AppSettingsProvider";
+import { StepsStatsCards } from "@/components/steps/StepsStatsCards";
+import { Button } from "@/components/ui/button";
+import { PageTitle, Section } from "@/components/ui/ledger";
 import { getTodayDateString, isValidISODateString } from "@/lib/dates";
 import { isStepGoalSuspendedByPlan } from "@/lib/plan-preview";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/lib/steps";
 import type { StepSyncOverview } from "@/lib/step-sync/status";
 import { formatDistance } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 export function StepsPageClient({
   entries,
@@ -38,27 +40,67 @@ export function StepsPageClient({
   });
   const weeklyChange = getWeeklyStepChange(entries, timezone);
   const today = getTodayDateString(timezone);
-  const initialDate = backfillDate && isValidISODateString(backfillDate) && backfillDate <= today ? backfillDate : today;
+  const initialDate =
+    backfillDate && isValidISODateString(backfillDate) && backfillDate <= today
+      ? backfillDate
+      : today;
   const [selection, setSelection] = useState({ initialDate, date: initialDate, focusRequest: 0 });
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
+
   if (selection.initialDate !== initialDate) {
     setSelection({ ...selection, initialDate, date: initialDate });
   }
+
   function selectDate(date: string, focusEntry = false) {
     if (savingRef.current) return;
-    setSelection((current) => ({ ...current, date, focusRequest: current.focusRequest + (focusEntry ? 1 : 0) }));
+    setSelection((current) => ({
+      ...current,
+      date,
+      focusRequest: current.focusRequest + (focusEntry ? 1 : 0),
+    }));
   }
+
   function handlePendingChange(pending: boolean) {
     savingRef.current = pending;
     setIsSaving(pending);
   }
+
   const stepGoalSuspended = isStepGoalSuspendedByPlan(today);
+  const safeGoal = Math.max(1, settings.stepGoal);
+  const rawProgressPct = Math.round((stats.todaySteps / safeGoal) * 100);
+  const barWidthPct = Math.min(100, Math.max(0, (stats.todaySteps / safeGoal) * 100));
+  const remainingSteps = Math.max(0, settings.stepGoal - stats.todaySteps);
+  const surplusSteps = Math.max(0, stats.todaySteps - settings.stepGoal);
+
   const monthPrefix = today.slice(0, 7);
-  const daysIntoMonth = Number.parseInt(today.slice(8, 10), 10);
-  const goalDaysThisMonth = entries.filter(
-    (entry) => entry.date.slice(0, 7) === monthPrefix && (entry.steps ?? 0) >= settings.stepGoal
-  ).length;
+  const [monthYear, monthNum] = monthPrefix.split("-").map(Number);
+  const monthLabel = new Date(monthYear, monthNum - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+  });
+
+  let monthTotal = 0;
+  let monthLoggedDays = 0;
+  for (const entry of entries) {
+    if (entry.date.slice(0, 7) === monthPrefix && entry.steps != null) {
+      monthTotal += entry.steps;
+      monthLoggedDays += 1;
+    }
+  }
+  const monthlyStats = {
+    average: monthLoggedDays > 0 ? Math.round(monthTotal / monthLoggedDays) : null,
+    loggedDays: monthLoggedDays,
+  };
+
+  const statusPill = getHeroStatusPill({
+    suspended: stepGoalSuspended,
+    todaySteps: stats.todaySteps,
+    goal: settings.stepGoal,
+    remainingSteps,
+    surplusSteps,
+  });
+
+  const selectedSource = syncOverview?.provenanceByDate?.[selection.date];
 
   return (
     <>
@@ -76,57 +118,133 @@ export function StepsPageClient({
         }
       />
 
-      <StepsAutoSyncStrip overview={syncOverview} />
+      {/* Asymmetric Hero (7) + Quick-Log / Manual Override (5) */}
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        {/* Left: Hero Steps Card */}
+        <section
+          aria-label="Today's steps overview"
+          className="min-w-0 rounded-panel border border-rule bg-raised p-5 sm:p-6 xl:col-span-7"
+        >
+          <p className="text-caption font-medium text-tertiary">Today&apos;s steps</p>
 
-      <div className="measurement-overview">
-        <Section className="measurement-summary">
-          <dl className="min-w-0">
-            <Figure
-              label="Today"
-              size="xl"
-              value={stats.todaySteps.toLocaleString()}
-              detail={`${stepGoalSuspended ? "Rest day · no goal" : `of ${settings.stepGoal.toLocaleString()}`} · ${formatDistance(stats.todaySteps, settings.distanceUnit)}`}
-            />
-          </dl>
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+            <div className="min-w-0">
+              <p className="num text-4xl font-semibold tracking-tight text-primary sm:text-5xl">
+                {stats.todaySteps.toLocaleString()}
+              </p>
+              <p className="num mt-1.5 text-caption text-tertiary whitespace-normal">
+                {stepGoalSuspended
+                  ? "Rest day · goal suspended"
+                  : `of ${settings.stepGoal.toLocaleString()} daily goal`}{" "}
+                · {formatDistance(stats.todaySteps, settings.distanceUnit)}
+              </p>
+            </div>
+
+            {statusPill ? (
+              <span
+                className={cn(
+                  "num inline-flex items-center rounded-pill border px-3 py-1 text-caption font-medium",
+                  statusPill.className
+                )}
+              >
+                {statusPill.label}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Goal Progress Bar */}
           {!stepGoalSuspended ? (
-            <div
-              role="progressbar"
-              aria-label="Daily step goal"
-              aria-valuemin={0}
-              aria-valuemax={settings.stepGoal}
-              aria-valuenow={Math.min(stats.todaySteps, settings.stepGoal)}
-              className="mt-3 h-1.5 overflow-hidden rounded-pill bg-sunken"
-            >
+            <div className="mt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <span className="text-row font-medium text-primary">Daily goal progress</span>
+                  <span className="num text-caption text-secondary whitespace-normal">
+                    {remainingSteps === 0
+                      ? surplusSteps > 0
+                        ? `+${surplusSteps.toLocaleString()} over goal`
+                        : "Goal reached"
+                      : `${remainingSteps.toLocaleString()} steps remaining`}
+                  </span>
+                </div>
+                <span className="num inline-flex items-center rounded-pill border border-accent-line bg-accent-subtle px-2.5 py-0.5 text-caption font-medium text-accent">
+                  {rawProgressPct}%
+                </span>
+              </div>
+
               <div
-                className="h-full bg-accent transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
-                style={{ width: `${Math.min(100, (stats.todaySteps / settings.stepGoal) * 100)}%` }}
-              />
+                role="progressbar"
+                aria-label="Daily step goal"
+                aria-valuemin={0}
+                aria-valuemax={settings.stepGoal}
+                aria-valuenow={Math.min(stats.todaySteps, settings.stepGoal)}
+                className="mt-2.5 h-2 overflow-hidden rounded-pill bg-sunken"
+              >
+                <div
+                  className="h-full rounded-pill bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+                  style={{ width: `${barWidthPct}%` }}
+                />
+              </div>
             </div>
           ) : null}
-          <dl className="supporting-figures grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
-            <Figure
-              label="Streak"
-              size="lg"
-              tone="accent"
-              value={stats.currentStreak.toLocaleString()}
-              detail="Consecutive goal days"
-            />
-            <Figure
-              label="7-day avg"
-              size="lg"
+
+          {/* 3-Stat Strip */}
+          <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-rule pt-4 sm:grid-cols-3">
+            <HeroStat
+              label="7-day average"
               value={stats.sevenDayAverage.toLocaleString()}
-              detail={`${weeklyChange >= 0 ? "+" : ""}${weeklyChange.toLocaleString()} today vs 7 days ago`}
+              detail={`${weeklyChange >= 0 ? "+" : ""}${weeklyChange.toLocaleString()} vs 7d ago`}
+              numericDetail
             />
-            <Figure
-              label="Best day"
-              size="lg"
-              value={stats.bestDay?.steps?.toLocaleString() ?? "--"}
-              detail={stats.bestDay?.date ?? "No data yet"}
+
+            <HeroStat
+              label="Monthly average"
+              value={monthlyStats.average != null ? monthlyStats.average.toLocaleString() : "--"}
+              detail={
+                monthlyStats.loggedDays > 0
+                  ? `${monthlyStats.loggedDays} ${monthlyStats.loggedDays === 1 ? "day" : "days"} in ${monthLabel}`
+                  : `No days logged in ${monthLabel}`
+              }
+              numericDetail
+            />
+
+            <HeroStat
+              label="Goal streak"
+              value={
+                <>
+                  {stats.currentStreak.toLocaleString()}{" "}
+                  <span className="text-row font-medium">
+                    {stats.currentStreak === 1 ? "day" : "days"}
+                  </span>
+                </>
+              }
+              detail="Consecutive goal days"
+              tone="accent"
             />
           </dl>
-        </Section>
 
-        <Section title="Log steps · manual override" className="measurement-entry scroll-mt-24" id="quick-add">
+          {/* Sleek inline Auto-Sync Status Strip */}
+          <StepsAutoSyncStrip overview={syncOverview} />
+        </section>
+
+        {/* Right: Quick-Log / Manual Override Card */}
+        <section
+          id="quick-add"
+          aria-labelledby="quick-add-heading"
+          className="min-w-0 scroll-mt-24 rounded-panel border border-rule bg-raised p-5 sm:p-6 xl:col-span-5"
+        >
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-rule pb-3">
+            <h2 id="quick-add-heading" className="text-body font-semibold text-primary">
+              Log steps
+            </h2>
+            <span className="text-caption text-tertiary">
+              {selectedSource === "auto"
+                ? "Auto-synced · override below"
+                : selectedSource === "manual"
+                  ? "Manual override active"
+                  : "Manual entry"}
+            </span>
+          </div>
+
           <StepsEntryForm
             timezone={timezone}
             entries={entries}
@@ -136,56 +254,48 @@ export function StepsPageClient({
             onPendingChange={handlePendingChange}
           />
           <StepDateManualGuard overview={syncOverview} selectedDate={selection.date} />
-        </Section>
+        </section>
       </div>
 
-      <div className="mt-8 grid items-start gap-8 xl:grid-cols-12">
-        <div className="space-y-8 xl:col-span-7">
-          <Section title="Daily steps">
-            <StepsChart
-              entries={entries}
-              goal={settings.stepGoal}
-              timezone={timezone}
-              rollingAverage={stats.sevenDayAverage}
-              provenanceByDate={syncOverview?.provenanceByDate}
-            />
-          </Section>
-
-          <Section title="Consistency">
-            <Rows columns="minmax(0,1fr) auto">
-              <Row columns="minmax(0,1fr) auto">
-                <span className="text-secondary">Goal days this month</span>
-                <Num>
-                  {goalDaysThisMonth} / {daysIntoMonth}
-                </Num>
-              </Row>
-              <Row columns="minmax(0,1fr) auto">
-                <span className="text-secondary">Goal days all time</span>
-                <Num>{stats.goalDaysTotal.toLocaleString()}</Num>
-              </Row>
-              <Row columns="minmax(0,1fr) auto">
-                <span className="text-secondary">Completion rate since first entry</span>
-                <Num tone="accent">{stats.completionRate}%</Num>
-              </Row>
-            </Rows>
-          </Section>
-        </div>
-
-        <Section title="Month" className="xl:col-span-5">
-          <p className="mb-3 text-caption text-secondary">Select a day to inspect or override its steps above.</p>
-          <StepsHeatmap
+      {/* Studio-Grade Steps Chart (8) + 2-Column Insights Bento (4) */}
+      <div className="mt-8 grid items-start gap-6 xl:grid-cols-12">
+        <Section title="Trend" className="xl:col-span-8">
+          <StepsChart
             entries={entries}
             goal={settings.stepGoal}
             timezone={timezone}
-            selectedDate={selection.date}
-            onSelectDate={(date) => selectDate(date, true)}
-            disabled={isSaving}
+            rollingAverage={stats.sevenDayAverage}
             provenanceByDate={syncOverview?.provenanceByDate}
           />
         </Section>
+
+        <div className="min-w-0 xl:col-span-4">
+          <StepsStatsCards
+            entries={entries}
+            stats={stats}
+            goal={settings.stepGoal}
+            distanceUnit={settings.distanceUnit}
+            timezone={timezone}
+            syncOverview={syncOverview}
+          />
+        </div>
       </div>
 
-      <Section title="Recent entries">
+      {/* Monthly Calendar */}
+      <Section title="Calendar" className="mt-8">
+        <StepsHeatmap
+          entries={entries}
+          goal={settings.stepGoal}
+          timezone={timezone}
+          selectedDate={selection.date}
+          onSelectDate={(date) => selectDate(date, true)}
+          disabled={isSaving}
+          provenanceByDate={syncOverview?.provenanceByDate}
+        />
+      </Section>
+
+      {/* Month-Grouped History */}
+      <Section title="History" className="mt-8">
         <StepsHistoryList
           entries={entries}
           timezone={timezone}
@@ -197,4 +307,84 @@ export function StepsPageClient({
       </Section>
     </>
   );
+}
+
+function HeroStat({
+  label,
+  value,
+  detail,
+  tone = "primary",
+  numericDetail = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  detail: string;
+  tone?: "primary" | "accent";
+  numericDetail?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-caption font-medium text-tertiary">{label}</dt>
+      <dd
+        className={cn(
+          "num mt-1 text-xl font-semibold tracking-tight",
+          tone === "accent" ? "text-accent" : "text-primary"
+        )}
+      >
+        {value}
+      </dd>
+      <dd
+        className={cn(
+          "mt-0.5 text-caption text-tertiary whitespace-normal",
+          numericDetail && "num"
+        )}
+      >
+        {detail}
+      </dd>
+    </div>
+  );
+}
+
+function getHeroStatusPill({
+  suspended,
+  todaySteps,
+  goal,
+  remainingSteps,
+  surplusSteps,
+}: {
+  suspended: boolean;
+  todaySteps: number;
+  goal: number;
+  remainingSteps: number;
+  surplusSteps: number;
+}) {
+  if (suspended) {
+    return {
+      label: "Rest day",
+      className: "border-rule bg-sunken text-secondary",
+    };
+  }
+
+  if (goal > 0 && todaySteps >= goal) {
+    return {
+      label:
+        surplusSteps > 0
+          ? `Goal hit · +${surplusSteps.toLocaleString()}`
+          : "Goal reached",
+      className:
+        "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-200",
+    };
+  }
+
+  if (todaySteps > 0) {
+    return {
+      label: `${remainingSteps.toLocaleString()} to goal`,
+      className: "border-rule bg-sunken text-secondary",
+    };
+  }
+
+  return {
+    label: "Not logged today",
+    className: "border-rule bg-sunken text-tertiary",
+  };
 }
